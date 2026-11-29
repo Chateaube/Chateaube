@@ -29,7 +29,18 @@ export const fromImport = (s) => ({
   guardians: s.guardians ?? [], health: { allergies: s.health?.allergies ?? '', treatment: s.health?.treatment ?? '', emergency: '' }, authorizations: { image: false, exit: '' }, documents: [],
 });
 
-export function loadProfiles() { return loadRaw().map(withEntry); }
+export function loadProfiles() { return uniqueIds(loadRaw()).map(withEntry); }
+/** Deux fiches avec le même identifiant (même matricule, ou élève sans matricule importé deux fois) : la seconde
+ *  reçoit un identifiant à part, sinon on ne peut ni l'ouvrir ni la fusionner (on retombe toujours sur la première). */
+export function uniqueIds(list) {
+  const seen = new Set();
+  return list.map((p, i) => {
+    let id = p.id ?? `f${i}`;
+    if (seen.has(id)) { let k = 2; while (seen.has(`${id}~${k}`)) k += 1; id = `${id}~${k}`; }
+    seen.add(id);
+    return id === p.id ? p : { ...p, id };
+  });
+}
 function loadRaw() {
   const imp = loadImport();
   // fiches déjà modifiées dans l'ENT, plus les élèves arrivés dans l'import depuis (avant : ils manquaient à la liste)

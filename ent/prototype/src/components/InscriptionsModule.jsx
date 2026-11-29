@@ -549,7 +549,7 @@ function StatusCard({ p, profiles, onSave }) {
       {!mode && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setMode('LEFT')}>A quitté l'établissement</Button>
-          <Button variant="secondary" onClick={() => setMode('DUP')}>C'est un doublon (fusionner)</Button>
+          <Button variant="secondary" onClick={() => setMode('DUP')}>C'est un doublon (supprimer et fusionner)</Button>
         </div>
       )}
       {mode === 'LEFT' && (

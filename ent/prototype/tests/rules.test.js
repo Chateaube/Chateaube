@@ -2815,3 +2815,9 @@ test('les 6e ont la rentrée 2026 comme entrée dans l\'établissement', async (
   assert.equal(withEntry({ cls: '6e', enteredOn: '2026-11-16' }).enteredOn, '2026-11-16');
   assert.equal(withEntry({ cls: '5e', enteredOn: '2023-09-04' }).enteredOn, '2023-09-04');
 });
+
+test('deux fiches au même identifiant : la seconde en reçoit un autre (ouvrir et fusionner restent possibles)', async () => {
+  const { uniqueIds } = await import('../src/profilesStore.js');
+  const out = uniqueIds([{ id: 'A', n: 1 }, { id: 'A', n: 2 }, { id: 'B' }, { id: 'A', n: 3 }]);
+  assert.deepEqual(out.map((p) => p.id), ['A', 'A~2', 'B', 'A~3']);
+});
