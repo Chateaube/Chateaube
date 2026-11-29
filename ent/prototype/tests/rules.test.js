@@ -2829,3 +2829,11 @@ test('ordre d\'inscription : classe puis numéro, sans numéro à la fin', async
   const l = byNumber([{ cls: '2de', number: '2NDE-010', lastName: 'B' }, { cls: '2de', lastName: 'A' }, { cls: '2de', number: '2NDE-002', lastName: 'Z' }]);
   assert.deepEqual(l.map((p) => p.lastName), ['Z', 'B', 'A']);
 });
+
+test('élève inscrit dans l\'ENT après l\'import : envoyé aux professeurs avec les autres', async () => {
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const { saveImport, currentStudents } = await import('../src/importStore.js');
+  saveImport({ students: [{ id: 'A', cls: '6e', lastName: 'X', firstName: 'a' }], profiles: [{ id: 'A', cls: '6e', lastName: 'X', firstName: 'a' }, { id: 'f1', cls: '2de', lastName: 'Y', firstName: 'b' }, { id: 'f2', cls: '2de', lastName: 'Z', firstName: 'c', deleted: true }] });
+  assert.deepEqual(currentStudents().map((s) => s.id), ['A', 'f1']);
+});

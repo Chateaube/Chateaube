@@ -3,7 +3,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { csvCell } from '../rules/csv.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { parseTable, analyzeStudents, parseAssignments } from '../rules/importer.js';
-import { loadImport, saveImport, clearImport } from '../importStore.js';
+import { loadImport, saveImport, clearImport, currentStudents } from '../importStore.js';
 import { resetDemoState } from '../demoData.js';
 import { hoursByClass, checkAgainstAssignments } from '../rules/timetableImport.js';
 import { ASSIGNMENTS } from '../data/staffAssignments.js';
@@ -266,7 +266,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       <BackupCard role={role} />
       {role === 'DIRECTION' && (
         <Card title="Importer un fichier" subtitle="Début d'année, nouvelle liste d'élèves, nouvel emploi du temps, reprise de paiements ou de dépenses">
-          <p className="text-sm text-slate-600">{current.students.length} élèves · {current.assignments.length} professeurs (importés le {new Date(current.importedAt).toLocaleDateString('fr-FR')}). Un réimport met à jour les élèves (même matricule), en ajoute, n'en efface aucun.</p>
+          <p className="text-sm text-slate-600">{currentStudents().length} élèves · {current.assignments.length} professeurs (importés le {new Date(current.importedAt).toLocaleDateString('fr-FR')}). Un réimport met à jour les élèves (même matricule), en ajoute, n'en efface aucun.</p>
           <Button variant="secondary" className="mt-3" onClick={() => setShowImport(true)}>Importer le modèle Excel…</Button>
         </Card>
       )}
@@ -288,7 +288,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       {current && (
         <Card title="Données actuellement importées" subtitle={`Le ${new Date(current.importedAt).toLocaleString('fr-FR')}`}
           action={!ONLINE && <Button variant="secondary" className="!py-1 text-xs" onClick={async () => { if (!(await askConfirm('Effacer les données importées et ce qui a été saisi depuis, puis revenir aux exemples fictifs ?'))) return; clearImport(); resetDemoState(); window.location.reload(); }}>Effacer et revenir aux données fictives</Button>}>
-          <p className="text-sm text-slate-700">{current.students.length} élèves · {current.assignments.length} professeurs</p>
+          <p className="text-sm text-slate-700">{currentStudents().length} élèves · {current.assignments.length} professeurs</p>
         </Card>
       )}
       {!current && (

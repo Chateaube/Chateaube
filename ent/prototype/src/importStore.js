@@ -30,11 +30,27 @@ export function clearImport() {
 }
 
 /** Élèves à jour : les fiches modifiées dans l'ENT (prénom d'usage, sexe, spécialités…) passent avant l'import. */
+/** Même identifiant deux fois (élève importé deux fois) : le second reçoit « ~2 », comme dans les fiches (profilesStore). */
+export function uniqueIds(list) {
+  const seen = new Set();
+  return list.map((p, i) => {
+    let id = p.id ?? `f${i}`;
+    if (seen.has(id)) { let k = 2; while (seen.has(`${id}~${k}`)) k += 1; id = `${id}~${k}`; }
+    seen.add(id);
+    return id === p.id ? p : { ...p, id };
+  });
+}
+
 export function currentStudents() {
   const imp = loadImport();
   if (!imp?.students?.length) return [];
   if (!imp.profiles?.length) return imp.students;
-  const byId = new Map(imp.profiles.map((p) => [p.id, p]));
+  const byId = new Map(uniqueIds(imp.profiles).map((p) => [p.id, p]));
   // élève parti (leftOn) ou fiche en double (duplicateOf) : retirés des classes, des carnets et de l'appel
-  return imp.students.map((s) => { const p = byId.get(s.id); return p ? { ...s, ...p, cls: p.cls || s.cls } : s; }).filter((s) => !s.leftOn && !s.duplicateOf && !s.deleted);
+  const students = uniqueIds(imp.students);
+  const imported = new Set(students.map((s) => s.id));
+  // élèves inscrits directement dans l'ENT (fiche créée après l'import) : envoyés aussi aux professeurs
+  const added = [...byId.values()].filter((p) => !imported.has(p.id));
+  return [...students.map((s) => { const p = byId.get(s.id); return p ? { ...s, ...p, cls: p.cls || s.cls } : s; }), ...added]
+    .filter((s) => !s.leftOn && !s.duplicateOf && !s.deleted);
 }

@@ -18,7 +18,7 @@ export const DEMO_PROFILES = [...STUDENT_PROFILES, ...Object.entries(DEMO_CLASSE
     health: { allergies: '', treatment: '', emergency: '' }, authorizations: { image: k % 4 !== 0, exit: 'Sort seul' }, documents: [],
   };
 }))];
-import { loadImport, saveImport } from './importStore.js';
+import { loadImport, saveImport, uniqueIds } from './importStore.js';
 import { demoOr } from './demoData.js';
 
 const KEY = 'ent-profiles-v2'; // v2 : une fiche pour chaque élève des classes
@@ -30,23 +30,13 @@ export const fromImport = (s) => ({
 });
 
 export function loadProfiles() { return uniqueIds(loadRaw()).map(withEntry); }
-/** Deux fiches avec le même identifiant (même matricule, ou élève sans matricule importé deux fois) : la seconde
- *  reçoit un identifiant à part, sinon on ne peut ni l'ouvrir ni la fusionner (on retombe toujours sur la première). */
-export function uniqueIds(list) {
-  const seen = new Set();
-  return list.map((p, i) => {
-    let id = p.id ?? `f${i}`;
-    if (seen.has(id)) { let k = 2; while (seen.has(`${id}~${k}`)) k += 1; id = `${id}~${k}`; }
-    seen.add(id);
-    return id === p.id ? p : { ...p, id };
-  });
-}
+export { uniqueIds };
 function loadRaw() {
   const imp = loadImport();
   // fiches déjà modifiées dans l'ENT, plus les élèves arrivés dans l'import depuis (avant : ils manquaient à la liste)
   if (imp?.profiles?.length) {
-    const known = new Set(imp.profiles.map((p) => p.id));
-    return [...imp.profiles, ...(imp.students ?? []).filter((s) => !known.has(s.id)).map(fromImport)];
+    const known = new Set(uniqueIds(imp.profiles).map((p) => p.id));
+    return [...imp.profiles, ...uniqueIds(imp.students ?? []).filter((s) => !known.has(s.id)).map(fromImport)];
   }
   if (imp?.students?.length) return imp.students.map(fromImport);
   try { return JSON.parse(localStorage.getItem(KEY)) ?? demoOr(DEMO_PROFILES, []); } catch { return demoOr(DEMO_PROFILES, []); }
