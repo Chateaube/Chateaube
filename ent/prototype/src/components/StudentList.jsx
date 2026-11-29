@@ -23,8 +23,8 @@ export default function StudentList({ role, onOpen, embedded = false, rowAction 
   const classes = useMemo(() => [...new Set(profiles.map((p) => p.cls))].sort(), [profiles]);
   // élèves partis et fiches en double : cachés de la liste (et des impressions), sauf si on demande à les voir
   const [showGone, setShowGone] = useState(false);
-  const gone = profiles.filter((p) => p.leftOn || p.duplicateOf).length;
-  const list = useMemo(() => filterStudents(profiles.filter((p) => showGone || !(p.leftOn || p.duplicateOf)), { cls, query }), [profiles, cls, query, showGone]);
+  const gone = profiles.filter((p) => !p.deleted && (p.leftOn || p.duplicateOf)).length;
+  const list = useMemo(() => filterStudents(profiles.filter((p) => !p.deleted && (showGone || !(p.leftOn || p.duplicateOf))), { cls, query }), [profiles, cls, query, showGone]);
   const title = `Liste des élèves${cls ? ` — ${cls}` : ''} · 2026-2027 · Chateaubriand ${brand().city}`;
   // CPE : consultation seulement (appeler une famille), sans impression ni export
   const readOnly = role === 'VIE_SCOLAIRE';

@@ -2821,3 +2821,4 @@ test('deux fiches au même identifiant : la seconde en reçoit un autre (ouvrir 
   const out = uniqueIds([{ id: 'A', n: 1 }, { id: 'A', n: 2 }, { id: 'B' }, { id: 'A', n: 3 }]);
   assert.deepEqual(out.map((p) => p.id), ['A', 'A~2', 'B', 'A~3']);
 });
+

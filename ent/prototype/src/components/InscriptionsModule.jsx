@@ -26,6 +26,7 @@ import { FicheView, SignatureCompare, FICHE_YEAR, FICHE_PAPER } from './FicheSig
 import { ficheOf, saveFiche } from '../ficheStore.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
+import { CASH_ACCOUNTS } from './CollectPayment.jsx';
 import { AUTHORIZATIONS, exitCode } from '../data/family.js';
 import { usePersistent } from '../persist.js';
 import { SIBLINGS_KEY } from '../siblingsStore.js';
@@ -519,7 +520,7 @@ async function mergeIntoCarnets(dup, target) {
 }
 
 /** Départ ou doublon (Direction et secrétariat) : l'élève sort des classes, l'historique reste dans son dossier. */
-function StatusCard({ p, profiles, onSave }) {
+function StatusCard({ p, profiles, onSave, onDeleted }) {
   const [mode, setMode] = useState(null); // 'LEFT' | 'DUP'
   const [on, setOn] = useState(today());
   const [reason, setReason] = useState('');
@@ -528,7 +529,7 @@ function StatusCard({ p, profiles, onSave }) {
   // toutes les fiches actives : même nom de famille en tête (doublon probable), puis la même classe
   const rank = (x) => (x.lastName?.trim().toUpperCase() === p.lastName?.trim().toUpperCase() ? 0 : x.cls === p.cls ? 1 : 2);
   // (la bonne fiche peut avoir une autre classe dans l'import)
-  const mates = profiles.filter((x) => x.id !== p.id && !x.duplicateOf && !x.leftOn)
+  const mates = profiles.filter((x) => x.id !== p.id && !x.duplicateOf && !x.leftOn && !x.deleted)
     .sort((a, b) => rank(a) - rank(b) || fullNameOf(a).localeCompare(fullNameOf(b)));
   const nameOf = (id) => { const x = profiles.find((y) => y.id === id); return x ? fullNameOf(x) : id; };
   const note = 'Pour que les professeurs ne le voient plus dans leurs classes : Notes et bulletins › Notes reçues › « Envoyer les classes ».';
@@ -550,6 +551,13 @@ function StatusCard({ p, profiles, onSave }) {
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setMode('LEFT')}>A quitté l'établissement</Button>
           <Button variant="secondary" onClick={() => setMode('DUP')}>C'est un doublon (supprimer et fusionner)</Button>
+          <Button variant="ghost" className="text-rose-700" onClick={async () => {
+            const acc = CASH_ACCOUNTS.find((a) => a.id === p.id);
+            if (acc?.paid?.length) { tell('Cette fiche a des paiements : utilisez « C\'est un doublon » pour les faire passer sur la bonne fiche avant de la retirer.'); return; }
+            if (!(await askConfirm(`Supprimer la fiche de ${fullNameOf(p)}${p.number ? ` (${p.number})` : ''} ? Elle disparaît de la liste des élèves, des classes et de la caisse.`))) return;
+            onSave({ ...p, deleted: true }); onDeleted?.();
+            tell(`Fiche supprimée. ${note}`);
+          }}>Supprimer la fiche</Button>
         </div>
       )}
       {mode === 'LEFT' && (
@@ -672,7 +680,7 @@ export default function InscriptionsModule({ role }) {
           </div>
           <ScreenTabs label="Dossier de l'élève" value={dossierTab} onChange={setDossierTab} tabs={[
             ['fiche', 'Fiche', <div key="fiche" className="space-y-4"><ProfileCard p={current} onReenrol={canEdit ? reenrol : null} onComplete={canEdit ? complete : null} created={created === current.id} />
-              {canEdit && <StatusCard p={current} profiles={profiles} onSave={(np) => { const next = profiles.map((x) => (x.id === np.id ? np : x)); setProfiles(next); if (!saveProfiles(next)) tell('Le navigateur manque de place : changement gardé pour cette session seulement.'); }} />}</div>],
+              {canEdit && <StatusCard p={current} profiles={profiles} onDeleted={() => setSelected(null)} onSave={(np) => { const next = profiles.map((x) => (x.id === np.id ? np : x)); setProfiles(next); if (!saveProfiles(next)) tell('Le navigateur manque de place : changement gardé pour cette session seulement.'); }} />}</div>],
             ['fil', 'Fil de l\'élève', <StudentTimeline key="fil" role={role} student={fullNameOf(current)} embedded />],
             ...(canFollow ? [['suivi', 'Suivi', <FollowUpsModule key="suivi" role={role} student={fullNameOf(current)} embedded />]] : []),
           ]} />

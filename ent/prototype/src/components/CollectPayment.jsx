@@ -110,8 +110,9 @@ export function mergeAccounts(stored, fresh) {
 export function applyStudentStatus(accounts, profiles) {
   const dup = Object.fromEntries((profiles ?? []).filter((p) => p.duplicateOf).map((p) => [p.id, p.duplicateOf]));
   const left = Object.fromEntries((profiles ?? []).filter((p) => p.leftOn).map((p) => [p.id, p.leftOn]));
-  if (!Object.keys(dup).length && !Object.keys(left).length) return accounts;
-  return accounts.filter((a) => !dup[a.id]).map((a) => {
+  const gone = new Set((profiles ?? []).filter((p) => p.deleted).map((p) => p.id)); // fiche supprimée (sans paiement)
+  if (!Object.keys(dup).length && !Object.keys(left).length && !gone.size) return accounts;
+  return accounts.filter((a) => !dup[a.id] && !(gone.has(a.id) && !(a.paid ?? []).length)).map((a) => {
     const merged = accounts.filter((d) => dup[d.id] === a.id);
     return { ...a, ...(merged.length ? { paid: [...new Set([...(a.paid ?? []), ...merged.flatMap((d) => d.paid ?? [])])] } : {}), ...(left[a.id] ? { leftOn: left[a.id] } : {}) };
   });
