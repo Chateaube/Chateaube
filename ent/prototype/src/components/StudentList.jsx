@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { siteName } from '../site.js';
 import { Avatar, Badge, Button, Card, Tel } from './ui.jsx';
 import { loadProfiles } from '../profilesStore.js';
-import { filterStudents, studentsCsv, accessSlips } from '../rules/studentList.js';
+import { filterStudents, studentsCsv, accessSlips, byNumber } from '../rules/studentList.js';
 import { nationalityLabels, missingDocuments } from '../rules/enrollment.js';
 import { usualFirstName } from '../rules/names.js';
 import { saveFile } from '../download.js';
@@ -23,8 +23,10 @@ export default function StudentList({ role, onOpen, embedded = false, rowAction 
   const classes = useMemo(() => [...new Set(profiles.map((p) => p.cls))].sort(), [profiles]);
   // élèves partis et fiches en double : cachés de la liste (et des impressions), sauf si on demande à les voir
   const [showGone, setShowGone] = useState(false);
+  // ordre d'inscription (numéros en classe, comme le cahier de textes) ou alphabétique
+  const [order, setOrder] = useState(() => { try { return localStorage.getItem('ent-ordre-eleves') || 'ALPHA'; } catch { return 'ALPHA'; } });
   const gone = profiles.filter((p) => !p.deleted && (p.leftOn || p.duplicateOf)).length;
-  const list = useMemo(() => filterStudents(profiles.filter((p) => !p.deleted && (showGone || !(p.leftOn || p.duplicateOf))), { cls, query }), [profiles, cls, query, showGone]);
+  const list = useMemo(() => { const l = filterStudents(profiles.filter((p) => !p.deleted && (showGone || !(p.leftOn || p.duplicateOf))), { cls, query }); return order === 'NUM' ? byNumber(l) : l; }, [profiles, cls, query, showGone, order]);
   const title = `Liste des élèves${cls ? ` — ${cls}` : ''} · 2026-2027 · Chateaubriand ${brand().city}`;
   // CPE : consultation seulement (appeler une famille), sans impression ni export
   const readOnly = role === 'VIE_SCOLAIRE';
@@ -61,6 +63,9 @@ export default function StudentList({ role, onOpen, embedded = false, rowAction 
         <div className="flex flex-wrap gap-2">
           <select value={cls} onChange={(e) => setCls(e.target.value)} className={inputCls} aria-label="Classe">
             <option value="">Toutes les classes</option>{classes.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select value={order} onChange={(e) => { setOrder(e.target.value); try { localStorage.setItem('ent-ordre-eleves', e.target.value); } catch { /* rien */ } }} className={inputCls} aria-label="Ordre des élèves">
+            <option value="ALPHA">Ordre alphabétique</option><option value="NUM">Ordre d'inscription (numéros)</option>
           </select>
           <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un élève" placeholder="Nom, prénom ou n°…" className={`min-w-[200px] flex-1 ${inputCls}`} />
         </div>

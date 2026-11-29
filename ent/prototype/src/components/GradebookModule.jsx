@@ -2,6 +2,8 @@ import { withMockExams } from '../termGrades.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { loadCarnet, saveCarnet, carnetKey, remoteCarnetId } from '../gradebookStore.js';
 import { ONLINE } from '../online/client.js';
+import { numKey } from '../rules/studentList.js';
+import { currentStudents } from '../importStore.js';
 import GradebookGuide from './GradebookGuide.jsx';
 import { readStored, writeStored } from '../persist.js';
 import { onSync, syncState } from '../online/docs.js';
@@ -743,6 +745,7 @@ export default function GradebookModule({ settings, go, role }) {
   const [guide, setGuide] = useState(() => role === 'ENSEIGNANT' && !readStored('ent-k-guide-notes-vu')); // première ouverture (professeurs)
   const closeGuide = () => { writeStored('ent-k-guide-notes-vu', true); setGuide(false); };
   const [serviceId, setServiceId] = useState(() => { const i = takeIntent('grades'); return SERVICES.find((x) => x.cls === i?.cls && x.subject === i?.subject)?.id ?? SERVICES.find((x) => x.cls === i?.cls)?.id ?? SERVICES[0]?.id; });
+  const [order, setOrder] = useState(() => { try { return localStorage.getItem('ent-ordre-eleves') || 'ALPHA'; } catch { return 'ALPHA'; } });
   const [step, setStep] = useState('notes');
   // site d'essai : tout sur une page (« Tableau unique », comme le classeur Excel) ou élève par élève (étapes)
   const [appView, setAppViewState] = useState(() => readStored('ent-k-vue-appreciations') ?? 'classe');
@@ -788,7 +791,10 @@ export default function GradebookModule({ settings, go, role }) {
     });
   }, [evaluations, grades, remarks, myComps, validated, comments, flags, adjust, bonus, unlinked, byTerm]);
 
-  const service = SERVICES.find((s) => s.id === serviceId);
+  // ordre des élèves : alphabétique, ou numéros en classe (ordre d'inscription, comme le cahier de textes)
+  const numberOf = (name) => (ONLINE ? currentRoster()?.students ?? [] : currentStudents()).find((x) => `${x.lastName} ${x.firstName}`.trim() === name)?.number;
+  const service0 = SERVICES.find((s) => s.id === serviceId);
+  const service = service0 && order === 'NUM' ? { ...service0, students: [...service0.students].sort((a, b) => numKey(numberOf(a)) - numKey(numberOf(b)) || a.localeCompare(b, 'fr')) } : service0;
   const taken = ONLINE ? takenFrom(currentRoster(), remoteCarnetId()) : [];
   if (!service) return (
     <div className="space-y-5">
@@ -837,6 +843,11 @@ export default function GradebookModule({ settings, go, role }) {
           <label className="text-xs font-medium text-slate-600">Classe et matière
             <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} className={`mt-1 block min-w-[260px] ${inputCls}`}>
               {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.cls} — {s.subject}{tValidated[s.id] ? ' (validées)' : ''}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-medium text-slate-600">Ordre des élèves
+            <select value={order} onChange={(e) => { setOrder(e.target.value); try { localStorage.setItem('ent-ordre-eleves', e.target.value); } catch { /* rien */ } }} className={`mt-1 block ${inputCls}`}>
+              <option value="ALPHA">Alphabétique</option><option value="NUM">Numéros en classe (inscription)</option>
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">Période

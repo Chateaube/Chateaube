@@ -2822,3 +2822,10 @@ test('deux fiches au même identifiant : la seconde en reçoit un autre (ouvrir 
   assert.deepEqual(out.map((p) => p.id), ['A', 'A~2', 'B', 'A~3']);
 });
 
+
+test('ordre d\'inscription : classe puis numéro, sans numéro à la fin', async () => {
+  const { byNumber, numKey } = await import('../src/rules/studentList.js');
+  assert.equal(numKey('2NDE-014'), 14);
+  const l = byNumber([{ cls: '2de', number: '2NDE-010', lastName: 'B' }, { cls: '2de', lastName: 'A' }, { cls: '2de', number: '2NDE-002', lastName: 'Z' }]);
+  assert.deepEqual(l.map((p) => p.lastName), ['Z', 'B', 'A']);
+});

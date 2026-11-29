@@ -12,6 +12,11 @@ const rank = (cls) => { const i = ORDER.indexOf(cls); return i < 0 ? 99 : i; };
 /** Tri par classe puis par nom. */
 export const sortStudents = (list) => [...list].sort((a, b) => rank(a.cls) - rank(b.cls) || a.cls.localeCompare(b.cls) || `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`));
 
+/** Rang d'un élève dans sa classe d'après son numéro (« 2NDE-014 » → 14), comme les numéros en classe et le cahier de textes. */
+export const numKey = (number) => { const m = String(number ?? '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; };
+/** Ordre d'inscription : classe, puis numéro ; les élèves sans numéro à la fin, par ordre alphabétique. */
+export const byNumber = (list) => [...list].sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || numKey(a.number) - numKey(b.number) || `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr'));
+
 export function filterStudents(list, { cls = '', query = '' } = {}) {
   const q = query.trim().toLowerCase();
   return sortStudents(list.filter((p) => (!cls || p.cls === cls) && (!q || `${p.lastName} ${p.firstName} ${p.usualName ?? ''} ${p.number ?? ''}`.toLowerCase().includes(q))));
