@@ -130,7 +130,7 @@ export default function TeacherGuide() {
         <Tip tone="amber">Respectez la date d'<strong>arrêt des notes</strong> indiquée en bas de l'écran : la Direction prépare ensuite le conseil de classe.</Tip>
       </Step>
 
-      <section id="etape-8" className="scroll-mt-20 rounded-2xl bg-white p-5 shadow-soft">
+      <section id="etape-7" className="scroll-mt-20 rounded-2xl bg-white p-5 shadow-soft">
         <h2 className="font-display text-lg font-semibold text-navy-900">Questions fréquentes</h2>
         <ul className="mt-3 divide-y divide-slate-100">
           {FAQ.map(([q, a], i) => (
