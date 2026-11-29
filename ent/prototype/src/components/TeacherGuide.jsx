@@ -22,8 +22,8 @@ const Step = ({ n, title, children }) => (
 const Tip = ({ children, tone = 'navy' }) => <p className={`rounded-xl p-3 text-sm ${tone === 'amber' ? 'bg-amber-50 text-amber-900' : tone === 'green' ? 'bg-emerald-50 text-emerald-900' : 'bg-navy-50 text-navy-900'}`}>{children}</p>;
 
 const SUMMARY = [
-  ['0', 'Ce qui change par rapport au fichier Excel'], ['1', 'Se connecter'], ['2', 'Ouvrir ses notes et choisir la classe'], ['3', 'Créer une évaluation'],
-  ['4', 'Saisir les notes'], ['5', 'Écrire les appréciations'], ['6', 'Les compétences du bulletin'], ['7', 'Valider le trimestre'], ['8', 'Questions fréquentes'],
+  ['0', 'Ce qui change par rapport au fichier Excel'], ['1', 'Ouvrir ses notes et choisir la classe'], ['2', 'Créer une évaluation'],
+  ['3', 'Saisir les notes'], ['4', 'Écrire les appréciations'], ['5', 'Les compétences du bulletin'], ['6', 'Valider le trimestre'], ['7', 'Questions fréquentes'],
 ];
 const FAQ = [
   ['J\'ai perdu mon code.', 'Sur la page de connexion, « Code oublié » (si votre compte a une adresse e-mail), sinon demandez un nouveau code à la Direction.'],
@@ -73,18 +73,13 @@ export default function TeacherGuide() {
         <Tip tone="green">Le principe : pour chaque classe, les <strong>notes</strong>, les <strong>appréciations</strong> et les <strong>compétences</strong>, dans l'ordre que vous voulez. L'appréciation s'écrit quand les notes sont complètes : vous voyez alors la moyenne de l'élève. Pour finir : <strong>« Valider les notes du trimestre »</strong>.</Tip>
       </Step>
 
-      <Step n="1" title="Se connecter">
-        <p>Ouvrez <strong>chateaubriand.pro/ent</strong>, choisissez l'espace <strong>Professeurs</strong>, puis entrez votre <strong>identifiant</strong> (ex. ra.mirana) et votre <strong>code</strong>. À la première connexion, vous choisissez votre propre code (8 caractères au moins, avec des lettres et des chiffres).</p>
-        <Tip tone="amber">Après 3 codes faux, l'identifiant est bloqué 1 minute ; après 4, 5 minutes ; au 5e, il reste bloqué jusqu'à ce que la Direction vous donne un nouveau code. Code oublié : demandez-en un nouveau à la Direction.</Tip>
-      </Step>
-
-      <Step n="2" title="Ouvrir ses notes et choisir la classe">
+      <Step n="1" title="Ouvrir ses notes et choisir la classe">
         <p>Dans le menu : <strong>Évaluations › Notes et appréciations</strong>. En haut de l'écran, choisissez la <strong>classe et la matière</strong>. Notes, appréciations et compétences se remplissent dans l'ordre que vous voulez.</p>
         <Shot><span className="mr-2 rounded border border-slate-300 bg-white px-2 py-1">3e · Mathématiques ▾</span> <Btn primary>Notes</Btn> <Btn>Appréciations du bulletin</Btn> <Btn>Compétences du bulletin</Btn></Shot>
         <p>Le bouton <strong>« Comment ça marche ? »</strong> rouvre un résumé à tout moment.</p>
       </Step>
 
-      <Step n="3" title="Créer une évaluation">
+      <Step n="2" title="Créer une évaluation">
         <p>Onglet <strong>Notes</strong>, bouton <strong>« ＋ Nouvelle évaluation »</strong>. Remplissez :</p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Type</strong> (devoir surveillé, interrogation, devoir maison, oral…) et <strong>intitulé</strong> (ex. « DS n°2 — Les fractions ») ;</li>
@@ -97,7 +92,7 @@ export default function TeacherGuide() {
         <Tip>Une évaluation déjà créée se modifie (date, coefficient…) sans perdre les notes saisies.</Tip>
       </Step>
 
-      <Step n="4" title="Saisir les notes">
+      <Step n="3" title="Saisir les notes">
         <p>Une colonne par évaluation, une ligne par élève. Tapez la note, puis <strong>Entrée</strong> (ou la flèche ↓) pour passer à l'élève suivant, comme dans Excel ; <strong>Tab</strong> passe à l'évaluation suivante du même élève. Virgule ou point : les deux marchent (12,5 ou 12.5).</p>
         <Shot>R. Aina <Cell>14</Cell> · E. Éléa <Cell>ABS</Cell> · M. Lova <Cell>DISP</Cell> · R. Fy <Cell warn>1o</Cell> <span className="text-amber-800">→ « 10 » ? (Entrée pour accepter)</span></Shot>
         <ul className="list-disc space-y-1 pl-5">
@@ -111,7 +106,7 @@ export default function TeacherGuide() {
         <Tip tone="green">Pas de bouton « Enregistrer » : chaque note est enregistrée aussitôt. Le message <strong>« ✓ Enregistré sur le serveur à 10:42 »</strong> le confirme.</Tip>
       </Step>
 
-      <Step n="5" title="Écrire les appréciations">
+      <Step n="4" title="Écrire les appréciations">
         <p>Onglet <strong>Appréciations du bulletin</strong> : une appréciation par élève, qui figurera sur son bulletin. Sa moyenne et ses notes sont affichées à côté pour vous aider.</p>
         <p>Le <strong>contrôleur de rédaction</strong>, à droite, vérifie pendant que vous écrivez (longueur, majuscule, ponctuation, mots à éviter) et propose des corrections.</p>
         <Shot><p className="font-medium">E. Éléa — 13,40</p><p className="mt-1 rounded border border-slate-300 bg-white p-1.5">Trimestre sérieux. Les méthodes sont acquises ; il faut maintenant gagner en rigueur dans la rédaction des solutions. Continuez ainsi.</p></Shot>
@@ -119,7 +114,7 @@ export default function TeacherGuide() {
         <p className="text-sm text-slate-600">Classe commune ou enseignement partagé : une seule appréciation par élève ; si votre collègue l'a déjà écrite, vous la voyez sans avoir à la refaire.</p>
       </Step>
 
-      <Step n="6" title="Les compétences du bulletin">
+      <Step n="5" title="Les compétences du bulletin">
         <p>Onglet <strong>Compétences du bulletin</strong> : ce qui a été travaillé pendant le trimestre (une ligne par compétence). Elles apparaissent dans la colonne « Compétences » du bulletin.</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Reprenez les <strong>compétences de l'an dernier</strong>, tirées des bulletins 2025-2026 (bouton ＋ ou « Tout reprendre »), ou écrivez les vôtres ;</li>
@@ -128,7 +123,7 @@ export default function TeacherGuide() {
         <Shot><p className="font-medium">Mes compétences — 3e · Mathématiques</p><p className="mt-1">C1 <span className="rounded border border-slate-300 bg-white px-1.5">Résoudre une équation du premier degré</span></p><p className="mt-1">C2 <span className="rounded border border-slate-300 bg-white px-1.5">Utiliser le théorème de Thalès</span></p></Shot>
       </Step>
 
-      <Step n="7" title="Valider le trimestre">
+      <Step n="6" title="Valider le trimestre">
         <p>Quand les notes, les appréciations et les compétences sont prêtes, cliquez sur <strong>« Valider les notes du trimestre »</strong>. Vos notes partent alors dans la grille du conseil de classe.</p>
         <Shot><Btn primary>Valider les notes du trimestre</Btn> <span className="ml-2 text-red-800">Pas encore possible : il manque 1 évaluation</span></Shot>
         <p>Le bouton reste grisé tant qu'il manque quelque chose : le message rouge dit quoi. Après validation, une erreur se corrige avec <strong>« Rouvrir la saisie »</strong>, puis on valide à nouveau.</p>
