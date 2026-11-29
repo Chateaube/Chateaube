@@ -154,7 +154,12 @@ function ClassTimetable(p) {
   if (!ONLINE) return <TimetableView {...p} onlyClasses={[...new Set(loadTimetable().filter((s) => s.teacherId === 'p1').map((s) => s.cls))]} />;
   const roster = currentRoster();
   const classes = [...new Set(servicesFor(roster, remoteCarnetId()).map((s) => s.cls))];
-  if (!roster?.timetable?.length) return <ComingSoon title="Emploi du temps des classes" text="L'emploi du temps n'a pas encore été envoyé par la Direction. Il apparaîtra ici dès le prochain envoi des classes." />;
+  if (!roster?.timetable?.length) return (
+    <div className="rounded-2xl bg-white p-5 shadow-soft">
+      <h1 className="text-xl font-semibold text-navy-900">Emploi du temps des classes</h1>
+      <p className="mt-2 text-sm text-slate-600">L'emploi du temps des classes n'a pas encore été envoyé par la Direction : il apparaîtra ici après le prochain envoi des classes.</p>
+    </div>
+  );
   return <TimetableView {...p} slots={roster.timetable} onlyClasses={classes} />;
 }
 const CLASS_TIMETABLE = { id: 'class-timetable', label: 'Emploi du temps des classes', icon: 'clock', screen: ClassTimetable };
