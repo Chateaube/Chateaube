@@ -43,7 +43,7 @@ export const MENU_LAYOUT = {
       hub('ressources', 'Ressources', 'book', [['resources', 'Documents et idées'], ['booking', 'Réservations'], 'books-cpe', 'oversight-homework'])] },
   ],
   ENSEIGNANT: [
-    { group: 'Ma journée', items: [hub('journee', 'Ma journée', 'home', [['teacher', 'Mes cours'], 'appel', 'homework', 'agenda', ['booking', 'Réservations'], ['hours', 'Mes heures']])] },
+    { group: 'Ma journée', items: [hub('journee', 'Ma journée', 'home', [['teacher', 'Mes cours'], 'appel', 'homework', ['class-timetable', 'Emploi du temps des classes'], 'agenda', ['booking', 'Réservations'], ['hours', 'Mes heures']])] },
     { group: 'Évaluations', items: [hub('notes', 'Notes et appréciations', 'pen', [['grades', 'Notes et appréciations'], 'grade-sheets', 'bulletin-changes']), 'mock-exams'] },
     { group: 'Mes élèves', items: [hub('eleves', 'Mes élèves', 'alert', [['discipline', 'Vie de classe'], 'student-file'])] },
     { group: 'École', items: ['messages', 'school-life', 'news', 'books', 'resources', 'new-programs', 'teacher-guide'] },

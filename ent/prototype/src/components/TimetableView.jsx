@@ -122,14 +122,32 @@ function Page({ title, children }) {
   );
 }
 
-export default function TimetableView({ settings = DEFAULT_SETTINGS }) {
-  const all = loadTimetable();
-  const imported = !!importedTimetable();
+const mins = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+const hhmm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+/** Heures libres d'une classe un jour donné : trous d'au moins 30 min dans la journée de l'école (récréation et déjeuner exclus). */
+export function freeTimes(all, cls, weekday) {
+  const day = all.filter((s) => s.weekday === weekday);
+  if (!day.length) return [];
+  const from = Math.min(...day.map((s) => mins(s.start))); const to = Math.max(...day.map((s) => mins(s.end)));
+  const busy = [...day.filter((s) => s.cls === cls).map((s) => [mins(s.start), mins(s.end)]), [mins(RECESS[0]), mins(RECESS[1])], [mins(LUNCH[0]), mins(LUNCH[1])]].sort((a, b) => a[0] - b[0]);
+  const out = []; let t = from;
+  busy.forEach(([a, b]) => { if (a - t >= 30 && a <= to) out.push([t, Math.min(a, to)]); t = Math.max(t, b); });
+  if (to - t >= 30) out.push([t, to]);
+  return out.map(([a, b]) => `${hhmm(a)}-${hhmm(b)}`);
+}
+
+/**
+ * Emplois du temps. Professeur (onlyClasses) : seulement l'emploi du temps complet des classes qu'il a en cours,
+ * avec les heures libres de la classe (rattrapage), en lecture seule.
+ */
+export default function TimetableView({ settings = DEFAULT_SETTINGS, slots: given, onlyClasses }) {
+  const all = given ?? loadTimetable();
+  const imported = !!given || !!importedTimetable();
   const current = weekLetter(TODAY, settings);
-  const classes = [...new Set(all.map((s) => s.cls))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  const classes = [...new Set(all.map((s) => s.cls))].filter((c) => !onlyClasses || onlyClasses.includes(c)).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
   const teachers = [...new Set(all.map((s) => s.teacherId))].sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
   const days = [1, 2, 3, 4, 5, ...(all.some((s) => s.weekday === 6) ? [6] : [])];
-  const [mode, setMode] = useState('JOUR');
+  const [mode, setMode] = useState(onlyClasses ? 'CLASSE' : 'JOUR');
   const [day, setDay] = useState(2);
   const [cls, setCls] = useState(classes[0] ?? '');
   const [prof, setProf] = useState(teachers[0] ?? '');
@@ -167,22 +185,22 @@ export default function TimetableView({ settings = DEFAULT_SETTINGS }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-navy-500">{siteName()} · {imported ? 'emploi du temps importé (gardé dans ce navigateur)' : 'emploi du temps de démonstration'}</p>
-          <h1 className="text-2xl font-semibold text-navy-900">Emplois du temps</h1>
+          <p className="text-sm font-semibold text-navy-500">{siteName()} · {onlyClasses ? 'les classes que vous avez en cours' : imported ? 'emploi du temps importé (gardé dans ce navigateur)' : 'emploi du temps de démonstration'}</p>
+          <h1 className="text-2xl font-semibold text-navy-900">{onlyClasses ? 'Emploi du temps des classes' : 'Emplois du temps'}</h1>
           <p className="text-sm text-slate-600">Cette semaine : <strong>semaine {current}</strong> (calendrier de l'école : la semaine de la rentrée est une semaine A, l'alternance continue pendant les vacances).</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => print('.edt-one', mode === 'JOUR' ? DAY_NAMES[day] : mode === 'CLASSE' ? cls : teacherName(prof))}>Imprimer cette page</Button>
-          <Button variant="secondary" onClick={() => print('.edt-all', mode === 'JOUR' ? 'semaine' : mode === 'CLASSE' ? 'toutes les classes' : 'tous les professeurs')}>
+          {!onlyClasses && <Button variant="secondary" onClick={() => print('.edt-all', mode === 'JOUR' ? 'semaine' : mode === 'CLASSE' ? 'toutes les classes' : 'tous les professeurs')}>
             {mode === 'JOUR' ? 'Imprimer la semaine (1 page par jour)' : mode === 'CLASSE' ? 'Imprimer toutes les classes' : 'Imprimer tous les professeurs'}
-          </Button>
+          </Button>}
         </div>
       </div>
       <Card>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Présentation">{[['JOUR', 'Par jour'], ['CLASSE', 'Par classe'], ['PROF', 'Par professeur']].map(([k, l]) => (
+          {!onlyClasses && <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Présentation">{[['JOUR', 'Par jour'], ['CLASSE', 'Par classe'], ['PROF', 'Par professeur']].map(([k, l]) => (
             <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={pill(mode === k)}>{l}</button>
-          ))}</div>
+          ))}</div>}
           {mode === 'JOUR' && <div className="inline-flex flex-wrap rounded-lg bg-slate-100 p-1" role="group" aria-label="Jour">{days.map((d) => (
             <button key={d} type="button" aria-pressed={day === d} onClick={() => setDay(d)} className={pill(day === d)}>{DAY_NAMES[d]}</button>
           ))}</div>}
@@ -196,6 +214,13 @@ export default function TimetableView({ settings = DEFAULT_SETTINGS }) {
       <div className="-mx-1 overflow-x-auto px-1" tabIndex={0} role="region" aria-label="Emploi du temps">
         <div className={`edt-screen ${narrow ? '' : 'min-w-[900px]'}`}>{screen}</div>
       </div>
+      {onlyClasses && cls && (
+        <Card title={`Heures libres de la ${cls}`} subtitle="Pour proposer un rattrapage ou un devoir sur table (récréation et déjeuner exclus ; à confirmer avec la Direction).">
+          <ul className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {days.map((d) => { const f = freeTimes(slots, cls, d); return <li key={d}><strong>{DAY_NAMES[d]}</strong> : {f.length ? f.join(', ') : 'aucune'}</li>; })}
+          </ul>
+        </Card>
+      )}
       <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Couleurs des matières">
         {used.map((s) => <span key={shortSubject(s)} className="rounded px-2 py-0.5 text-slate-900" style={{ background: subjectColor(s) }}>{shortSubject(s)}</span>)}
       </div>

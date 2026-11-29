@@ -16,7 +16,7 @@ import ComingSoon from './components/ComingSoon.jsx';
 // Rubriques déjà utilisables en ligne par tout le personnel (les autres : « fonction en cours de création »)
 const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
 // professeurs : rubriques ouvertes en ligne en plus du carnet (données partagées : online/shared.js, groupes classe / ecole)
-const TEACHER_READY = ['teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
+const TEACHER_READY = ['class-timetable', 'teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
 // rubriques de Tamatave seulement (professeurs, élèves et bulletins en ligne), cachées quand on travaille sur Tana
 const TANA_LATER = ['notes-recues', 'my-grades', 'relecture', 'council', 'bulletins', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
 const ONLINE_READY = ['grades', 'bulletin-changes', 'absents-devoirs', 'agenda']; // carnet de notes en ligne (le reste suit à la bascule de décembre)
@@ -100,6 +100,9 @@ import WhoAmI from './components/WhoAmI.jsx';
 import ScreenBoundary from './components/ScreenBoundary.jsx';
 import AccountsModule from './components/AccountsModule.jsx';
 import { ONLINE, signOut } from './online/client.js';
+import { currentRoster, servicesFor } from './online/roster.js';
+import { remoteCarnetId } from './gradebookStore.js';
+import { loadTimetable } from './timetableStore.js';
 import { activeSite, allowedSites, switchSite } from './site.js';
 import { signOutAndWipe } from './online/logout.js';
 import { sharedPending } from './online/shared.js';
@@ -146,6 +149,15 @@ function StaffHub({ settings }) {
 const IMPORT = { id: 'import', label: ONLINE ? 'Sauvegarder' : 'Importer et sauvegarder', icon: 'swap', screen: ImportModule };
 // en construction : Direction seulement (pas dans le menu des professeurs)
 // mode d'emploi des professeurs (notes, appréciations, compétences) : professeurs et Direction
+// professeurs : emploi du temps complet des classes qu'ils ont en cours (envoyé avec « Envoyer les classes »)
+function ClassTimetable(p) {
+  if (!ONLINE) return <TimetableView {...p} onlyClasses={[...new Set(loadTimetable().filter((s) => s.teacherId === 'p1').map((s) => s.cls))]} />;
+  const roster = currentRoster();
+  const classes = [...new Set(servicesFor(roster, remoteCarnetId()).map((s) => s.cls))];
+  if (!roster?.timetable?.length) return <ComingSoon title="Emploi du temps des classes" text="L'emploi du temps n'a pas encore été envoyé par la Direction. Il apparaîtra ici dès le prochain envoi des classes." />;
+  return <TimetableView {...p} slots={roster.timetable} onlyClasses={classes} />;
+}
+const CLASS_TIMETABLE = { id: 'class-timetable', label: 'Emploi du temps des classes', icon: 'clock', screen: ClassTimetable };
 const TEACHER_GUIDE = { id: 'teacher-guide', label: 'Mode d\'emploi', icon: 'book', screen: TeacherGuide };
 const PROGRAMS = { id: 'programs', label: 'Programmes et progression', icon: 'cap', screen: ProgramsModule };
 const NEW_PROGRAMS = { id: 'new-programs', label: 'Nouveaux programmes', icon: 'cap', screen: NewPrograms };
@@ -229,7 +241,7 @@ const PROFILES = {
         { id: 'teacher', label: 'Ma journée', icon: 'home', screen: TeacherPortal },
         { id: 'appel', label: 'Appel', icon: 'check', screen: (p) => (featureVisible(p.settings, 'appel', 'ENSEIGNANT') ? <AttendanceModule {...p} /> : <ComingSoon title="Appel" text="L'appel en ligne est en cours de création : il arrivera avec la bascule complète sur l'ENT. Pour l'instant, l'appel se fait comme d'habitude et le pointage des heures se fait au secrétariat." />) },
         { id: 'homework', label: 'Cahier de textes', icon: 'calendar', feature: 'cahier-textes', screen: HomeworkModule },
-        AGENDA, BOOKING, { ...HOURS, label: 'Mes heures et absences' },
+        CLASS_TIMETABLE, AGENDA, BOOKING, { ...HOURS, label: 'Mes heures et absences' },
       ] },
       { group: 'Évaluations', items: [{ id: 'grades', label: 'Notes et appréciations', icon: 'pen', screen: GradebookModule }, ...(ONLINE ? [{ id: 'bulletin-changes', label: 'Modifications du bulletin', icon: 'pen', screen: BulletinChanges }] : []), MOCK_EXAMS, GRADE_SHEETS] },
       { group: 'Aide', items: [TEACHER_GUIDE, NEW_PROGRAMS] },
