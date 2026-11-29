@@ -847,7 +847,7 @@ export default function GradebookModule({ settings, go, role }) {
           </label>
           <label className="text-xs font-medium text-slate-600">Ordre des élèves
             <select value={order} onChange={(e) => { setOrder(e.target.value); try { localStorage.setItem('ent-ordre-eleves', e.target.value); } catch { /* rien */ } }} className={`mt-1 block ${inputCls}`}>
-              <option value="ALPHA">Alphabétique</option><option value="NUM">Numéros en classe (inscription)</option>
+              <option value="ALPHA">Alphabétique</option><option value="NUM">Numéros en classe</option>
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">Période
