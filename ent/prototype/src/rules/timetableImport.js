@@ -31,6 +31,9 @@ const SUBJECT_ALIASES = {
  * Matière de l'école : « Spé Maths » → Spécialité Mathématiques ; « E.S. P-C » / « E.S. SVT » →
  * Enseignement scientifique (un seul enseignement, partagé entre deux professeurs de sciences).
  */
+/** Spécialités : seulement en 1re et Terminale générales. Ailleurs (2de, STMG…), « Spé Maths » est simplement « Mathématiques ». */
+export const subjectForClass = (subject, cls) => (String(subject ?? '').startsWith('Spécialité ') && !/g[ée]n[ée]rale/i.test(String(cls ?? '')) ? subject.slice(11) : subject);
+
 export function normalizeSubject(t) {
   const raw = String(t ?? '').trim();
   const n = norm(raw);
@@ -69,7 +72,7 @@ export function parseTimetable(rows) {
     if (problems.length) { errors.push(`${where} : ${problems.join(', ')}.`); return; }
     const salle = pick(r, 'salle');
     const week = /\bb\b/.test(norm(pick(r, 'semaine'))) ? 'B' : /\ba\b/.test(norm(pick(r, 'semaine'))) ? 'A' : null;
-    slots.push({ id: `edt${r.line}`, line: r.line, weekday, cls: klass, subject: s.subject, ...(s.part ? { part: s.part } : {}), teacherId: pick(r, 'enseignant', 'professeur') || 'À désigner',
+    slots.push({ id: `edt${r.line}`, line: r.line, weekday, cls: klass, subject: subjectForClass(s.subject, klass), ...(s.part ? { part: s.part } : {}), teacherId: pick(r, 'enseignant', 'professeur') || 'À désigner',
       start, end, room: salle === '-' ? '' : salle, ...(week ? { week } : {}) });
   });
   return { slots, errors, ignored, warnings: overlaps(slots) };

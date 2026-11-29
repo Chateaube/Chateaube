@@ -57,7 +57,7 @@ const SHORT = {
 /** Libellé court, comme sur l'emploi du temps de l'école : Maths, P-C, HGE, Spé SVT, E.S. P-C… */
 export function shortSubject(s) {
   if (s.subject === 'Enseignement scientifique') return s.part ? `E.S. ${s.part}` : 'E.S.';
-  if (s.subject.startsWith('Spécialité ')) return `Spé ${shortSubject({ subject: s.subject.slice(11) })}`;
+  if (s.subject.startsWith('Spécialité ')) return s.cls && !/g[ée]n[ée]rale/i.test(s.cls) ? shortSubject({ subject: s.subject.slice(11) }) : `Spé ${shortSubject({ subject: s.subject.slice(11) })}`; // spécialités : 1re et Tle générales seulement
   return SHORT[s.subject] ?? s.subject;
 }
 

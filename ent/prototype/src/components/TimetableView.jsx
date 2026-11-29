@@ -224,6 +224,25 @@ export default function TimetableView({ settings = DEFAULT_SETTINGS, slots: give
       {!onlyClasses && <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Couleurs des matières">
         {used.map((s) => <span key={shortSubject(s)} className="rounded px-2 py-0.5 text-slate-900" style={{ background: subjectColor(s) }}>{shortSubject(s)}</span>)}
       </div>}
+      {!onlyClasses && (
+        <details className="rounded-xl bg-white p-3 text-sm shadow-soft">
+          <summary className="cursor-pointer font-semibold text-navy-900">Vérifier les matières de chaque classe</summary>
+          <p className="mt-1 text-xs text-slate-600">Tel que lu dans l'emploi du temps importé. « Spé » n'apparaît qu'en 1re et Terminale générales. Une erreur : corrigez le fichier, puis réimportez-le.</p>
+          <table className="mt-2 w-full text-left text-xs">
+            <tbody>
+              {classes.map((c) => {
+                const subj = [...new Map(all.filter((x) => x.cls === c).map((x) => [shortSubject(x), x])).values()].sort((a, b) => shortSubject(a).localeCompare(shortSubject(b), 'fr'));
+                return (
+                  <tr key={c} className="border-t border-slate-100 align-top">
+                    <th className="w-40 py-1.5 pr-2 font-semibold text-slate-800">{c}</th>
+                    <td className="py-1.5">{subj.map((x) => `${shortSubject(x)} (${[...new Set(all.filter((y) => y.cls === c && shortSubject(y) === shortSubject(x)).map((y) => teacherName(y.teacherId)))].join(', ')})`).join(' · ')}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </details>
+      )}
       {!onlyClasses && classes.includes('1re Générale') && (mode !== 'CLASSE' || cls === '1re Générale') && (
         <p className="text-xs text-slate-600">1re générale : la partie physique-chimie de l'enseignement scientifique (E.S. P-C) se fait pendant une heure de physique-chimie choisie par le professeur, qui peut changer d'une semaine à l'autre ; elle n'a donc pas de créneau fixe.</p>
       )}

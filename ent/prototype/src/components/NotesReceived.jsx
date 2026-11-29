@@ -9,7 +9,7 @@ import AbsentAtTests from './AbsentAtTests.jsx';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored, writeStored } from '../persist.js';
 import { matchTeacher, refineByTimetable, timetableAssignments } from '../rules/teacherMatch.js';
-import { sameSubject } from '../rules/timetableImport.js';
+import { sameSubject, subjectForClass } from '../rules/timetableImport.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -139,7 +139,7 @@ export default function NotesReceived({ settings, go }) {
     const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
     const withArrival = students.map((st) => ({ ...st, arrivedOn: arrivals.get(st.id) ?? (st.enteredOn > '2026-09-05' ? st.enteredOn : '') }));
     // emploi du temps complet : chaque professeur voit celui des classes qu'il a en cours (rattrapages)
-    const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject, ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
+    const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject: subjectForClass(subject, cls), ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
     const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: data?.roster?.owners ?? {}, writers: data?.roster?.writers ?? {}, reopen: data?.roster?.reopen ?? {} };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;
     setBusy(true); setMsg(''); setErr('');

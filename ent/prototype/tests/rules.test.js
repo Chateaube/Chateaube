@@ -2837,3 +2837,13 @@ test('élève inscrit dans l\'ENT après l\'import : envoyé aux professeurs ave
   saveImport({ students: [{ id: 'A', cls: '6e', lastName: 'X', firstName: 'a' }], profiles: [{ id: 'A', cls: '6e', lastName: 'X', firstName: 'a' }, { id: 'f1', cls: '2de', lastName: 'Y', firstName: 'b' }, { id: 'f2', cls: '2de', lastName: 'Z', firstName: 'c', deleted: true }] });
   assert.deepEqual(currentStudents().map((s) => s.id), ['A', 'f1']);
 });
+
+test('spécialités : seulement en 1re et Terminale générales', async () => {
+  const { subjectForClass } = await import('../src/rules/timetableImport.js');
+  const { shortSubject } = await import('../src/rules/timetableGrid.js');
+  assert.equal(subjectForClass('Spécialité Mathématiques', '2de'), 'Mathématiques');
+  assert.equal(subjectForClass('Spécialité Mathématiques', 'Terminale STMG'), 'Mathématiques');
+  assert.equal(subjectForClass('Spécialité Mathématiques', '1re Générale'), 'Spécialité Mathématiques');
+  assert.equal(shortSubject({ subject: 'Spécialité Physique-Chimie', cls: '2de' }), 'P-C');
+  assert.equal(shortSubject({ subject: 'Spécialité SVT', cls: 'Terminale Générale' }), 'Spé SVT');
+});
