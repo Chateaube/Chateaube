@@ -124,15 +124,15 @@ function Page({ title, children }) {
 
 const mins = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
 const hhmm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-/** Heures libres d'une classe un jour donné : trous d'au moins 30 min dans la journée de l'école (récréation et déjeuner exclus). */
+/** Heures libres d'une classe un jour donné : trous d'au moins 1 h dans la journée de l'école (récréation et déjeuner exclus). */
 export function freeTimes(all, cls, weekday) {
   const day = all.filter((s) => s.weekday === weekday);
   if (!day.length) return [];
   const from = Math.min(...day.map((s) => mins(s.start))); const to = Math.max(...day.map((s) => mins(s.end)));
   const busy = [...day.filter((s) => s.cls === cls).map((s) => [mins(s.start), mins(s.end)]), [mins(RECESS[0]), mins(RECESS[1])], [mins(LUNCH[0]), mins(LUNCH[1])]].sort((a, b) => a[0] - b[0]);
   const out = []; let t = from;
-  busy.forEach(([a, b]) => { if (a - t >= 30 && a <= to) out.push([t, Math.min(a, to)]); t = Math.max(t, b); });
-  if (to - t >= 30) out.push([t, to]);
+  busy.forEach(([a, b]) => { if (a - t >= 60 && a <= to) out.push([t, Math.min(a, to)]); t = Math.max(t, b); });
+  if (to - t >= 60) out.push([t, to]);
   return out.map(([a, b]) => `${hhmm(a)}-${hhmm(b)}`);
 }
 
@@ -215,16 +215,16 @@ export default function TimetableView({ settings = DEFAULT_SETTINGS, slots: give
         <div className={`edt-screen ${narrow ? '' : 'min-w-[900px]'}`}>{screen}</div>
       </div>
       {onlyClasses && cls && (
-        <Card title={`Heures libres de la ${cls}`} subtitle="Pour proposer un rattrapage ou un devoir sur table (récréation et déjeuner exclus ; à confirmer avec la Direction).">
+        <Card title={`Heures libres de la ${cls}`} subtitle="Pour proposer un rattrapage ou un devoir sur table (récréation et déjeuner exclus ; à confirmer avec l'administration).">
           <ul className="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {days.map((d) => { const f = freeTimes(slots, cls, d); return <li key={d}><strong>{DAY_NAMES[d]}</strong> : {f.length ? f.join(', ') : 'aucune'}</li>; })}
           </ul>
         </Card>
       )}
-      <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Couleurs des matières">
+      {!onlyClasses && <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Couleurs des matières">
         {used.map((s) => <span key={shortSubject(s)} className="rounded px-2 py-0.5 text-slate-900" style={{ background: subjectColor(s) }}>{shortSubject(s)}</span>)}
-      </div>
-      {classes.includes('1re Générale') && (mode !== 'CLASSE' || cls === '1re Générale') && (
+      </div>}
+      {!onlyClasses && classes.includes('1re Générale') && (mode !== 'CLASSE' || cls === '1re Générale') && (
         <p className="text-xs text-slate-600">1re générale : la partie physique-chimie de l'enseignement scientifique (E.S. P-C) se fait pendant une heure de physique-chimie choisie par le professeur, qui peut changer d'une semaine à l'autre ; elle n'a donc pas de créneau fixe.</p>
       )}
       <div className="edt-all hidden" aria-hidden="true">{everything}</div>
