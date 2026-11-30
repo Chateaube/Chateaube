@@ -36,7 +36,7 @@ export function ficheSheet({ label, cls, classes, subject, teacher = '', term = 
     : `Fiche de notes — ${cls} · Matière : ____________ · Professeur : ____________${term ? ` · ${term}` : ''}`;
   return {
     name: (label ?? `${cls.replace(/ \+ /g, '+')}${subject ? ` ${subject}` : ''}`).slice(0, 31),
-    widths: [6, 44, ...cols.map(() => 13)],
+    widths: [6, 44, ...cols.map(() => 13), 11],
     rowHeight: Math.max(14, Math.min(22, Math.floor(520 / (students.length + 12)))), // une page A4 paysage par classe
     rows: [
       [{ v: title, s: 'title' }],
@@ -46,8 +46,23 @@ export function ficheSheet({ label, cls, classes, subject, teacher = '', term = 
       ...LABELS.map((l) => [{ v: '', s: 'name' }, { v: l, s: 'name' }, ...empty]),
       [{ v: 'N°', s: 'head' }, { v: 'Élève', s: 'head' }, ...cols.map(() => ({ v: 'Note', s: 'head' }))],
       ...withSeparators(students, empty),
-    ],
+    ].map((row, i, all) => withAverage(row, i, all)),
   };
+}
+
+// colonne « Moyenne » : calculée par Excel quand la fiche est remplie sur ordinateur (vide à l'impression) ;
+// barème vide = sur 20, coefficient vide = 1, ABS0 et NR0 comptent 0, les autres codes ne comptent pas
+function withAverage(row, i, all) {
+  const head = all.findIndex((r) => r[0]?.v === 'N°');
+  if (i < 3) return row;
+  if (i === 3) return [...row, { v: 'Moyenne /20', s: 'head' }];
+  if (i < head) return [...row, { v: '', s: 'cell' }];
+  if (i === head) return [...row, { v: 'Moyenne', s: 'head' }];
+  if (row[0]?.v === 'Classe') return [...row, { v: '', s: 'head' }];
+  const r = i + 1; const R = `C${r}:H${r}`;
+  const coef = `($C$8:$H$8+($C$8:$H$8=""))`; const scale = `($C$9:$H$9+($C$9:$H$9="")*20)`;
+  const den = `SUMPRODUCT((ISNUMBER(${R})+(${R}="ABS0")+(${R}="NR0"))*${coef})`;
+  return [...row, { f: `IF(${den}=0,"",ROUND(SUMPRODUCT(${R},20/${scale}*${coef})/${den},2))`, s: 'avg' }];
 }
 
 const APP_CODE = 'Code appréciations :';

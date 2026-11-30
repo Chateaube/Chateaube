@@ -52,7 +52,8 @@ function sheetXml({ rows, widths = [], freeze, rowHeight }) {
   const pane = freeze ? `<sheetViews><sheetView workbookViewId="0"><pane xSplit="${freeze.col}" ySplit="${freeze.row}" topLeftCell="${colName(freeze.col)}${freeze.row + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>` : '';
   const ht = rowHeight ? ` ht="${rowHeight}" customHeight="1"` : '';
   const body = rows.map((row, r) => `<row r="${r + 1}"${ht}>${row.map((cell, c) => {
-    const { v, s = 'default' } = cell !== null && typeof cell === 'object' ? cell : { v: cell };
+    const { v, s = 'default', f } = cell !== null && typeof cell === 'object' ? cell : { v: cell };
+    if (f) return `<c r="${colName(c)}${r + 1}" s="${S[s]}"><f>${esc(f)}</f></c>`; // formule (calculée à l'ouverture dans Excel)
     if (v === null || v === undefined || v === '') return s === 'default' ? '' : `<c r="${colName(c)}${r + 1}" s="${S[s]}"/>`;
     const ref = `${colName(c)}${r + 1}`;
     return typeof v === 'number' ? `<c r="${ref}" s="${S[s]}"><v>${v}</v></c>` : `<c r="${ref}" s="${S[s]}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
