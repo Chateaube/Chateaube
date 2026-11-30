@@ -1,4 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Button } from './ui.jsx';
+import { askConfirm, tell } from './Dialogs.jsx';
+import { readXlsx } from '../xlsxRead.js';
+import { releveTotals } from '../rules/absenceReleve.js';
 import { Card } from './ui.jsx';
 import { TERMS } from '../rules/terms.js';
 import { usePersistent } from '../persist.js';
@@ -17,6 +21,27 @@ export default function AbsenceCarryTab({ readOnly = false }) {
   const [cls, setCls] = useState(classes[0] ?? '');
   const list = profiles.filter((p) => p.cls === cls).sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr'));
   const set = (name, k, v) => setCarry((prev) => ({ ...prev, students: { ...prev.students, [name]: { ...(prev.students?.[name] ?? {}), [k]: v === '' ? '' : Math.max(0, Math.round(Number(v) || 0)) } } }));
+  // relevé Excel (tickets BVS, cahier de textes, constats) : totaux par élève, remplacent ceux des élèves du relevé
+  const fileRef = useRef(null);
+  const importReleve = async (file) => {
+    if (!file) return;
+    try {
+      const book = await readXlsx(await file.arrayBuffer());
+      const sheet = book['Relevé'];
+      if (!sheet) { tell('Onglet « Relevé » introuvable : utilisez le classeur « Relevé des absences » sans renommer ses onglets.'); return; }
+      const { totals, lines, skipped } = releveTotals(sheet);
+      const known = new Set(profiles.map((p) => `${p.lastName} ${p.firstName}`));
+      const names = Object.keys(totals);
+      const unknown = names.filter((n) => !known.has(n));
+      const ok = names.filter((n) => known.has(n));
+      if (!ok.length) { tell(`Aucun élève du relevé n'a été retrouvé dans la liste des élèves.${unknown.length ? ` Exemples : ${unknown.slice(0, 3).join(', ')}.` : ''}`); return; }
+      const sum = (k) => ok.reduce((n, w) => n + totals[w][k], 0);
+      if (!(await askConfirm(`${lines} ligne${lines > 1 ? 's' : ''} lue${lines > 1 ? 's' : ''}${skipped ? ` (${skipped} non comptée${skipped > 1 ? 's' : ''} : déjà sur un ticket ou écartée${skipped > 1 ? 's' : ''})` : ''}. Reprendre les totaux de ${ok.length} élève${ok.length > 1 ? 's' : ''} : ${sum('justified')} demi-journée${sum('justified') > 1 ? 's' : ''} justifiée${sum('justified') > 1 ? 's' : ''}, ${sum('unjustified')} non justifiée${sum('unjustified') > 1 ? 's' : ''}, ${sum('late')} retard${sum('late') > 1 ? 's' : ''} ? Leurs chiffres actuels sont remplacés ; les autres élèves ne changent pas.${unknown.length ? ` Introuvable${unknown.length > 1 ? 's' : ''} dans la liste (non repris) : ${unknown.join(', ')}.` : ''}`))) return;
+      setCarry((prev) => ({ ...prev, students: { ...prev.students, ...Object.fromEntries(ok.map((w) => [w, { ...totals[w] }])) } }));
+      tell(`Relevé repris pour ${ok.length} élève${ok.length > 1 ? 's' : ''}. Le détail reste dans votre classeur.`);
+    } catch (e) { tell(`Classeur illisible (${e.message}). Enregistrez-le au format Excel (.xlsx), puis réessayez.`); }
+    finally { if (fileRef.current) fileRef.current.value = ''; }
+  };
   const filled = (c) => profiles.filter((p) => p.cls === c && Object.values(carry.students?.[`${p.lastName} ${p.firstName}`] ?? {}).some((v) => v !== '' && v != null)).length;
   if (!profiles.length) return <Card title="Reprise du 1er trimestre"><p className="text-sm text-slate-600">La liste des élèves n'est pas encore chargée (Importer et sauvegarder).</p></Card>;
   return (
@@ -29,6 +54,10 @@ export default function AbsenceCarryTab({ readOnly = false }) {
         </label>
         <p className="text-sm text-slate-700">Relevé arrêté au <strong>{TERMS[0].stopText} après les cours</strong>, en même temps que l'arrêt des notes.</p>
         <p className="text-xs text-slate-500">Une case vide compte 0. Enregistré dès la saisie.</p>
+        {!readOnly && <>
+          <Button variant="secondary" onClick={() => fileRef.current?.click()}>Importer le relevé Excel</Button>
+          <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => importReleve(e.target.files?.[0])} />
+        </>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
