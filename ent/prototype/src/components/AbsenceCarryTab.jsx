@@ -30,14 +30,20 @@ export default function AbsenceCarryTab({ readOnly = false }) {
       const sheet = book['Relevé'];
       if (!sheet) { tell('Onglet « Relevé » introuvable : utilisez le classeur « Relevé des absences » sans renommer ses onglets.'); return; }
       const { totals, lines, skipped } = releveTotals(sheet);
-      const known = new Set(profiles.map((p) => `${p.lastName} ${p.firstName}`));
+      // noms rapprochés sans tenir compte des accents, majuscules, espaces doubles ou apostrophes ; sinon nom + premier prénom
+      const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase().replace(/\s+/g, ' ').trim();
+      const keyOf = (p) => `${p.lastName} ${p.firstName}`;
+      const byFull = new Map(profiles.map((p) => [fold(keyOf(p)), keyOf(p)]));
+      const short = new Map();
+      profiles.forEach((p) => { const k = fold(`${p.lastName} ${String(p.firstName ?? '').split(/\s+/)[0]}`); short.set(k, short.has(k) ? null : keyOf(p)); });
+      const target = (n) => byFull.get(fold(n)) ?? (() => { const w = fold(n).split(' '); for (let i = w.length - 1; i > 0; i -= 1) { const k = `${w.slice(0, i).join(' ')} ${w[i]}`; if (short.get(k)) return short.get(k); } return null; })();
       const names = Object.keys(totals);
-      const unknown = names.filter((n) => !known.has(n));
-      const ok = names.filter((n) => known.has(n));
+      const unknown = names.filter((n) => !target(n));
+      const ok = names.filter((n) => target(n));
       if (!ok.length) { tell(`Aucun élève du relevé n'a été retrouvé dans la liste des élèves.${unknown.length ? ` Exemples : ${unknown.slice(0, 3).join(', ')}.` : ''}`); return; }
       const sum = (k) => ok.reduce((n, w) => n + totals[w][k], 0);
       if (!(await askConfirm(`${lines} ligne${lines > 1 ? 's' : ''} lue${lines > 1 ? 's' : ''}${skipped ? ` (${skipped} non comptée${skipped > 1 ? 's' : ''} : déjà sur un ticket ou écartée${skipped > 1 ? 's' : ''})` : ''}. Reprendre les totaux de ${ok.length} élève${ok.length > 1 ? 's' : ''} : ${sum('justified')} demi-journée${sum('justified') > 1 ? 's' : ''} justifiée${sum('justified') > 1 ? 's' : ''}, ${sum('unjustified')} non justifiée${sum('unjustified') > 1 ? 's' : ''}, ${sum('late')} retard${sum('late') > 1 ? 's' : ''} ? Leurs chiffres actuels sont remplacés ; les autres élèves ne changent pas.${unknown.length ? ` Introuvable${unknown.length > 1 ? 's' : ''} dans la liste (non repris) : ${unknown.join(', ')}.` : ''}`))) return;
-      setCarry((prev) => ({ ...prev, students: { ...prev.students, ...Object.fromEntries(ok.map((w) => [w, { ...totals[w] }])) } }));
+      setCarry((prev) => ({ ...prev, students: { ...prev.students, ...Object.fromEntries(ok.map((w) => [target(w), { ...totals[w] }])) } }));
       tell(`Relevé repris pour ${ok.length} élève${ok.length > 1 ? 's' : ''}. Le détail reste dans votre classeur.`);
     } catch (e) { tell(`Classeur illisible (${e.message}). Enregistrez-le au format Excel (.xlsx), puis réessayez.`); }
     finally { if (fileRef.current) fileRef.current.value = ''; }
