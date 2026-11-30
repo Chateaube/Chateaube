@@ -2884,12 +2884,13 @@ test('relevé Excel des absences : totaux du bulletin en demi-journées', async 
   assert.equal(halfDays(Number(d('2026-11-04')), Number(d('2026-11-06'))), 5); // mercredi matin + jeudi + vendredi
   const H = ['Date (ou début)', "Jusqu'au", 'Élève', 'Classe', 'Type', 'Demi-journée', 'Justifiée', 'Source'];
   const rows = [H,
-    [d('2026-11-04'), d('2026-11-06'), 'A Un', '6e', 'Absence', '', 'Oui', ''],          // ticket justifié : 5
+    [d('2026-11-04'), d('2026-11-06'), 'A Un', '6e', 'Absence', '', '', ''],              // ticket = justifiée : 5
+    [d('2026-11-16'), '', 'A Un', '6e', 'Absence', '', 'Non', ''],                         // ticket marqué « Non » : non justifiée
     [d('2026-11-05'), '', 'A Un', '6e', 'Absence', 'Journée', '', 'Cahier de textes'],   // déjà sur le ticket : non compté
     [d('2026-11-10'), '', 'A Un', '6e', 'Absence', 'Matin', 'Oui', 'Cahier de textes'],  // cahier seul : non justifiée
     ['', '', 'A Un', '6e', 'Absence', '', '', ''],                                         // ticket sans date : compté
     [d('2026-11-12'), '', 'A Un', '6e', 'Retard', '', '', 'Constaté (Direction)']];
   const r = releveTotals(rows);
-  assert.deepEqual(r.totals['A Un'], { justified: 5, unjustified: 2, late: 1 });
+  assert.deepEqual(r.totals['A Un'], { justified: 6, unjustified: 2, late: 1 });
   assert.equal(r.skipped, 1);
 });

@@ -33,8 +33,8 @@ export function releveTotals(rows) {
   const head = rows.findIndex((r) => clean(r?.[2]) === 'Élève');
   const lines = (head < 0 ? [] : rows.slice(head + 1)).filter((r) => clean(r?.[2]) && clean(r?.[4])).map((r) => {
     const from = day(r[0]); const to = day(r[1]) ?? from;
-    return { who: clean(r[2]), type: clean(r[4]), part: clean(r[5]), justified: clean(r[6]) === 'Oui', source: clean(r[7]) || TICKET,
-      from, to, count: clean(r[11]), halves: clean(r[12]) };
+    return { who: clean(r[2]), type: clean(r[4]), part: clean(r[5]), source: clean(r[7]) || TICKET,
+      from, to, count: clean(r[11]), halves: clean(r[12]), notJustified: clean(r[6]) === 'Non' };
   });
   const totals = {};
   let skipped = 0;
@@ -51,7 +51,8 @@ export function releveTotals(rows) {
     if (l.type === 'Retard') { t.late += 1; return; }
     if (l.type !== 'Absence') return;
     const n = /^\d+([.,]\d+)?$/.test(l.halves) ? Number(l.halves.replace(',', '.')) : halfDays(l.from, l.to === l.from ? null : l.to, l.part);
-    if (l.justified && l.source === TICKET) t.justified += n; else t.unjustified += n; // cahier sans ticket, constat : non justifiée
+    // le ticket BVS est la justification (sauf « Non » écrit dans Justifiée) ; cahier de textes sans ticket et constat : non justifiée
+    if (l.source === TICKET && !l.notJustified) t.justified += n; else t.unjustified += n;
   });
   return { totals, lines: lines.length, skipped };
 }
