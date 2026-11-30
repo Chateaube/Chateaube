@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase, signIn, forgotCode, loadAccount, setCode, signOut, codeErrors } from '../online/client.js';
+import { supabase, signIn, forgotCode, loadAccount, setCode, signOut, codeErrors, espaceKey } from '../online/client.js';
 import { saveMe, loadMe } from '../identity.js';
 import { loadRoster } from '../online/roster.js';
 import { startShared, GROUPS_OF } from '../online/shared.js';
@@ -115,16 +115,18 @@ export default function OnlineGate({ children }) {
   const refresh = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setState({ step: 'login' }); return; }
-    const acc = await loadAccount().catch((e) => ({ failed: true, message: e?.message }));
+    let acc = await loadAccount().catch((e) => ({ failed: true, message: e?.message }));
     if (acc?.failed) { setState({ step: 'failed', message: acc.message }); return; }
     if (!acc || acc.orphan) { setState({ step: 'orphan' }); return; }
     if (acc.mustChange) { setState({ step: 'first', acc }); return; }
     if (!acc.profile) { setState({ step: 'norole', acc }); return; }
+    // plusieurs rôles : l'espace choisi la dernière fois (secrétariat ou professeur…), sinon le rôle principal
+    try { const w = localStorage.getItem(espaceKey(acc.id)); if (w && acc.profiles?.includes(w)) acc = { ...acc, profile: w }; } catch { /* rien */ }
     if (setAllowedSites(acc.sites)) return; // appareil sur un site interdit : il repart sur le bon site
     supabase.rpc('ent_seen').then(() => {}, () => {});
     // l'application signe les saisies de ce nom, avec ce profil (voir identity.js) ; si la personne de cet
     // appareil change, on recharge une fois pour que tous les écrans repartent de la bonne identité
-    const prev = loadMe(); const next = { role: acc.profile, name: acc.name, login: acc.login, id: acc.id, title: acc.title ?? '' };
+    const prev = loadMe(); const next = { role: acc.profile, name: acc.name, login: acc.login, id: acc.id, title: acc.title ?? '', profiles: acc.profiles ?? [acc.profile] };
     saveMe(next);
     if ((prev?.id !== next.id || prev?.role !== next.role) && !sessionStorage.getItem('ent-me-reload')) {
       sessionStorage.setItem('ent-me-reload', '1'); window.location.reload(); return;

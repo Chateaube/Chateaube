@@ -99,7 +99,7 @@ import { me, loadMe, forgetMe, ROLES } from './identity.js';
 import WhoAmI from './components/WhoAmI.jsx';
 import ScreenBoundary from './components/ScreenBoundary.jsx';
 import AccountsModule from './components/AccountsModule.jsx';
-import { ONLINE, signOut } from './online/client.js';
+import { ONLINE, signOut, espaceKey } from './online/client.js';
 import { currentRoster, servicesFor } from './online/roster.js';
 import { remoteCarnetId } from './gradebookStore.js';
 import { loadTimetable } from './timetableStore.js';
@@ -570,6 +570,16 @@ export default function App() {
                         {DIRECTION_ACCOUNTS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                       </select>
                     </label>
+                  )}
+                  {ONLINE && (myself?.profiles?.length ?? 0) > 1 && (
+                    <div className="mt-3">
+                      <p className="text-xs text-slate-600">Mon espace (vous avez plusieurs rôles)</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">{myself.profiles.filter((k) => PROFILES[k]).map((k) => (
+                        <button key={k} type="button" aria-pressed={profile === k} disabled={profile === k}
+                          onClick={() => { try { localStorage.setItem(espaceKey(myself.id), k); } catch { /* rien */ } window.location.reload(); }}
+                          className={`rounded-full px-3 py-1 text-sm font-medium ${profile === k ? 'bg-navy-700 text-white' : 'border border-slate-300 text-slate-800 hover:bg-slate-50'}`}>{k === 'ENSEIGNANT' ? 'Professeur' : PROFILES[k].label}</button>
+                      ))}</div>
+                    </div>
                   )}
                   <label className="mt-3 flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={largeText} onChange={(e) => setLargeText(e.target.checked)} className="h-5 w-5" />Texte agrandi (sur cet appareil)</label>
                   {ONLINE ? <button type="button" onClick={() => { signOutAndWipe(askConfirm); }} className="mt-3 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-left text-sm text-slate-800 hover:bg-slate-50">Se déconnecter</button>

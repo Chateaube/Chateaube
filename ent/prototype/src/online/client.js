@@ -51,6 +51,8 @@ export async function forgotCode(login) {
   if (email && !/\.invalid$/.test(email)) await supabase.auth.resetPasswordForEmail(email, { redirectTo });
 }
 
+/** Espace choisi sur cet appareil par une personne qui a plusieurs rôles. */
+export const espaceKey = (id) => `ent-espace:${id}`;
 /** La personne connectée : identité, rôle principal, code à changer ? */
 export async function loadAccount() {
   const { data: { user } } = await supabase.auth.getUser();
@@ -65,6 +67,8 @@ export async function loadAccount() {
     sites,
     id: data.id, login: data.login, name: `${data.first_name} ${data.last_name}`.trim(), mustChange: data.must_change_code,
     role: roles[0] ?? null, profile: PROFILE_OF[roles[0]] ?? null, title: data.user_role?.find((r) => r.role === roles[0])?.title ?? null,
+    // plusieurs rôles (ex. secrétariat et professeur) : la personne choisit son espace (espaceKey)
+    profiles: [...new Set(roles.map((r) => PROFILE_OF[r]).filter(Boolean))],
   };
 }
 
