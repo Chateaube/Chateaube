@@ -2905,3 +2905,25 @@ test('absent à une évaluation sans ticket : demi-journée non justifiée', asy
   const lines = [{ who: 'A Un', type: 'Absence', from: d('2026-10-04'), to: d('2026-10-06') }];
   assert.deepEqual(evaluationGaps(lines, abs), [{ student: 'A Un', date: '2026-10-12' }]);
 });
+
+test('fiche commune (6e+5e) et page des appréciations', async () => {
+  const { ficheSheet, appreciationSheet, readFiche, readAppreciations, codeMatches } = await import('../src/rules/gradeFiche.js');
+  const students = [{ num: '1', name: 'A Six', cls: '6e' }, { num: '1', name: 'B Cinq', cls: '5e' }];
+  const plain = (sh) => sh.rows.map((r) => r.map((c) => (c && typeof c === 'object' ? String(c.v ?? '') : String(c ?? ''))));
+  const rows = plain(ficheSheet({ classes: ['6e', '5e'], subject: '', students }));
+  assert.ok(rows.some((r) => r[0] === 'Classe' && r[1] === '5e'));
+  rows.find((r) => r[1] === 'Date (JJ/MM)')[2] = '12/10';
+  rows.find((r) => r[1] === 'B Cinq')[2] = '15';
+  rows.find((r) => r[1] === 'Date (JJ/MM)')[3] = '13/10';
+  rows.find((r) => r[1] === 'A Six')[3] = '11';
+  const f6 = readFiche(rows, { students: ['A Six'] });
+  assert.equal(f6.serviceId, '6e+5e|');
+  assert.ok(codeMatches(f6.serviceId, { cls: '6e', id: '6e|Anglais' }));
+  assert.ok(!codeMatches(f6.serviceId, { cls: '4e', id: '4e|Anglais' }));
+  assert.equal(f6.evaluations.length, 1); // le devoir noté seulement pour les 5e n'est pas créé en 6e
+  assert.deepEqual(f6.grades, { 'A Six': { 3: '11' } });
+  assert.equal(f6.errors.length, 0);
+  const ap = plain(appreciationSheet({ classes: ['6e', '5e'], students }));
+  ap.find((r) => r[1] === 'A Six')[2] = 'Bon travail régulier. Il doit participer davantage.';
+  assert.deepEqual(readAppreciations(ap, { students: ['A Six'] }), { code: '6e+5e|', comments: { 'A Six': 'Bon travail régulier. Il doit participer davantage.' } });
+});

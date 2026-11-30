@@ -21,7 +21,7 @@ import { BONUS_ENABLED, isEps, minEvaluationsFor, studentAverage, notesCount, te
 import { checkAppreciation, autoFix, rephrase } from '../rules/appreciation.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
-import { ficheSheet, readFiche, mergeFiche } from '../rules/gradeFiche.js';
+import { ficheSheet, appreciationSheet, readFiche, readAppreciations, mergeFiche, codeMatches } from '../rules/gradeFiche.js';
 import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
 import { saveFile } from '../download.js';
@@ -214,7 +214,7 @@ function BonusControl({ b, steps, readOnly, open, onOpen, onChange, label }) {
   );
 }
 
-function NotesStep({ numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
+function NotesStep({ comments = {}, setComments = () => {}, numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
   // app (site d'essai, « Tableau unique ») : appréciation et état sur la même ligne que les notes, comme le classeur Excel
   const min = minEvaluationsFor(service, settings.grading.minEvaluations); // EMC et matière partagée : 2
   const day = NOUVEAU && termDef.start ? (TODAY < termDef.start ? termDef.start : TODAY > termDef.stop ? termDef.stop : TODAY) : TODAY; // date proposée : dans le trimestre choisi
@@ -228,7 +228,9 @@ function NotesStep({ numberOf = () => '', teacherName = '', service, evaluations
   const downloadFiche = () => {
     const sheet = ficheSheet({ cls: service.cls, subject: service.subject, teacher: teacherName, term: termDef.label, serviceId: service.id,
       students: service.students.map((name) => ({ num: String(numberOf(name) ?? '').match(/(\d+)\s*$/)?.[1] ?? '', name })) });
-    saveFile(`fiche-notes-${service.cls}-${service.subject}.xlsx`.replace(/\s+/g, '-'), buildXlsx([sheet]));
+    const appSheet = appreciationSheet({ cls: service.cls, subject: service.subject, teacher: teacherName, term: termDef.label, serviceId: service.id,
+      students: service.students.map((name) => ({ num: String(numberOf(name) ?? '').match(/(\d+)\s*$/)?.[1] ?? '', name })) });
+    saveFile(`fiche-notes-${service.cls}-${service.subject}.xlsx`.replace(/\s+/g, '-'), buildXlsx([sheet, appSheet]));
   };
   const importFiche = async (file) => {
     if (!file) return;
@@ -236,14 +238,26 @@ function NotesStep({ numberOf = () => '', teacherName = '', service, evaluations
       const book = await readXlsx(await file.arrayBuffer());
       // un onglet par classe possible : celui de cette classe et matière, sinon celui de la classe (matière écrite à la main)
       const opts = { students: service.students, eps: isEps(service), term: termDef.start ? termDef : null, types: settings.grading.evaluationTypes };
-      const read = Object.values(book).map((rows) => readFiche(rows ?? [], opts));
-      const fiche = read.find((f) => f.serviceId === service.id) ?? read.find((f) => f.serviceId === `${service.cls}|`) ?? read[0];
-      if (fiche.serviceId && fiche.serviceId !== service.id && fiche.serviceId !== `${service.cls}|`) { tell(`Cette fiche est celle de « ${fiche.serviceId.replace('|', ' — ')} ». Choisissez cette classe et cette matière, puis importez-la.`); return; }
-      const res = mergeFiche({ evaluations, grades }, fiche);
-      if (!res.filled && !res.added) { tell(`Rien à importer.${fiche.errors.length ? ` À corriger dans la fiche : ${fiche.errors.join(' ')}` : ' La fiche est vide ou ses notes sont déjà dans l\'ENT.'}`); return; }
-      const msg = `Importer ${res.filled} note${res.filled > 1 ? 's' : ''}${res.added ? ` (${res.added} nouveau${res.added > 1 ? 'x' : ''} devoir${res.added > 1 ? 's' : ''})` : ''} ?${res.kept ? ` ${res.kept} note${res.kept > 1 ? 's' : ''} déjà saisie${res.kept > 1 ? 's' : ''} dans l'ENT ${res.kept > 1 ? 'restent' : 'reste'} inchangée${res.kept > 1 ? 's' : ''}.` : ''}${fiche.errors.length ? ` Non importé (à corriger) : ${fiche.errors.join(' ')}` : ''}`;
+      const sheets = Object.values(book).map((rows) => rows ?? []);
+      const read = sheets.filter((rows) => !readAppreciations(rows, { students: [] })).map((rows) => readFiche(rows, opts));
+      const fiche = read.find((f) => f.serviceId === service.id) ?? read.find((f) => codeMatches(f.serviceId, service)) ?? read[0];
+      // page des appréciations de la même classe : chaque texte va dans une appréciation encore vide (jamais remplacée)
+      const apps = sheets.map((rows) => readAppreciations(rows, { students: service.students })).find((a) => a && codeMatches(a.code, service));
+      const appKey = (s) => `${service.id}:${s}`;
+      const newApps = Object.entries(apps?.comments ?? {}).filter(([s]) => !String(comments[appKey(s)]?.text ?? '').trim());
+      if (fiche && fiche.serviceId && !codeMatches(fiche.serviceId, service)) { tell(`Cette fiche est celle de « ${fiche.serviceId.replace('|', ' — ')} ». Choisissez cette classe et cette matière, puis importez-la.`); return; }
+      const res = fiche ? mergeFiche({ evaluations, grades }, fiche) : { evaluations, grades, added: 0, filled: 0, kept: 0 };
+      const ficheErrors = fiche?.errors ?? [];
+      if (!res.filled && !res.added && newApps.length) {
+        if (!(await askConfirm(`Importer ${newApps.length} appréciation${newApps.length > 1 ? 's' : ''} (à relire et valider ensuite) ?`))) return;
+        setComments({ ...comments, ...Object.fromEntries(newApps.map(([s, t]) => [appKey(s), { text: t, validated: false }])) });
+        tell(`${newApps.length} appréciation${newApps.length > 1 ? 's' : ''} importée${newApps.length > 1 ? 's' : ''} : relisez-les dans « Appréciations du bulletin », puis validez.`); return;
+      }
+      if (!res.filled && !res.added) { tell(`Rien à importer.${ficheErrors.length ? ` À corriger dans la fiche : ${ficheErrors.join(' ')}` : ' La fiche est vide ou ses notes sont déjà dans l\'ENT.'}`); return; }
+      const msg = `${newApps.length ? `Importer aussi ${newApps.length} appréciation${newApps.length > 1 ? 's' : ''} (à relire et valider ensuite). ` : ''}Importer ${res.filled} note${res.filled > 1 ? 's' : ''}${res.added ? ` (${res.added} nouveau${res.added > 1 ? 'x' : ''} devoir${res.added > 1 ? 's' : ''})` : ''} ?${res.kept ? ` ${res.kept} note${res.kept > 1 ? 's' : ''} déjà saisie${res.kept > 1 ? 's' : ''} dans l'ENT ${res.kept > 1 ? 'restent' : 'reste'} inchangée${res.kept > 1 ? 's' : ''}.` : ''}${ficheErrors.length ? ` Non importé (à corriger) : ${ficheErrors.join(' ')}` : ''}`;
       if (!(await askConfirm(msg))) return;
       setEvaluations(res.evaluations); setGrades(res.grades); setValidated(false);
+      if (newApps.length) setComments({ ...comments, ...Object.fromEntries(newApps.map(([s, t]) => [appKey(s), { text: t, validated: false }])) });
       tell(`Fiche importée : ${res.filled} note${res.filled > 1 ? 's' : ''}.`);
     } catch (e) { tell(`Fiche illisible (${e.message}). Utilisez la fiche téléchargée depuis l'ENT, enregistrée au format Excel (.xlsx).`); }
     finally { if (ficheInput.current) ficheInput.current.value = ''; }
@@ -951,7 +965,7 @@ export default function GradebookModule({ settings, go, role }) {
         );
       })()}
       {NOUVEAU && !appOnly && (<>
-        {currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} />}
+        {currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} comments={tComments} setComments={setTComments} />}
         {currentStep === 'appreciations' && (<>
           {appView === 'classe' ? <AppreciationsTable {...props} comments={tComments} setComments={setTComments} />
             : <AppreciationsStep {...props} go={go} comments={tComments} setComments={setTComments} flags={tFlags} setFlags={setTFlags} />}
@@ -971,7 +985,7 @@ export default function GradebookModule({ settings, go, role }) {
           ))}
         </div>
       )}
-      {!(NOUVEAU && !appOnly) && currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} />}
+      {!(NOUVEAU && !appOnly) && currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} comments={tComments} setComments={setTComments} />}
       {!(NOUVEAU && !appOnly) && currentStep === 'competences' && <CompetenciesStep service={service} settings={settings} evaluations={props.evaluations} mine={tComps[serviceId] ?? []}
         siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={!unlinked[serviceId]}
         setLinked={(on) => setUnlinked({ ...unlinked, [serviceId]: !on })}
