@@ -20,7 +20,11 @@ import { NOTICE_GENERAL, NOTICE_EPS, minimumNoticeDue } from '../data/minimumNot
 import { BONUS_ENABLED, isEps, minEvaluationsFor, studentAverage, notesCount, termValidation, classStats, generalAverage, fmtAvg, parentPublishOn, competencyProposals, bonusErrors } from '../rules/grading.js';
 import { checkAppreciation, autoFix, rephrase } from '../rules/appreciation.js';
 import { today } from '../clock.js';
-import { askConfirm } from './Dialogs.jsx';
+import { askConfirm, tell } from './Dialogs.jsx';
+import { ficheSheet, readFiche, mergeFiche } from '../rules/gradeFiche.js';
+import { buildXlsx } from '../xlsx.js';
+import { readXlsx } from '../xlsxRead.js';
+import { saveFile } from '../download.js';
 import { officialCompetencies } from '../data/officialCompetencies.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, termById, termOfDate, termClosed } from '../rules/terms.js';
@@ -210,7 +214,7 @@ function BonusControl({ b, steps, readOnly, open, onOpen, onChange, label }) {
   );
 }
 
-function NotesStep({ service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
+function NotesStep({ numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
   // app (site d'essai, « Tableau unique ») : appréciation et état sur la même ligne que les notes, comme le classeur Excel
   const min = minEvaluationsFor(service, settings.grading.minEvaluations); // EMC et matière partagée : 2
   const day = NOUVEAU && termDef.start ? (TODAY < termDef.start ? termDef.start : TODAY > termDef.stop ? termDef.stop : TODAY) : TODAY; // date proposée : dans le trimestre choisi
@@ -219,6 +223,29 @@ function NotesStep({ service, evaluations, setEvaluations, grades, setGrades, re
     scale: settings.grading.defaultScale, coef: settings.grading.defaultCoef, normalize: true, comment: '', themesText: '', competencies: [],
   };
   const [draft, setDraft] = useState(null);
+  // fiche Excel (6 devoirs) : la même pour imprimer et remplir à la main, ou remplir sur ordinateur puis réimporter
+  const ficheInput = useRef(null);
+  const downloadFiche = () => {
+    const sheet = ficheSheet({ cls: service.cls, subject: service.subject, teacher: teacherName, term: termDef.label, serviceId: service.id,
+      students: service.students.map((name) => ({ num: String(numberOf(name) ?? '').match(/(\d+)\s*$/)?.[1] ?? '', name })) });
+    saveFile(`fiche-notes-${service.cls}-${service.subject}.xlsx`.replace(/\s+/g, '-'), buildXlsx([sheet]));
+  };
+  const importFiche = async (file) => {
+    if (!file) return;
+    try {
+      const book = await readXlsx(await file.arrayBuffer());
+      const rows = Object.values(book)[0] ?? [];
+      const fiche = readFiche(rows, { students: service.students, eps: isEps(service), term: termDef.start ? termDef : null, types: settings.grading.evaluationTypes });
+      if (fiche.serviceId && fiche.serviceId !== service.id) { tell(`Cette fiche est celle de « ${fiche.serviceId.replace('|', ' — ')} ». Choisissez cette classe et cette matière, puis importez-la.`); return; }
+      const res = mergeFiche({ evaluations, grades }, fiche);
+      if (!res.filled && !res.added) { tell(`Rien à importer.${fiche.errors.length ? ` À corriger dans la fiche : ${fiche.errors.join(' ')}` : ' La fiche est vide ou ses notes sont déjà dans l\'ENT.'}`); return; }
+      const msg = `Importer ${res.filled} note${res.filled > 1 ? 's' : ''}${res.added ? ` (${res.added} nouveau${res.added > 1 ? 'x' : ''} devoir${res.added > 1 ? 's' : ''})` : ''} ?${res.kept ? ` ${res.kept} note${res.kept > 1 ? 's' : ''} déjà saisie${res.kept > 1 ? 's' : ''} dans l'ENT ${res.kept > 1 ? 'restent' : 'reste'} inchangée${res.kept > 1 ? 's' : ''}.` : ''}${fiche.errors.length ? ` Non importé (à corriger) : ${fiche.errors.join(' ')}` : ''}`;
+      if (!(await askConfirm(msg))) return;
+      setEvaluations(res.evaluations); setGrades(res.grades); setValidated(false);
+      tell(`Fiche importée : ${res.filled} note${res.filled > 1 ? 's' : ''}.`);
+    } catch (e) { tell(`Fiche illisible (${e.message}). Utilisez la fiche téléchargée depuis l'ENT, enregistrée au format Excel (.xlsx).`); }
+    finally { if (ficheInput.current) ficheInput.current.value = ''; }
+  };
   // classe commune : le minimum se compte sur les devoirs des deux professeurs
   const other = service.common ? (service.otherCount ?? 0) : 0;
   const check = termValidation(evaluations, service.students, grades, Math.max(0, min - other));
@@ -250,6 +277,9 @@ function NotesStep({ service, evaluations, setEvaluations, grades, setGrades, re
         subtitle={`${termDef.label} · ${evaluations.length} évaluation${evaluations.length > 1 ? 's' : ''} · moyennes sur 20, pondérées par les coefficients`}
         action={<span className="flex flex-wrap gap-2">
           {go && <Button variant="secondary" onClick={() => { setIntent('grade-sheets', { cls: service.cls, service: service.id }); go('grade-sheets'); }}>Imprimer / Excel</Button>}
+          <Button variant="secondary" onClick={downloadFiche}>Fiche Excel à imprimer</Button>
+          <Button variant="secondary" disabled={validated} onClick={() => ficheInput.current?.click()}>Importer une fiche remplie</Button>
+          <input ref={ficheInput} type="file" accept=".xlsx" className="hidden" onChange={(e) => importFiche(e.target.files?.[0])} />
           <Button variant="secondary" disabled={validated} onClick={() => setDraft(blank)}><span aria-hidden>＋</span> Nouvelle évaluation</Button>
         </span>}
       >
@@ -810,6 +840,7 @@ export default function GradebookModule({ settings, go, role }) {
   const noApp = Boolean(service.noAppreciation);
   const currentStep = appOnly ? 'appreciations' : noApp && step === 'appreciations' ? 'notes' : step;
   const props = {
+    numberOf, teacherName: ONLINE ? currentRoster()?.names?.[remoteCarnetId()] ?? '' : '',
     service, settings,
     termDef,
     evaluations: (evaluations[serviceId] ?? []).filter(inTerm),

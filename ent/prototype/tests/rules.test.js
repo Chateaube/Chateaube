@@ -2847,3 +2847,25 @@ test('spécialités : seulement en 1re et Terminale générales', async () => {
   assert.equal(shortSubject({ subject: 'Spécialité Physique-Chimie', cls: '2de' }), 'P-C');
   assert.equal(shortSubject({ subject: 'Spécialité SVT', cls: 'Terminale Générale' }), 'Spé SVT');
 });
+
+test('fiche Excel de notes : relue, vérifiée, ajoutée sans écraser', async () => {
+  const { ficheSheet, readFiche, mergeFiche } = await import('../src/rules/gradeFiche.js');
+  const sheet = ficheSheet({ cls: '5e', subject: 'EPS', serviceId: '5e|EPS', students: [{ num: '1', name: 'A Un' }, { num: '2', name: 'B Deux' }] });
+  const rows = sheet.rows.map((r) => r.map((c) => (c && typeof c === 'object' ? String(c.v ?? '') : String(c ?? ''))));
+  const at = (label) => rows.find((r) => r[1] === label);
+  at('Date (JJ/MM)')[2] = '12/10'; at('Intitulé')[2] = 'Course'; at('Coefficient')[2] = '2';
+  at('Date (JJ/MM)')[3] = '30/12'; // hors trimestre
+  const body = rows.slice(rows.findIndex((r) => r[0] === 'N°') + 1);
+  body[0][2] = '14.5'; body[1][2] = 'DISP'; body[0][3] = '10';
+  const f = readFiche(rows, { students: ['A Un', 'B Deux'], eps: true, term: { start: '2026-09-01', stop: '2026-11-27' }, types: ['DS'] });
+  assert.equal(f.serviceId, '5e|EPS');
+  assert.equal(f.evaluations.length, 1);
+  assert.equal(f.evaluations[0].date, '2026-10-12');
+  assert.deepEqual(f.grades, { 'A Un': { 2: '14,5' }, 'B Deux': { 2: 'DISP' } });
+  assert.equal(f.errors.length, 1);
+  const m = mergeFiche({ evaluations: [{ id: 'e1', date: '2026-10-12', title: 'Course' }], grades: { 'A Un': { e1: '12' } } }, f);
+  assert.equal(m.added, 0); assert.equal(m.filled, 1); assert.equal(m.kept, 1);
+  assert.equal(m.grades['A Un'].e1, '12'); assert.equal(m.grades['B Deux'].e1, 'DISP');
+  const noEps = readFiche(rows, { students: ['A Un', 'B Deux'], eps: false, term: { start: '2026-09-01', stop: '2026-11-27' } });
+  assert.ok(noEps.errors.some((e) => /EPS/.test(e)));
+});

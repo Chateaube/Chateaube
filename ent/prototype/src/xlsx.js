@@ -47,16 +47,17 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function sheetXml({ rows, widths = [], freeze }) {
+function sheetXml({ rows, widths = [], freeze, rowHeight }) {
   const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
   const pane = freeze ? `<sheetViews><sheetView workbookViewId="0"><pane xSplit="${freeze.col}" ySplit="${freeze.row}" topLeftCell="${colName(freeze.col)}${freeze.row + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>` : '';
-  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
+  const ht = rowHeight ? ` ht="${rowHeight}" customHeight="1"` : '';
+  const body = rows.map((row, r) => `<row r="${r + 1}"${ht}>${row.map((cell, c) => {
     const { v, s = 'default' } = cell !== null && typeof cell === 'object' ? cell : { v: cell };
     if (v === null || v === undefined || v === '') return s === 'default' ? '' : `<c r="${colName(c)}${r + 1}" s="${S[s]}"/>`;
     const ref = `${colName(c)}${r + 1}`;
     return typeof v === 'number' ? `<c r="${ref}" s="${S[s]}"><v>${v}</v></c>` : `<c r="${ref}" s="${S[s]}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
   }).join('')}</row>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${body}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}${cols}<sheetData>${body}</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
 // --- zip sans compression (méthode « stored ») ---
