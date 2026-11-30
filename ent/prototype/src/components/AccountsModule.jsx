@@ -262,10 +262,27 @@ export default function AccountsModule({ embedded = false, settings }) {
                       {!u.is_active && <Badge tone="slate">désactivé</Badge>}
                       <Button variant="ghost" className="!py-1 text-xs" onClick={() => setEdit(edit?.id === u.id ? null : { id: u.id, value: f })}>{edit?.id === u.id ? 'Fermer la fiche' : 'Fiche'}</Button>
                       <Button variant="ghost" className="!py-1 text-xs" onClick={() => setDocsFor(docsFor === u.id ? null : u.id)}>Documents</Button>
-                      {/* personnel qui enseigne aussi (ex. secrétariat + professeur) : second rôle, il choisit son espace dans son menu */}
-                      {u.is_active && rolesOf(u).some((r) => ['BUREAU', 'VIE_SCOLAIRE'].includes(r)) && (rolesOf(u).includes('PROFESSEUR')
-                        ? <Button variant="ghost" className="!py-1 text-xs" disabled={busy} onClick={async () => { if (await askConfirm(`${u.first_name} ${u.last_name} n'enseigne plus ? Son espace professeur est retiré (ses notes restent).`)) run(async () => { const { error: e } = await supabase.from('user_role').delete().eq('user_id', u.id).eq('role', 'PROFESSEUR'); if (e) throw new Error(e.message); }); }}>Retirer « professeur »</Button>
-                        : <Button variant="ghost" className="!py-1 text-xs" disabled={busy} onClick={async () => { if (await askConfirm(`${u.first_name} ${u.last_name} enseigne aussi ? Il ou elle aura aussi un espace professeur (carnet de notes), à choisir dans son menu.`)) run(async () => { const { error: e } = await supabase.from('user_role').insert({ user_id: u.id, role: 'PROFESSEUR', title: 'Professeur' }); if (e) throw new Error(e.message); }); }}>Enseigne aussi</Button>)}
+                      {/* rôles du compte (ex. secrétariat ET professeur) : la personne choisit ensuite son espace dans son menu */}
+                      {u.is_active && rolesOf(u).length > 0 && !rolesOf(u).some((r) => ['DIRECTION', 'ELEVE', 'PARENT'].includes(r)) && (
+                        <span className="flex flex-wrap items-center gap-1 text-xs text-slate-600">Rôles :
+                          {[['PROFESSEUR', 'Professeur'], ['BUREAU', 'Secrétariat'], ['VIE_SCOLAIRE', 'Vie scolaire']].map(([r, label]) => {
+                            const on = rolesOf(u).includes(r);
+                            return (
+                              <button key={r} type="button" disabled={busy || (on && rolesOf(u).length === 1)} aria-pressed={on}
+                                title={on && rolesOf(u).length === 1 ? 'Dernier rôle du compte : à garder' : undefined}
+                                onClick={async () => {
+                                  if (!(await askConfirm(on ? `Retirer le rôle « ${label} » à ${u.first_name} ${u.last_name} ? Ses saisies restent.` : `Ajouter le rôle « ${label} » à ${u.first_name} ${u.last_name} ? Il ou elle choisira son espace dans son menu (après reconnexion).`))) return;
+                                  run(async () => {
+                                    const { error: e } = on ? await supabase.from('user_role').delete().eq('user_id', u.id).eq('role', r)
+                                      : await supabase.from('user_role').insert({ user_id: u.id, role: r, title: label });
+                                    if (e) throw new Error(e.message);
+                                  });
+                                }}
+                                className={`rounded-full px-2 py-0.5 font-medium ${on ? 'bg-navy-700 text-white' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'}`}>{on ? '✓ ' : '+ '}{label}</button>
+                            );
+                          })}
+                        </span>
+                      )}
                       <Button variant="secondary" className="!py-1 text-xs" disabled={busy || !u.is_active} onClick={() => run(async () => { const r = await call({ action: 'reset', userId: u.id }); setSlip({ ...r, name: `${u.first_name} ${u.last_name}`, first: fiches[u.id]?.usual || String(u.first_name ?? '').split(/\s+/)[0], email: /\.invalid$/.test(u.email ?? '') ? '' : u.email ?? '', roles: (u.user_role ?? []).map((x) => x.role) }); })}>Nouveau code</Button>
                       <Button variant="ghost" className="!py-1 text-xs" disabled={busy} onClick={async () => { if (u.is_active && !(await askConfirm(`Désactiver le compte de ${u.first_name} ${u.last_name} ? La personne ne pourra plus se connecter ; ses saisies restent.`))) return; run(() => call({ action: 'active', userId: u.id, active: !u.is_active })); }}>{u.is_active ? 'Désactiver' : 'Réactiver'}</Button>
                     </div>
