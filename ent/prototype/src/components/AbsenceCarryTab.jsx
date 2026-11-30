@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Card } from './ui.jsx';
+import { TERMS } from '../rules/terms.js';
 import { usePersistent } from '../persist.js';
 import { loadProfiles } from '../profilesStore.js';
 import { CARRY_KEY } from '../rules/absenceCarry.js';
@@ -19,16 +20,14 @@ export default function AbsenceCarryTab({ readOnly = false }) {
   const filled = (c) => profiles.filter((p) => p.cls === c && Object.values(carry.students?.[`${p.lastName} ${p.firstName}`] ?? {}).some((v) => v !== '' && v != null)).length;
   if (!profiles.length) return <Card title="Reprise du 1er trimestre"><p className="text-sm text-slate-600">La liste des élèves n'est pas encore chargée (Importer et sauvegarder).</p></Card>;
   return (
-    <Card title="Reprise du 1er trimestre" subtitle="Les absences et retards relevés sur papier avant l'ENT : ils s'ajoutent automatiquement à ceux saisis ensuite, pour le bulletin.">
+    <Card title="Reprise du 1er trimestre" subtitle="Totaux du 1er trimestre par élève (tickets de la BVS, cahier de textes) : ils sont repris tels quels sur le bulletin.">
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <label className="text-xs text-slate-600">Classe
           <select value={cls} onChange={(e) => setCls(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
             {classes.map((c) => <option key={c} value={c}>{c} ({filled(c)}/{profiles.filter((p) => p.cls === c).length} remplis)</option>)}
           </select>
         </label>
-        <label className="text-xs text-slate-600">Relevé arrêté au
-          <input type="date" disabled={readOnly} value={carry.until ?? ''} onChange={(e) => setCarry((prev) => ({ ...prev, until: e.target.value }))} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
-        </label>
+        <p className="text-sm text-slate-700">Relevé arrêté au <strong>{TERMS[0].stopText} après les cours</strong>, en même temps que l'arrêt des notes.</p>
         <p className="text-xs text-slate-500">Une case vide compte 0. Enregistré dès la saisie.</p>
       </div>
       <div className="overflow-x-auto">
