@@ -2869,3 +2869,11 @@ test('fiche Excel de notes : relue, vérifiée, ajoutée sans écraser', async (
   const noEps = readFiche(rows, { students: ['A Un', 'B Deux'], eps: false, term: { start: '2026-09-01', stop: '2026-11-27' } });
   assert.ok(noEps.errors.some((e) => /EPS/.test(e)));
 });
+
+test('fiche par classe : matière à écrire, code de la classe', async () => {
+  const { ficheSheet, readFiche } = await import('../src/rules/gradeFiche.js');
+  const sh = ficheSheet({ cls: '6e', subject: '', students: [{ num: '', name: 'A Un' }] });
+  const rows = sh.rows.map((r) => r.map((c) => (c && typeof c === 'object' ? String(c.v ?? '') : String(c ?? ''))));
+  assert.match(rows[0][0], /Matière : _+/);
+  assert.equal(readFiche(rows, { students: ['A Un'] }).serviceId, '6e|');
+});

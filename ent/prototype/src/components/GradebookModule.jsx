@@ -234,9 +234,11 @@ function NotesStep({ numberOf = () => '', teacherName = '', service, evaluations
     if (!file) return;
     try {
       const book = await readXlsx(await file.arrayBuffer());
-      const rows = Object.values(book)[0] ?? [];
-      const fiche = readFiche(rows, { students: service.students, eps: isEps(service), term: termDef.start ? termDef : null, types: settings.grading.evaluationTypes });
-      if (fiche.serviceId && fiche.serviceId !== service.id) { tell(`Cette fiche est celle de « ${fiche.serviceId.replace('|', ' — ')} ». Choisissez cette classe et cette matière, puis importez-la.`); return; }
+      // un onglet par classe possible : celui de cette classe et matière, sinon celui de la classe (matière écrite à la main)
+      const opts = { students: service.students, eps: isEps(service), term: termDef.start ? termDef : null, types: settings.grading.evaluationTypes };
+      const read = Object.values(book).map((rows) => readFiche(rows ?? [], opts));
+      const fiche = read.find((f) => f.serviceId === service.id) ?? read.find((f) => f.serviceId === `${service.cls}|`) ?? read[0];
+      if (fiche.serviceId && fiche.serviceId !== service.id && fiche.serviceId !== `${service.cls}|`) { tell(`Cette fiche est celle de « ${fiche.serviceId.replace('|', ' — ')} ». Choisissez cette classe et cette matière, puis importez-la.`); return; }
       const res = mergeFiche({ evaluations, grades }, fiche);
       if (!res.filled && !res.added) { tell(`Rien à importer.${fiche.errors.length ? ` À corriger dans la fiche : ${fiche.errors.join(' ')}` : ' La fiche est vide ou ses notes sont déjà dans l\'ENT.'}`); return; }
       const msg = `Importer ${res.filled} note${res.filled > 1 ? 's' : ''}${res.added ? ` (${res.added} nouveau${res.added > 1 ? 'x' : ''} devoir${res.added > 1 ? 's' : ''})` : ''} ?${res.kept ? ` ${res.kept} note${res.kept > 1 ? 's' : ''} déjà saisie${res.kept > 1 ? 's' : ''} dans l'ENT ${res.kept > 1 ? 'restent' : 'reste'} inchangée${res.kept > 1 ? 's' : ''}.` : ''}${fiche.errors.length ? ` Non importé (à corriger) : ${fiche.errors.join(' ')}` : ''}`;

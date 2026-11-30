@@ -12,14 +12,17 @@ const CODE = 'Code fiche :';
 export function ficheSheet({ cls, subject, teacher = '', term = '', serviceId, students }) {
   const cols = Array.from({ length: FICHE_DEVOIRS }, (_, i) => i);
   const empty = cols.map(() => ({ v: '', s: 'cell' }));
+  // fiche par classe (matière à écrire à la main) : code « classe| », réimportable dans n'importe quelle matière de la classe
+  const title = subject ? `Fiche de notes — ${cls} · ${subject}${teacher ? ` · ${teacher}` : ''}${term ? ` · ${term}` : ''}`
+    : `Fiche de notes — ${cls} · Matière : ____________ · Professeur : ____________${term ? ` · ${term}` : ''}`;
   return {
-    name: `${cls} ${subject}`.slice(0, 31),
-    widths: [6, 34, ...cols.map(() => 13)],
-    rowHeight: 22,
+    name: `${cls}${subject ? ` ${subject}` : ''}`.slice(0, 31),
+    widths: [6, 44, ...cols.map(() => 13)],
+    rowHeight: Math.max(14, Math.min(22, Math.floor(520 / (students.length + 10)))), // une page A4 paysage par classe
     rows: [
-      [{ v: `Fiche de notes — ${cls} · ${subject}${teacher ? ` · ${teacher}` : ''}${term ? ` · ${term}` : ''}`, s: 'title' }],
+      [{ v: title, s: 'title' }],
       [{ v: 'À remplir à la main ou sur ordinateur. Codes : ABS (absent, ne compte pas), ABS0 (absent, compte 0), NR (non rendu), NR0 (non rendu, compte 0), NN (non noté), DISP et INAP en EPS seulement.', s: 'muted' }],
-      [{ v: `${CODE} ${serviceId} — ne pas modifier les colonnes A et B ni l'ordre des élèves.`, s: 'muted' }],
+      [{ v: `${CODE} ${serviceId ?? `${cls}|`} — ne pas modifier les colonnes A et B ni l'ordre des élèves.`, s: 'muted' }],
       [{ v: 'Devoir', s: 'head' }, { v: '', s: 'head' }, ...cols.map((i) => ({ v: i + 1, s: 'head' }))],
       ...LABELS.map((l) => [{ v: '', s: 'name' }, { v: l, s: 'name' }, ...empty]),
       [{ v: 'N°', s: 'head' }, { v: 'Élève', s: 'head' }, ...cols.map(() => ({ v: 'Note', s: 'head' }))],
