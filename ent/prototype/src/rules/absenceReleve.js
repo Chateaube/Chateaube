@@ -54,5 +54,33 @@ export function releveTotals(rows) {
     // le ticket BVS est la justification (sauf « Non » écrit dans Justifiée) ; cahier de textes sans ticket et constat : non justifiée
     if (l.source === TICKET && !l.notJustified) t.justified += n; else t.unjustified += n;
   });
-  return { totals, lines: lines.length, skipped };
+  return { totals, lines: lines.length, skipped, details: lines };
+}
+
+const isoDay = (iso) => Math.round((Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 864e5);
+const ABSENT = /^(abs|abs0|a)$/i;
+/** Absences aux évaluations saisies dans les carnets (ABS, ABS0) entre deux dates : [{ student, date }] sans doublon. */
+export function evaluationAbsences(carnets = [], { from = '0000', to = '9999' } = {}) {
+  const seen = new Set(); const out = [];
+  carnets.forEach((c) => Object.entries(c?.value?.evaluations ?? {}).forEach(([sid, evs]) => {
+    const g = c.value?.grades?.[sid] ?? {};
+    (evs ?? []).filter((e) => !e.fromMockExam && e.date >= from && e.date <= to).forEach((e) => {
+      Object.entries(g).forEach(([student, marks]) => {
+        if (!ABSENT.test(String(marks?.[e.id] ?? '').trim())) return;
+        const k = `${student}|${e.date}`;
+        if (!seen.has(k)) { seen.add(k); out.push({ student, date: e.date }); }
+      });
+    });
+  }));
+  return out;
+}
+/**
+ * Absent à une évaluation, mais aucun ticket ni aucune ligne du relevé ce jour-là : 1 demi-journée non justifiée.
+ * lines : details de releveTotals ; resolve : nom du relevé → nom de l'élève dans l'ENT.
+ */
+export function evaluationGaps(lines, absences, resolve = (n) => n) {
+  return absences.filter(({ student, date }) => {
+    const d = isoDay(date);
+    return !lines.some((l) => l.type === 'Absence' && l.from != null && resolve(l.who) === student && l.from <= d && (l.to ?? l.from) >= d);
+  });
 }

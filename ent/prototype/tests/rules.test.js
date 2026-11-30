@@ -2894,3 +2894,14 @@ test('relevé Excel des absences : totaux du bulletin en demi-journées', async 
   assert.deepEqual(r.totals['A Un'], { justified: 6, unjustified: 2, late: 1 });
   assert.equal(r.skipped, 1);
 });
+
+test('absent à une évaluation sans ticket : demi-journée non justifiée', async () => {
+  const { evaluationAbsences, evaluationGaps } = await import('../src/rules/absenceReleve.js');
+  const carnets = [{ value: { evaluations: { '2de|Maths': [{ id: 'e1', date: '2026-10-05' }, { id: 'e2', date: '2026-10-12' }, { id: 'e3', date: '2026-12-01' }] },
+    grades: { '2de|Maths': { 'A Un': { e1: 'ABS', e2: 'abs0', e3: 'ABS' }, 'B Deux': { e1: '12' } } } } }];
+  const abs = evaluationAbsences(carnets, { from: '2026-09-01', to: '2026-11-27' });
+  assert.deepEqual(abs, [{ student: 'A Un', date: '2026-10-05' }, { student: 'A Un', date: '2026-10-12' }]);
+  const d = (iso) => Math.round((Date.parse(iso) - Date.UTC(1899, 11, 30)) / 864e5);
+  const lines = [{ who: 'A Un', type: 'Absence', from: d('2026-10-04'), to: d('2026-10-06') }];
+  assert.deepEqual(evaluationGaps(lines, abs), [{ student: 'A Un', date: '2026-10-12' }]);
+});
