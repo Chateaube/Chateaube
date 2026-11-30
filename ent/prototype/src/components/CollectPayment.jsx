@@ -211,7 +211,8 @@ function CollectPaymentInner({ settings, articles = [], accounts: sharedAccounts
   // numéros : suite du journal des reçus (jamais un compteur qui repartirait à l'ouverture de l'écran)
   const counter = lastReceiptNumbers(issued, demoOr({ ECOLAGE: 412, FRAIS_ANNEXES: 208, DROITS_EXAMEN: 57 }, {}));
 
-  const student = accounts.find((a) => a.id === studentId);
+  // élève choisi introuvable (fiche fusionnée ou supprimée depuis) : on retombe sur le premier de la liste
+  const student = accounts.find((a) => a.id === studentId) ?? accounts[0];
   // Réduction accordée par la Direction : type (taux) + motif, appliquée aux frais de scolarité
   const reductionOf = (a) => reductionFor(a, reductionTypes);
   const manuals = useMemo(() => loadManuals().manuals, []);
@@ -226,7 +227,7 @@ function CollectPaymentInner({ settings, articles = [], accounts: sharedAccounts
   const addArticle = () => {
     const key = `ART-${Date.now()}`;
     const extra = { key, label: `${article.label}${sale.qty > 1 ? ` × ${sale.qty}` : ''}`, amount: article.price * sale.qty, journal: article.journal, due: TODAY };
-    setAccounts(accounts.map((a) => (a.id === studentId ? { ...a, extras: [...(a.extras ?? []), extra] } : a)));
+    setAccounts(accounts.map((a) => (a.id === student.id ? { ...a, extras: [...(a.extras ?? []), extra] } : a)));
     setSelected([...keys, key]);
     setSale({ articleId: '', qty: 1 });
   };
@@ -263,14 +264,14 @@ function CollectPaymentInner({ settings, articles = [], accounts: sharedAccounts
       }
     }
     const r = buildReceipts(items, keys, instrument, (j) => fromServer[j] ?? ++next[j]);
-    setAccounts(accounts.map((a) => (a.id === studentId ? { ...a, paid: [...a.paid, ...chosen.map((c) => c.key)] } : a)));
+    setAccounts(accounts.map((a) => (a.id === student.id ? { ...a, paid: [...a.paid, ...chosen.map((c) => c.key)] } : a)));
     const day = catchUp.on ? catchUp.date : TODAY;
     const time = catchUp.on ? '' : new Date().toTimeString().slice(0, 5);
     const at = catchUp.on ? `${day.split('-').reverse().join('/')} (reçu papier n° ${catchUp.paper.trim()})` : `${day.split('-').reverse().join('/')} ${time}`;
     setReceipts(r);
     setReceiptsBearer(bearerLabel);
     setReceiptsAt(at);
-    onCollected?.(r.map((x) => ({ ...x, date: day, time, at, studentId, student: student.name, cls: student.cls, bearer: bearerLabel, cashier, status: 'VALIDE', ...(catchUp.on ? { catchUp: true, paperRef: catchUp.paper.trim() } : {}) })));
+    onCollected?.(r.map((x) => ({ ...x, date: day, time, at, studentId: student.id, student: student.name, cls: student.cls, bearer: bearerLabel, cashier, status: 'VALIDE', ...(catchUp.on ? { catchUp: true, paperRef: catchUp.paper.trim() } : {}) })));
     if (catchUp.on) logActivity({ who: cashier, role: 'DIRECTION', kind: 'CAISSE', student: student.name, text: `Paiement enregistré après coup : reçu papier n° ${catchUp.paper.trim()} du ${day.split('-').reverse().join('/')} (${formatAr(total)})` });
     setCatchUp({ on: false, date: '', paper: '' });
     setSelected([]);
@@ -296,7 +297,7 @@ function CollectPaymentInner({ settings, articles = [], accounts: sharedAccounts
         <ul className="-mx-2 mt-1 max-h-[420px] space-y-0.5 overflow-y-auto">
           {matches.map((a) => (
             <li key={a.id}>
-              <button onClick={() => pick(a.id)} className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${a.id === studentId ? 'bg-navy-50 font-medium text-navy-900' : 'hover:bg-slate-50'}`}>
+              <button onClick={() => pick(a.id)} className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${a.id === student?.id ? 'bg-navy-50 font-medium text-navy-900' : 'hover:bg-slate-50'}`}>
                 {sn(a.name)}
                 <span className="block text-xs font-normal text-slate-500">{a.cls}{isNewStudent(a) ? (a.enrolledOn > '2026-09-01' ? ` · arrivé.e le ${fmtDate(a.enrolledOn)}` : ' · nouvel élève') : ''}</span>
               </button>
