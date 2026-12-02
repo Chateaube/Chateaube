@@ -1,6 +1,6 @@
 // Données de démonstration — vie scolaire de Tamatave (noms FICTIFS).
 import { CLASS_LIST } from './people.js';
-import { loadImport } from '../importStore.js';
+import { loadImport, currentStudents } from '../importStore.js';
 import { liveArray, demoOr, storedArray } from '../demoData.js';
 
 // Élèves par classe : le choix d'une classe filtre directement la liste des élèves.
@@ -18,10 +18,12 @@ const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Ter
 let cache = { key: undefined, value: null }; // calculé au premier accès (exemples, classes importées, ou rien en ligne)
 function current() {
   const imp = loadImport();
-  const key = imp?.students?.length ? `${imp.importedAt}|${imp.students.length}` : null;
+  // élèves à jour : fiches modifiées, doublons fusionnés, départs et fiches supprimées retirés (currentStudents)
+  const pr = imp?.profiles ?? [];
+  const key = imp?.students?.length ? `${imp.importedAt}|${imp.students.length}|${pr.length}|${pr.filter((p) => p.duplicateOf || p.leftOn || p.deleted).length}|${pr.reduce((n, p) => n + `${p.lastName} ${p.firstName} ${p.cls}`.length, 0)}` : null;
   if (key === cache.key) return cache.value;
   const byClass = {};
-  (imp?.students ?? []).filter((s) => s.cls && s.lastName).forEach((s) => (byClass[s.cls] ??= []).push(`${s.lastName} ${s.firstName}`.trim()));
+  currentStudents().filter((s) => s.cls && s.lastName).forEach((s) => (byClass[s.cls] ??= []).push(`${s.lastName} ${s.firstName}`.trim()));
   const sorted = Object.fromEntries(Object.keys(byClass).sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99)).map((c) => [c, byClass[c].sort((a, b) => a.localeCompare(b, 'fr'))]));
   // version en ligne sans élèves chargés : aucune classe (jamais les classes fictives)
   cache = { key, value: key ? sorted : demoOr(DEMO_CLASSES, {}) };

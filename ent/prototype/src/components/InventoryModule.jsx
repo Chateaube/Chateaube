@@ -11,7 +11,7 @@ import { loadManuals } from '../manualsStore.js';
 import { manualBalance } from '../rules/manuals.js';
 import { CLASSES } from '../data/schoollife.js';
 import { DEMO_SPECIALTIES } from '../data/manuals.js';
-import { loadImport } from '../importStore.js';
+import { loadImport, currentStudents } from '../importStore.js';
 import { today } from '../clock.js';
 import { me } from '../identity.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -19,7 +19,7 @@ import { brand } from '../siteBrand.js';
 
 /** Élèves par classe avec leurs spécialités : import de l'année s'il existe, sinon la démonstration. */
 function roster() {
-  const imp = loadImport()?.students;
+  const imp = loadImport()?.students?.length ? currentStudents() : null;
   if (imp?.length) return imp.map((s) => ({ cls: s.cls, specialties: s.specialties ?? [] }));
   return Object.entries(CLASSES).flatMap(([cls, list]) => list.map((n) => ({ cls, specialties: DEMO_SPECIALTIES[n] ?? [] })));
 }

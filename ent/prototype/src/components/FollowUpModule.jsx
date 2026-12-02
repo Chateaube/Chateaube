@@ -11,7 +11,7 @@ import { CLASSES } from '../data/schoollife.js';
 import { AUTHORIZATIONS, DOCUMENTS, REQUESTED, STAGE_TYPES } from '../data/family.js';
 import { TLE_STUDENTS, STEPS, EXPORT_WINDOW } from '../data/terminale.js';
 import { realData, demoOr } from '../demoData.js';
-import { loadImport } from '../importStore.js';
+import { loadImport, currentStudents } from '../importStore.js';
 import { higherEdSteps, PROCEDURES, exportWindowOpen, campusFranceCsv, DESTINATIONS, trackSteps, addTrack, closeTrack, trackProgress } from '../rules/orientation.js';
 import { usePersistent } from '../persist.js';
 import { today } from '../clock.js';
@@ -217,7 +217,7 @@ function OrientationSheets({ role }) {
 
 // Terminales : exemples fictifs, ou élèves importés avec une procédure pas encore commencée
 const tleStudents = () => (realData()
-  ? (loadImport()?.students ?? []).filter((s) => /^Terminale/.test(s.cls)).map((s) => ({
+  ? currentStudents().filter((s) => /^Terminale/.test(s.cls)).map((s) => ({
     lastName: s.lastName, firstName: s.firstName, cls: s.cls, birthDate: s.birthDate, nationalities: s.nationalities ?? [], email: s.email ?? '',
     parcoursup: { account: false, confirmed: false }, campus: { file: false }, tls: { appointment: false },
   }))
