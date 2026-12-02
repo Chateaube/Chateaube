@@ -18,6 +18,7 @@ import { isEduFinance, readEduFinance } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
 import { CLASS_FEES } from '../data/accounting.js';
 import { accountsKey } from './CollectPayment.jsx';
+import { loadStudentLock } from '../rules/studentLock.js';
 
 // Onglets du modèle pris en compte dès maintenant ; les autres seront repris par la version serveur
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -140,7 +141,8 @@ export default function ImportModule({ role = 'DIRECTION' }) {
   // Onglets à reprendre : au premier import, tout ; à un réimport, ce qui remplacerait des corrections faites
   // dans l'ENT (répartition des classes, notes officielles de 1re, inventaire) est décoché par défaut.
   const [skip, setSkip] = useState(() => new Set(current?.students?.length ? ['staff', 'official', 'inventory'] : []));
-  const use = (k) => !skip.has(k);
+  const studentsLocked = Boolean(loadStudentLock()) && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
+  const use = (k) => !skip.has(k) && !(k === 'students' && studentsLocked);
   const [showImport, setShowImport] = useState(false);
   const [extras, setExtras] = useState(null);
   const [edu, setEdu] = useState(null); // export EduFinance lu, en attente de « Reprendre la caisse »
@@ -375,7 +377,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
         || Object.keys(extras?.official ?? {}).length > 0 || extras?.inventory?.length > 0) && (
         <div className="flex flex-wrap items-center gap-3">
           {(() => {
-            const parts = [['students', analysis && `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`],
+            const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée par la Direction, non reprise` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
               ['staff', assignments && `Personnel et classes des professeurs (${assignments.length}) : remplace la répartition actuelle`],
               ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : remplacent la reprise précédente`],
               ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],

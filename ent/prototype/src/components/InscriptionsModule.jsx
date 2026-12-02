@@ -27,6 +27,8 @@ import { ficheOf, saveFiche } from '../ficheStore.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
 import { CASH_ACCOUNTS } from './CollectPayment.jsx';
+import { loadStudentLock, saveStudentLock } from '../rules/studentLock.js';
+import { loadMe } from '../identity.js';
 import { AUTHORIZATIONS, exitCode } from '../data/family.js';
 import { usePersistent } from '../persist.js';
 import { SIBLINGS_KEY } from '../siblingsStore.js';
@@ -614,7 +616,9 @@ export default function InscriptionsModule({ role }) {
   // en dehors de la campagne de pré-inscription, on ouvre sur les demandes des familles s'il y en a, sinon sur la liste
   const [tab, setTab] = useState(intent?.tab ?? (pendingOnline > 0 ? 'online' : 'list'));
   const canFollow = ['DIRECTION', 'VIE_SCOLAIRE'].includes(role);
-  const canEdit = role !== 'VIE_SCOLAIRE';
+  const [lock, setLockState] = useState(loadStudentLock);
+  const setLock = (v) => { saveStudentLock(v); setLockState(v); };
+  const canEdit = role !== 'VIE_SCOLAIRE' && !lock; // liste verrouillée : plus de modification des élèves
   const TABS = [['list', 'Élèves'], ['online', 'Demandes des familles'], ['prereg', 'Pré-inscriptions'], ...(canFollow ? [['suivis', 'Suivis individuels']] : [])];
 
   const startNew = (from) => {
@@ -662,8 +666,17 @@ export default function InscriptionsModule({ role }) {
           <p className="text-sm font-semibold text-navy-500">Année 2026-2027 · réinscriptions 2027-2028 · {siteName()}</p>
           <h1 className="text-2xl font-semibold text-navy-900">Élèves</h1>
         </div>
-        {canEdit && <span className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setIneOpen(!ineOpen)}>Codes INE</Button><Button onClick={() => startNew(null)}>＋ Inscrire un élève</Button></span>}
+        <span className="flex flex-wrap gap-2">
+          {canEdit && <><Button variant="secondary" onClick={() => setIneOpen(!ineOpen)}>Codes INE</Button><Button onClick={() => startNew(null)}>＋ Inscrire un élève</Button></>}
+          {role === 'DIRECTION' && !lock && <Button variant="ghost" onClick={async () => { if (await askConfirm('Verrouiller la liste des élèves ? Plus personne ne pourra inscrire, fusionner, supprimer, modifier une fiche ni réimporter les élèves, jusqu\'à ce que la Direction la déverrouille. Notes, paiements et vie scolaire continuent normalement.')) setLock({ on: new Date().toISOString(), by: loadMe()?.name ?? 'Direction' }); }}>🔒 Verrouiller la liste</Button>}
+        </span>
       </div>
+      {lock && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-900">
+          <span>🔒 <strong>Liste des élèves verrouillée</strong> le {new Date(lock.on).toLocaleDateString('fr-FR')}{lock.by ? ` par ${lock.by}` : ''} : consultation seulement.</span>
+          {role === 'DIRECTION' && <Button variant="ghost" className="!py-1 text-xs" onClick={async () => { if (await askConfirm('Déverrouiller la liste des élèves ? Les fiches pourront de nouveau être modifiées.')) setLock(null); }}>Déverrouiller</Button>}
+        </div>
+      )}
       {ineOpen && !current && <IneImport profiles={profiles} onClose={() => setIneOpen(false)} onSave={(next, n) => {
         setProfiles(next);
         if (!saveProfiles(next)) tell('Le navigateur manque de place : les codes sont gardés pour cette session seulement.');
@@ -688,8 +701,8 @@ export default function InscriptionsModule({ role }) {
       ) : (
         <ScreenTabs label="Élèves" value={tab} onChange={setTab} tabs={[
           ['list', 'Élèves', <StudentList key="list" role={role} embedded onOpen={openDossier} rowAction={canEdit ? (p) => <CertificateButton profile={p} /> : undefined} />],
-          ['online', `Demandes des familles${pendingOnline ? ` (${pendingOnline})` : ''}`, <RequestsTab key="online" profiles={profiles} onApply={(p) => { const next = profiles.map((x) => (x.id === p.id ? p : x)); setProfiles(next); saveProfiles(next); }} />],
-          ['prereg', 'Pré-inscriptions', <PreregTab key="prereg" items={prereg} setItems={setPrereg} onConvert={startNew} canEdit={role === 'DIRECTION'} />],
+          ['online', `Demandes des familles${pendingOnline ? ` (${pendingOnline})` : ''}`, <RequestsTab key="online" profiles={profiles} onApply={(p) => { if (lock) { tell('Liste des élèves verrouillée : demandez à la Direction de la déverrouiller pour appliquer ce changement.'); return; } const next = profiles.map((x) => (x.id === p.id ? p : x)); setProfiles(next); saveProfiles(next); }} />],
+          ['prereg', 'Pré-inscriptions', <PreregTab key="prereg" items={prereg} setItems={setPrereg} onConvert={startNew} canEdit={role === 'DIRECTION' && !lock} />],
           ...(canFollow ? [['suivis', 'Suivis individuels', <FollowUpsModule key="suivis" role={role} embedded />]] : []),
         ].filter(([id]) => TABS.some(([t]) => t === id))} />
       )}
