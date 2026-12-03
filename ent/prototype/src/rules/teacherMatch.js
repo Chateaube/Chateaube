@@ -50,7 +50,28 @@ export function refineByTimetable(services, teacher, slots = []) {
     if (ex) ex.classes = [...new Set([...ex.classes, ...classes])]; else out.push({ subject, classes: [...new Set(classes)], hours: '' });
   };
   mine.forEach((s) => add(s.subject, [s.cls]));
-  services.forEach((sv) => { if (!mine.some((s) => sameSubject(s.subject, sv.subject) || sameSubject(sv.subject, s.subject))) add(sv.subject, sv.classes ?? []); });
+  services.forEach((sv) => {
+    // enseignement scientifique : ses classes de l'onglet 3 sont gardées (en 1re, la partie physique-chimie n'a pas de créneau fixe)
+    if (ES.test(sv.subject) || !mine.some((s) => sameSubject(s.subject, sv.subject) || sameSubject(sv.subject, s.subject))) add(sv.subject, sv.classes ?? []);
+  });
+  return withScienceShare(out, teacher, slots);
+}
+const ES = /enseignement scientifique/i;
+/**
+ * Enseignement scientifique partagé : la partie physique-chimie se fait pendant une heure de physique-chimie, sans
+ * créneau propre (1re générale). Le professeur de physique-chimie d'une classe qui a de l'enseignement scientifique à
+ * l'emploi du temps (avec un autre professeur) le reçoit donc aussi : notes partagées, une seule ligne au bulletin.
+ */
+export function withScienceShare(services, teacher, slots = []) {
+  const out = services.map((x) => ({ ...x, classes: [...(x.classes ?? [])] }));
+  const pcClasses = slots.filter((s) => s.teacherId === teacher && /physique/i.test(s.subject) && !ES.test(s.subject)).map((s) => s.cls);
+  [...new Set(pcClasses)].forEach((cls) => {
+    const esHere = slots.some((s) => s.cls === cls && ES.test(s.subject));
+    if (!esHere) return;
+    const es = out.find((x) => ES.test(x.subject));
+    if (!es) out.push({ subject: 'Enseignement scientifique', classes: [cls], hours: '' });
+    else if (!es.classes.includes(cls)) es.classes.push(cls);
+  });
   return out;
 }
 // modules sans note (faits quand la classe en a besoin) : pas un enseignement à noter

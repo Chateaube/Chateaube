@@ -2927,3 +2927,16 @@ test('fiche commune (6e+5e) et page des appréciations', async () => {
   ap.find((r) => r[1] === 'A Six')[2] = 'Bon travail régulier. Il doit participer davantage.';
   assert.deepEqual(readAppreciations(ap, { students: ['A Six'] }), { code: '6e+5e|', comments: { 'A Six': 'Bon travail régulier. Il doit participer davantage.' } });
 });
+
+test('enseignement scientifique de 1re : aussi chez le professeur de physique-chimie (pas de créneau propre)', async () => {
+  const { refineByTimetable, withScienceShare } = await import('../src/rules/teacherMatch.js');
+  const slots = [
+    { teacherId: 'PC', cls: '1re Générale', subject: 'Spécialité Physique-Chimie' }, { teacherId: 'PC', cls: 'Terminale Générale', subject: 'Enseignement scientifique', part: 'P-C' },
+    { teacherId: 'SVT', cls: '1re Générale', subject: 'Enseignement scientifique', part: 'SVT' }, { teacherId: 'SVT', cls: 'Terminale Générale', subject: 'Enseignement scientifique', part: 'SVT' },
+  ];
+  const pc = refineByTimetable([{ subject: 'Enseignement scientifique', classes: ['Terminale Générale'] }], 'PC', slots);
+  assert.deepEqual(pc.find((x) => /scientifique/.test(x.subject)).classes.sort(), ['1re Générale', 'Terminale Générale']);
+  const pc2 = refineByTimetable([{ subject: 'Enseignement scientifique', classes: ['1re Générale', 'Terminale Générale'] }], 'PC', slots.filter((s) => s.teacherId !== 'PC' || !/physique/i.test(s.subject) || /scientifique/.test(s.subject)));
+  assert.deepEqual(pc2.find((x) => /scientifique/.test(x.subject)).classes.sort(), ['1re Générale', 'Terminale Générale']); // classes de l'onglet 3 gardées
+  assert.equal(withScienceShare([], 'SVT', slots).length, 0); // le professeur de SVT ne reçoit rien de plus
+});

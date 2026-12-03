@@ -8,7 +8,7 @@ import GradebookModule from './GradebookModule.jsx';
 import AbsentAtTests from './AbsentAtTests.jsx';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored, writeStored } from '../persist.js';
-import { matchTeacher, refineByTimetable, timetableAssignments } from '../rules/teacherMatch.js';
+import { matchTeacher, refineByTimetable, timetableAssignments, withScienceShare } from '../rules/teacherMatch.js';
 import { sameSubject, subjectForClass } from '../rules/timetableImport.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
@@ -124,6 +124,12 @@ export default function NotesReceived({ settings, go }) {
           const ex = next.find((x) => same(x.subject, sl.subject));
           if (!ex) next.push({ subject: sl.subject, classes: [sl.cls], hours: '' }); else if (!ex.classes.includes(sl.cls)) ex.classes.push(sl.cls);
         });
+        // enseignement scientifique : classes de l'onglet 3 et partie physique-chimie sans créneau (1re générale)
+        m.services.filter((sv) => /enseignement scientifique/i.test(sv.subject)).forEach((sv) => {
+          const ex = next.find((x) => same(x.subject, sv.subject));
+          if (!ex) next.push({ subject: sv.subject, classes: [...(sv.classes ?? [])], hours: '' }); else (sv.classes ?? []).forEach((c) => { if (!ex.classes.includes(c)) ex.classes.push(c); });
+        });
+        next = withScienceShare(next, m.teacher, slots);
       }
       const pairs = (list) => list.flatMap((x) => x.classes.map((c) => `${x.subject} ${c}`));
       const before = new Set(pairs(current)); const gained = pairs(next).filter((p) => !before.has(p));
