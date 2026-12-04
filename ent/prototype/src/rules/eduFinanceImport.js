@@ -89,7 +89,7 @@ export function readEduFinance(book, students, { firstMonth = 9 } = {}) {
     const type = String(e.type ?? '').toLowerCase();
     if (s && KEY[type]) add(s, KEY[type]);
     return {
-      id: `edu-${e.id}`, date: isoDate(e.date), time: '08:00', agent: 'Reprise EduFinance', dir: 'IN', nature: 'Encaissement famille',
+      id: `edu-${e.id}`, date: isoDate(e.date), time: '', // heure inconnue dans l'export agent: 'Reprise EduFinance', dir: 'IN', nature: 'Encaissement famille',
       journal: type === 'ecolage' ? 'ECOLAGE' : /dnb|bac|examen/i.test(type) ? 'DROITS_EXAMEN' : 'FRAIS_ANNEXES',
       label: e.description || `${e.type} — ${e.eleve_nom}`, method: e.numero ? `reçu ${e.numero}` : 'Espèces', amount: num(e.montant), student: s ? keyOf(s) : null,
     };

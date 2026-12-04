@@ -203,13 +203,17 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       const kept = extras.payments.movements.filter((m) => inList.has(m.student));
       const mats = new Set(data.students.map((x) => String(x.number ?? x.id ?? '').trim().toUpperCase()).filter(Boolean));
       const paid = Object.fromEntries(Object.entries(extras.payments.paid).filter(([k]) => (k.startsWith('#') ? mats.has(k.slice(1)) : inList.has(k))));
-      // reprise EduFinance déjà faite : gardée ; une reprise précédente de l'onglet 7 est remplacée
+      // les paiements s'ajoutent à ceux déjà repris (EduFinance, onglet 7, caisse) : un paiement déjà présent
+      // (même n° de reçu, ou même élève, même date, même montant) n'est pas compté deux fois
       const prev = current?.payments;
       const merged = { ...(prev?.paid ?? {}) };
       Object.entries(paid).forEach(([k, v]) => { merged[k] = [...new Set([...(merged[k] ?? []), ...v])]; });
-      data.payments = { paid: merged, movements: [...(prev?.movements ?? []).filter((m) => !String(m.id).startsWith('rep')), ...kept].sort((a, b) => a.date.localeCompare(b.date)) };
-      const total = kept.reduce((s, m) => s + m.amount, 0);
-      payNote = ` Paiements repris : ${kept.length} (${new Intl.NumberFormat('fr-FR').format(total)} Ar), marqués réglés sur les comptes des élèves.${extras.payments.errors.length ? ` ${extras.payments.errors.length} ligne(s) à corriger, non reprises.` : ''}${kept.length < extras.payments.movements.length ? ` ${extras.payments.movements.length - kept.length} paiement(s) d'élèves absents de la liste, non repris.` : ''}`;
+      const same = (a, b) => a.id === b.id || (a.student === b.student && a.date === b.date && a.amount === b.amount);
+      const old = prev?.movements ?? [];
+      const fresh = kept.filter((m) => !old.some((o) => same(o, m)));
+      data.payments = { paid: merged, movements: [...old, ...fresh].sort((a, b) => a.date.localeCompare(b.date)) };
+      const total = fresh.reduce((s, m) => s + m.amount, 0);
+      payNote = ` Paiements ajoutés : ${fresh.length}${kept.length > fresh.length ? ` (${kept.length - fresh.length} déjà présents, ignorés)` : ''} (${new Intl.NumberFormat('fr-FR').format(total)} Ar), marqués réglés sur les comptes des élèves.${extras.payments.errors.length ? ` ${extras.payments.errors.length} ligne(s) à corriger, non reprises.` : ''}${kept.length < extras.payments.movements.length ? ` ${extras.payments.movements.length - kept.length} paiement(s) d'élèves absents de la liste, non repris.` : ''}`;
     }
     // Premier vrai import : ce qui a été saisi pendant la démonstration (absences, punitions, caisse, tâches…) est effacé
     if (!current?.students?.length && data.students.length) resetDemoState();
@@ -379,7 +383,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
           {(() => {
             const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée par la Direction, non reprise` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
               ['staff', assignments && `Personnel et classes des professeurs (${assignments.length}) : remplace la répartition actuelle`],
-              ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : remplacent la reprise précédente`],
+              ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : ajoutés à ceux déjà repris, sans doublon`],
               ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],
               ['official', Object.keys(extras?.official ?? {}).length && `Notes officielles de 1re (${Object.keys(extras.official).length} élèves) : remplacent celles saisies`],
               ['inventory', extras?.inventory?.length && `Inventaire (${extras.inventory.length} articles) : remplace l'inventaire actuel`]].filter(([, l]) => l);
