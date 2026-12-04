@@ -1977,7 +1977,7 @@ test('fiches d\'orientation : 2de et Terminale, étape en cours, ce qui manque',
   assert.ok(stepErrors('t2Council', { asked: ['G', 'STMG'], G: 'FAVORABLE' })[0].includes('STMG'));
   assert.deepEqual(stepErrors('t3Council', { asked: ['G'], G: 'OUI' }), []);
   assert.ok(stepErrors('answer', { accept: false, contact: ' ' })[0].includes('entretien'));
-  assert.equal(stepErrors('intentions', { countries: ['France'], wishes: ['', '', ''] }).length, 1);
+  assert.equal(stepErrors('intentions', { formations: [{ name: 'BTS MCO' }], cities: [''] }).length, 1); // au moins une ville
   assert.equal(ranksLabel(['STMG', 'G']), '1. STMG, 2. Générale');
 });
 
@@ -2939,4 +2939,14 @@ test('enseignement scientifique de 1re : aussi chez le professeur de physique-ch
   const pc2 = refineByTimetable([{ subject: 'Enseignement scientifique', classes: ['1re Générale', 'Terminale Générale'] }], 'PC', slots.filter((s) => s.teacherId !== 'PC' || !/physique/i.test(s.subject) || /scientifique/.test(s.subject)));
   assert.deepEqual(pc2.find((x) => /scientifique/.test(x.subject)).classes.sort(), ['1re Générale', 'Terminale Générale']); // classes de l'onglet 3 gardées
   assert.equal(withScienceShare([], 'SVT', slots).length, 0); // le professeur de SVT ne reçoit rien de plus
+});
+
+test('vœux de Terminale : 3 formations, 3 villes ou année sabbatique', async () => {
+  const { stepErrors, wishesLabel } = await import('../src/rules/orientationSheet.js');
+  assert.equal(stepErrors('intentions', { gapYear: true }).length, 0);
+  assert.equal(stepErrors('intentions', { formations: [{}, {}, {}], cities: ['', '', ''] }).length, 2);
+  const i = { formations: [{ name: 'Licence de droit', school: 'Université X' }, { name: 'BTS MCO' }, {}], cities: ['Paris', 'Lyon', ''] };
+  assert.equal(stepErrors('intentions', i).length, 0);
+  assert.equal(wishesLabel(i), 'Licence de droit (Université X) · BTS MCO — Paris, Lyon');
+  assert.equal(wishesLabel({ gapYear: true }), 'Année sabbatique');
 });

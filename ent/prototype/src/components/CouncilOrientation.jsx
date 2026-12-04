@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import OrientationSheet, { loadSheets } from './OrientationSheet.jsx';
 import { CLASSES } from '../data/schoollife.js';
-import { currentStep, sheetKind, ranksLabel, PROVISIONAL } from '../rules/orientationSheet.js';
+import { currentStep, sheetKind, ranksLabel, PROVISIONAL, wishesLabel } from '../rules/orientationSheet.js';
 
 // Au conseil de classe (2de, Terminale) : les fiches d'orientation remplies en ligne, élève par élève.
 // En séance, on lit les vœux de la famille et on saisit l'avis du conseil sans changer d'écran ;
@@ -17,7 +17,7 @@ function summary(kind, s) {
       council ? `Avis : ${(council.asked ?? []).map((t) => `${t === 'G' ? 'Générale' : 'STMG'} ${PROVISIONAL[council[t]] ?? (council[t] === 'OUI' ? 'oui' : council[t] === 'NON' ? 'non' : '—')}`).join(', ')}` : null].filter(Boolean).join(' · ');
   }
   const i = s.intentions;
-  return i ? `${(i.countries ?? []).join(', ')} · ${(i.wishes ?? []).filter(Boolean)[0] ?? ''}` : 'Intentions : pas encore envoyées';
+  return i ? wishesLabel(i) : 'Vœux : pas encore envoyés';
 }
 
 export default function CouncilOrientation({ cls, role }) {

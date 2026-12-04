@@ -44,9 +44,9 @@ export function stepErrors(key, value = {}) {
     (value.asked ?? []).forEach((t) => { if (!['OUI', 'NON'].includes(value[t])) e.push(`Oui ou non pour ${t === 'G' ? 'la 1re Générale' : 'la 1re STMG'}.`); });
   }
   if (key === 'answer' && value.accept === false && !String(value.contact ?? '').trim()) e.push('Indiquer comment vous joindre pour l\'entretien.');
-  if (key === 'intentions') {
-    if (!value.countries?.length) e.push('Choisir au moins un pays (ou « Autre »).');
-    if (!(value.wishes ?? []).some((w) => String(w).trim())) e.push('Écrire au moins un vœu prioritaire.');
+  if (key === 'intentions' && !value.gapYear) {
+    if (!(value.formations ?? []).some((f) => String(f?.name ?? '').trim())) e.push('Écrire au moins une formation (ou cocher « Année sabbatique »).');
+    if (!(value.cities ?? []).some((c) => String(c ?? '').trim())) e.push('Écrire au moins une ville.');
   }
   if (key === 'council' && !String(value.text ?? '').trim()) e.push('Écrire l\'avis du conseil.');
   return e;
@@ -54,3 +54,14 @@ export function stepErrors(key, value = {}) {
 
 /** Résumé pour les listes : « 1. STMG, 2. Générale ». */
 export const ranksLabel = (ranks = []) => ranks.map((t, i) => `${i + 1}. ${t === 'G' ? 'Générale' : 'STMG'}`).join(', ');
+
+/** Résumé des vœux de Terminale pour les listes : « Licence de droit (Univ. X) · BTS… — Paris, Lyon » ou « année sabbatique ». */
+export function wishesLabel(i) {
+  if (!i) return '';
+  if (i.gapYear) return 'Année sabbatique';
+  const f = (i.formations ?? []).filter((x) => String(x?.name ?? '').trim()).map((x) => `${x.name.trim()}${String(x.school ?? '').trim() ? ` (${x.school.trim()})` : ''}`);
+  const c = (i.cities ?? []).filter((x) => String(x ?? '').trim());
+  // anciennes fiches (vœux libres)
+  const old = (i.wishes ?? []).filter((x) => String(x ?? '').trim());
+  return [(f.length ? f : old).join(' · '), c.join(', ')].filter(Boolean).join(' — ');
+}

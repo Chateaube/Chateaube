@@ -5,7 +5,7 @@ import StageConvention from './StageConvention.jsx';
 import OrientationSheet, { loadSheets, setSheetOwner } from './OrientationSheet.jsx';
 import { ONLINE } from '../online/client.js';
 import { fetchDocs } from '../online/docs.js';
-import { currentStep, sheetKind } from '../rules/orientationSheet.js';
+import { currentStep, sheetKind, wishesLabel } from '../rules/orientationSheet.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { CLASSES } from '../data/schoollife.js';
 import { AUTHORIZATIONS, DOCUMENTS, REQUESTED, STAGE_TYPES } from '../data/family.js';
@@ -192,7 +192,7 @@ function OrientationSheets({ role }) {
           return (
             <li key={s} className="py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-medium text-slate-900" title={s}>{sn(s)}</span>
+                <span className="min-w-0 text-sm"><span className="font-medium text-slate-900" title={s}>{sn(s)}</span>{kind === 'TLE' && sheets[s]?.intentions && <span className="block text-xs text-slate-600">{wishesLabel(sheets[s].intentions)}</span>}</span>
                 <span className="flex items-center gap-2">
                   <Badge tone={!st ? 'green' : st.who === 'DIRECTION' ? 'amber' : 'slate'}>{!st ? 'terminée' : `à faire : ${WHO[st.who]}`}</Badge>
                   <Button variant="secondary" className="!py-1 text-xs" onClick={() => setOpen(open === s ? null : s)}>{open === s ? 'Fermer' : 'Ouvrir'}</Button>
@@ -317,24 +317,25 @@ function Terminale() {
 }
 
 // trois onglets : les papiers des familles, les stages et l'orientation, la Terminale
-const TABS = [['auth', 'Autorisations et pièces'], ['stages', 'Stages et orientation'], ['fiches', 'Fiches d\'orientation (2de, Tle)'], ['tle', 'Terminale : poursuite d\'études']];
+// vraies données : le suivi « une piste par pays » attend (pas utile pour l'instant)
+const TABS = () => [['fiches', 'Fiches d\'orientation (2de, Tle)'], ['auth', 'Autorisations et pièces'], ['stages', 'Stages et orientation'], ...(realData() ? [] : [['tle', 'Terminale : poursuite d\'études']])];
 
 export default function FollowUpModule({ settings, role = 'DIRECTION' }) {
-  const [tab, setTab] = useState('auth');
+  const [tab, setTab] = useState('fiches');
   return (
     <div className="space-y-5">
       <div>
         <p className="text-sm font-semibold text-navy-500">Familles · {siteName()}</p>
         <h1 className="text-2xl font-semibold text-navy-900">Autorisations, stages et orientation</h1>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!realData() && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Droit à l'image sans réponse" value="14" tone="amber" />
         <Stat label="Documents non lus (calendrier conseils)" value="68" hint="sur 186 familles" />
         <Stat label="Pièces manquantes" value="3" tone="red" />
         <Stat label="Conventions de stage à signer" value="2" tone="amber" />
-      </div>
+      </div>}
       <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1" role="tablist">
-        {TABS.map(([id, label]) => (
+        {TABS().map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ${tab === id ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>{label}</button>
         ))}

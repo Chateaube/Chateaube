@@ -187,7 +187,7 @@ const VOIES = { CPGE: ['Scientifique', 'Économique', 'Littéraire'], BTS: [], B
 
 function PostBac({ sheet, set, role, by }) {
   const step = currentStep('TLE', sheet);
-  const [d, setD] = useState(sheet.intentions ?? { countries: [], voies: {}, wishes: ['', '', ''] });
+  const [d, setD] = useState(sheet.intentions ?? { formations: [{}, {}, {}], cities: ['', '', ''], gapYear: false });
   const [council, setCouncil] = useState('');
   const [err, setErr] = useState([]);
   const editable = role === 'ELEVE' && !sheet.intentions;
@@ -200,29 +200,25 @@ function PostBac({ sheet, set, role, by }) {
         <summary className="cursor-pointer text-sm font-semibold text-slate-900">Ressources numériques pour ton projet</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">{RESOURCES.map(([t, links]) => <div key={t} className="text-xs"><p className="font-semibold text-navy-900">{t}</p>{links.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noopener noreferrer" className="block py-1 text-navy-700 underline">{l}</a>)}</div>)}</div>
       </details>
-      <Box title="1er trimestre — mes intentions d'orientation" done={sheet.intentions && dmy(sheet.intentions.at)} active={step?.key === 'intentions' && role === 'ELEVE'}>
-        <div className="space-y-2 text-xs text-slate-700">
-          <div><p className="mb-1 font-medium">Pays envisagé(s)</p><Chips label="Pays" disabled={!editable} options={['Canada', 'France', 'La Réunion', 'Maurice', 'Afrique du Sud', 'Autre']} value={i.countries} onChange={(countries) => setD({ ...d, countries })} />
-            {i.countries?.includes('Autre') && <input disabled={!editable} placeholder="Lequel ?" value={i.countryOther ?? ''} onChange={(e) => setD({ ...d, countryOther: e.target.value })} className={field} />}</div>
-          <div><p className="mb-1 font-medium">Durée d'études envisagée</p><Chips single label="Durée" disabled={!editable} options={['Moins de 3 ans', '3 à 5 ans', 'Plus de 5 ans', 'Je ne sais pas encore']} value={i.duration} onChange={(duration) => setD({ ...d, duration })} /></div>
-          <div><p className="mb-1 font-medium">Voies envisagées</p>
-            {Object.entries(VOIES).map(([k, subs]) => {
-              const on = Boolean(i.voies?.[k]);
-              return (
-                <div key={k} className="mb-1.5 rounded-lg bg-slate-50 p-2">
-                  <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!editable} checked={on} onChange={() => setD({ ...d, voies: on ? Object.fromEntries(Object.entries(d.voies).filter(([x]) => x !== k)) : { ...d.voies, [k]: {} } })} />{k}</label>
-                  {on && subs.length > 0 && <div className="mt-1"><Chips label={k} disabled={!editable} options={subs} value={i.voies[k].types} onChange={(types) => voie(k, { types })} /></div>}
-                  {on && ['BTS', 'BUT'].includes(k) && <div className="mt-1 grid gap-1 sm:grid-cols-2"><input disabled={!editable} placeholder="Spécialité" value={i.voies[k].spec ?? ''} onChange={(e) => voie(k, { spec: e.target.value })} className={field} /><Chips single label={`${k} : rythme`} disabled={!editable} options={['Temps plein', 'Apprentissage']} value={i.voies[k].mode} onChange={(mode) => voie(k, { mode })} /></div>}
+      <Box title="1er trimestre — mes vœux (à remplir avant le mercredi 9 décembre)" done={sheet.intentions && dmy(sheet.intentions.at)} active={step?.key === 'intentions' && role === 'ELEVE'}>
+        <div className="space-y-3 text-sm text-slate-700">
+          <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!editable} checked={Boolean(i.gapYear)} onChange={(e) => setD({ ...d, gapYear: e.target.checked })} className="h-4 w-4" />Année sabbatique (pas d'études l'an prochain)</label>
+          {!i.gapYear && (<>
+            <div>
+              <p className="mb-1 font-medium">Les 3 formations que je vise</p>
+              {[0, 1, 2].map((n) => (
+                <div key={n} className="mb-1.5 grid gap-1 sm:grid-cols-[1.4fr_1fr]">
+                  <input disabled={!editable} aria-label={`Formation ${n + 1}`} placeholder={`${n + 1}. ${n === 0 ? 'ex. Licence de droit' : 'Formation'}`} value={i.formations?.[n]?.name ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), name: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
+                  <input disabled={!editable} aria-label={`Université ou école ${n + 1}`} placeholder="Université ou école (si je sais)" value={i.formations?.[n]?.school ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), school: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
                 </div>
-              );
-            })}
-          </div>
-          <div><p className="mb-1 font-medium">Autres projets (sans inscription dans le supérieur)</p><Chips label="Autres projets" disabled={!editable} options={['Séjour linguistique', 'Service civique', 'Insertion professionnelle', 'Année de césure']} value={i.otherProjects} onChange={(otherProjects) => setD({ ...d, otherProjects })} /></div>
-          <div><p className="mb-1 font-medium">Démarches déjà entreprises</p><Chips label="Démarches" disabled={!editable} options={['Recherche d\'universités/écoles', 'Équivalences de diplôme', 'Tests de langue (TOEFL, IELTS…)', 'Contact relations internationales', 'Délais d\'inscription consultés']} value={i.steps} onChange={(steps) => setD({ ...d, steps })} /></div>
-          <p className="rounded-lg bg-amber-50 p-2 text-amber-900">À anticiper : délais du visa étudiant ; hébergement garanti avant le départ ; justificatifs de ressources ; frais de scolarité ; coût de la vie ; bourses Campus France ; adaptation climatique et culturelle.</p>
-          <div><p className="mb-1 font-medium">Mes 3 premiers vœux prioritaires</p>{[0, 1, 2].map((n) => <input key={n} disabled={!editable} placeholder={n === 0 ? 'ex. Licence de sciences de la vie — Université de …' : ''} value={i.wishes?.[n] ?? ''} onChange={(e) => setD({ ...d, wishes: [0, 1, 2].map((m) => (m === n ? e.target.value : d.wishes?.[m] ?? '')) })} className={field} />)}</div>
-          <label className="block font-medium">Vie professionnelle imaginée (secteurs, métiers, environnement)<textarea disabled={!editable} rows={2} value={i.career ?? ''} onChange={(e) => setD({ ...d, career: e.target.value })} className={field} /></label>
-          {editable && <Button className="w-full" onClick={send}>Je certifie avoir réfléchi à mon orientation et m'engage à poursuivre mes démarches</Button>}
+              ))}
+            </div>
+            <div>
+              <p className="mb-1 font-medium">Les 3 villes où je pense aller</p>
+              <div className="grid gap-1 sm:grid-cols-3">{[0, 1, 2].map((n) => <input key={n} disabled={!editable} aria-label={`Ville ${n + 1}`} placeholder={`${n + 1}. Ville`} value={i.cities?.[n] ?? ''} onChange={(e) => setD({ ...d, cities: [0, 1, 2].map((m) => (m === n ? e.target.value : d.cities?.[m] ?? '')) })} className={field} />)}</div>
+            </div>
+          </>)}
+          {editable && <Button className="w-full" onClick={send}>Envoyer mes vœux</Button>}
           {!sheet.intentions && role !== 'ELEVE' && <p className="text-slate-600">Remplie par l'élève depuis son compte.</p>}
         </div>
       </Box>
