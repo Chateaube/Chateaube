@@ -217,6 +217,12 @@ export default function OnlineCouncil({ settings, role, go }) {
               <Button variant="ghost" className="ml-auto" disabled={rows.findIndex((r) => r.name === name) === rows.length - 1}
                 onClick={() => setCurrent(rows[rows.findIndex((r) => r.name === name) + 1].name)}>Élève suivant ›</Button>
             </div>
+            {/^(6e|5e|4e|3e)/.test(cls) && (
+              <label className="mt-4 block text-xs font-medium text-slate-600">Vie de classe (collège : dernière ligne du bulletin, remplie par l'administration)
+                <textarea spellCheck lang="fr" rows={2} value={entry.vdc ?? ''} onChange={(e) => act(() => setGa(name, { ...entry, vdc: e.target.value }))}
+                  placeholder="Comportement, assiduité, participation à la vie de la classe…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+              </label>
+            )}
             <p className="mt-2 text-xs text-slate-500">Enregistré sur le serveur à chaque frappe. Seules les appréciations validées par la Direction vont sur le bulletin.</p>
           </Card>
           <Card title="Contrôleur de rédaction"><RulePanel result={appCheck} /></Card>

@@ -211,7 +211,10 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const [engagements] = useState(loadEngagements);
   const [custom] = useState(loadCatalogue);
   const validated = loadValidation()[TERM.id];
-  const enrich = (x) => ({ ...x, showGeneral, generalAppreciation: generalOf(x.student), engagements: engagementLabels(engagements[x.student], x.sex, custom), attestations: attestationLabels(engagements[x.student], custom) });
+  // collège : dernière ligne « Vie de classe », appréciation tapée par l'administration au conseil (Direction, secrétariat)
+  const college = /^(6e|5e|4e|3e)/.test(cls);
+  const withVdc = (x) => (college ? [...x.rows.filter((r) => !/vie de classe/i.test(r.label)), { label: 'Vie de classe', teacher: '', avg: null, classAvg: null, competencies: [], appreciation: (gaEntry(x.student)?.vdc ?? '').trim() }] : x.rows);
+  const enrich = (x) => ({ ...x, rows: withVdc(x), showGeneral, generalAppreciation: generalOf(x.student), engagements: engagementLabels(engagements[x.student], x.sex, custom), attestations: attestationLabels(engagements[x.student], custom) });
   // Mesure de chaque bulletin à la taille d'impression : 1 page (recto) ou 2 (recto-verso), jamais plus
   useLayoutEffect(() => {
     const el = measureRef.current;
