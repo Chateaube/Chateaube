@@ -214,7 +214,7 @@ function BonusControl({ b, steps, readOnly, open, onOpen, onChange, label }) {
   );
 }
 
-function NotesStep({ comments = {}, setComments = () => {}, numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
+function NotesStep({ teacherView = false, comments = {}, setComments = () => {}, numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
   // app (site d'essai, « Tableau unique ») : appréciation et état sur la même ligne que les notes, comme le classeur Excel
   const min = minEvaluationsFor(service, settings.grading.minEvaluations); // EMC et matière partagée : 2
   const day = NOUVEAU && termDef.start ? (TODAY < termDef.start ? termDef.start : TODAY > termDef.stop ? termDef.stop : TODAY) : TODAY; // date proposée : dans le trimestre choisi
@@ -290,11 +290,12 @@ function NotesStep({ comments = {}, setComments = () => {}, numberOf = () => '',
     <div className={`grid gap-5 xl:items-start ${app ? '' : 'xl:grid-cols-[1fr_300px]'}`}>
       <Card
         title={`Notes — ${service.cls} · ${service.subject}`}
-        subtitle={`${termDef.label} · ${evaluations.length} évaluation${evaluations.length > 1 ? 's' : ''} · moyennes sur 20, pondérées par les coefficients`}
+        subtitle={teacherView ? undefined : `${termDef.label} · ${evaluations.length} évaluation${evaluations.length > 1 ? 's' : ''} · moyennes sur 20, pondérées par les coefficients`}
         action={<span className="flex flex-wrap gap-2">
-          {go && <Button variant="secondary" onClick={() => { setIntent('grade-sheets', { cls: service.cls, service: service.id }); go('grade-sheets'); }}>Imprimer / Excel</Button>}
-          <Button variant="secondary" onClick={downloadFiche}>Fiche Excel à imprimer</Button>
-          <Button variant="secondary" disabled={validated} onClick={() => ficheInput.current?.click()}>Importer une fiche remplie</Button>
+          {/* professeurs : seulement « Nouvelle évaluation » ; impressions et fiches Excel pour la Direction (saisie à leur place) */}
+          {!teacherView && go && <Button variant="secondary" onClick={() => { setIntent('grade-sheets', { cls: service.cls, service: service.id }); go('grade-sheets'); }}>Imprimer / Excel</Button>}
+          {!teacherView && <Button variant="secondary" onClick={downloadFiche}>Fiche Excel à imprimer</Button>}
+          {!teacherView && <Button variant="secondary" disabled={validated} onClick={() => ficheInput.current?.click()}>Importer une fiche remplie</Button>}
           <input ref={ficheInput} type="file" accept=".xlsx" className="hidden" onChange={(e) => importFiche(e.target.files?.[0])} />
           <Button variant="secondary" disabled={validated} onClick={() => setDraft(blank)}><span aria-hidden>＋</span> Nouvelle évaluation</Button>
         </span>}
@@ -856,6 +857,7 @@ export default function GradebookModule({ settings, go, role }) {
   const noApp = Boolean(service.noAppreciation);
   const currentStep = appOnly ? 'appreciations' : noApp && step === 'appreciations' ? 'notes' : step;
   const props = {
+    teacherView: role === 'ENSEIGNANT',
     numberOf, teacherName: ONLINE ? currentRoster()?.names?.[remoteCarnetId()] ?? '' : '',
     service, settings,
     termDef,
