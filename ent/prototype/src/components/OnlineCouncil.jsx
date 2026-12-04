@@ -218,9 +218,10 @@ export default function OnlineCouncil({ settings, role, go }) {
                 onClick={() => setCurrent(rows[rows.findIndex((r) => r.name === name) + 1].name)}>Élève suivant ›</Button>
             </div>
             {/^(6e|5e|4e|3e)/.test(cls) && (
-              <label className="mt-4 block text-xs font-medium text-slate-600">Vie de classe (collège : dernière ligne du bulletin, remplie par l'administration)
-                <textarea spellCheck lang="fr" rows={2} value={entry.vdc ?? ''} onChange={(e) => act(() => setGa(name, { ...entry, vdc: e.target.value }))}
-                  placeholder="Comportement, assiduité, participation à la vie de la classe…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+              <label className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">Note de vie de classe (collège : dernière ligne du bulletin, note seule)
+                <input type="number" inputMode="decimal" min="0" max="20" step="0.5" value={entry.vdcNote ?? ''}
+                  onChange={(e) => { const v = e.target.value.replace(',', '.'); if (v !== '' && (Number(v) < 0 || Number(v) > 20)) return; act(() => setGa(name, { ...entry, vdcNote: v })); }}
+                  aria-label="Note de vie de classe sur 20" className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900" /> / 20
               </label>
             )}
             <p className="mt-2 text-xs text-slate-500">Enregistré sur le serveur à chaque frappe. Seules les appréciations validées par la Direction vont sur le bulletin.</p>

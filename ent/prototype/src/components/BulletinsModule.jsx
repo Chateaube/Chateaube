@@ -213,7 +213,11 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const validated = loadValidation()[TERM.id];
   // collège : dernière ligne « Vie de classe », appréciation tapée par l'administration au conseil (Direction, secrétariat)
   const college = /^(6e|5e|4e|3e)/.test(cls);
-  const withVdc = (x) => (college ? [...x.rows.filter((r) => !/vie de classe/i.test(r.label)), { label: 'Vie de classe', teacher: '', avg: null, classAvg: null, competencies: [], appreciation: (gaEntry(x.student)?.vdc ?? '').trim() }] : x.rows);
+  // une note sur 20 seulement (ni compétences ni appréciation), avec la moyenne de la classe
+  const vdcOf = (n) => { const v = gaEntry(n)?.vdcNote; return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); };
+  const vdcNotes = bulletins.map((b) => vdcOf(b.student)).filter((v) => v != null);
+  const vdcClass = vdcNotes.length ? vdcNotes.reduce((a, v) => a + v, 0) / vdcNotes.length : null;
+  const withVdc = (x) => (college ? [...x.rows.filter((r) => !/vie de classe/i.test(r.label)), { label: 'Vie de classe', teacher: '', avg: vdcOf(x.student), classAvg: vdcClass, competencies: [], appreciation: '' }] : x.rows);
   const enrich = (x) => ({ ...x, rows: withVdc(x), showGeneral, generalAppreciation: generalOf(x.student), engagements: engagementLabels(engagements[x.student], x.sex, custom), attestations: attestationLabels(engagements[x.student], custom) });
   // Mesure de chaque bulletin à la taille d'impression : 1 page (recto) ou 2 (recto-verso), jamais plus
   useLayoutEffect(() => {
