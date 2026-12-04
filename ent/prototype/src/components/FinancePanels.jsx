@@ -59,6 +59,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
         return { id: x.account.id, student: x.account.name, cls: x.account.cls, site: 'TMV', plan: x.plan, overdue: x.overdue, due: x.firstDue, months: x.lateItems, late: x.late, family: familyText(x.account),
           guardian: (g && ([g.firstName, g.lastName].filter(Boolean).join(' ') || g.name)) || 'la famille', phone: g?.phone ?? '',
           // les deux responsables, pour la liste d'appel (avec ou sans téléphone)
+          short: st ? `${st.lastName} ${String(st.usualName ?? '').trim() || String(st.firstName ?? '').trim().split(/\s+/)[0] || ''}`.trim() : x.account.name,
           contacts: (st?.guardians ?? []).slice(0, 2).map((x) => ({ name: [x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '', relation: x.relation ?? '', phone: String(x.phone ?? '').trim() })) };
       })
     : DUNNING_CASES), [settings]);
@@ -124,30 +125,31 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
               </select>
             </label>
             <span className="text-sm text-slate-700"><strong>{visibleCases.length}</strong> élève{visibleCases.length > 1 ? 's' : ''} · {formatAr(visibleCases.reduce((n, c) => n + (c.overdue || 0), 0))}</span>
-            <Button variant="secondary" disabled={!visibleCases.length} onClick={() => printOnly('.liste-relance-print', 'size: A4 portrait; margin: 12mm;', 'Liste des relances')}>Imprimer la liste</Button>
+            <Button variant="secondary" disabled={!visibleCases.length} onClick={() => printOnly('.liste-relance-print', 'size: A4 landscape; margin: 8mm 10mm;', 'Liste des relances')}>Imprimer la liste</Button>
           </div>
           <div className="liste-relance-print hidden">
-            <h2 style={{ fontSize: '14pt', fontWeight: 700, margin: 0 }}>Frais de scolarité non payés — {minLate} mois ou plus{clsF ? ` — ${clsF}` : ''}</h2>
-            <p style={{ fontSize: '9pt', margin: '1mm 0 4mm' }}>Lycée Chateaubriand · au {formatDateFr(TODAY)} · {visibleCases.length} élève{visibleCases.length > 1 ? 's' : ''} · total {formatAr(visibleCases.reduce((n, c) => n + (c.overdue || 0), 0))}</p>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
-              <thead><tr>{['Élève', 'Classe', 'Responsable 1', 'Responsable 2', 'Mois non payés', 'Montant', 'Appelé le'].map((h) => <th key={h} style={{ border: '0.2mm solid #94a3b8', background: '#e2e8f0', padding: '1.5mm', textAlign: 'left' }}>{h}</th>)}</tr></thead>
-              <tbody>{visibleCases.map((c) => (
-                <tr key={c.id}>
-                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', fontWeight: 600 }}>{c.student}</td>
-                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>{c.cls}</td>
-                  {[0, 1].map((k) => {
-                    const g = (c.contacts ?? [{ name: c.guardian, phone: c.phone }])[k];
-                    return (
-                      <td key={k} style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>
-                        {g ? <>{g.name || '—'}{g.relation ? ` (${g.relation})` : ''}<br /><span style={{ whiteSpace: 'nowrap', fontWeight: g.phone ? 600 : 400, color: g.phone ? '#0f172a' : '#b91c1c' }}>{g.phone || 'pas de téléphone'}</span></>
-                          : (k === 0 ? <span style={{ color: '#b91c1c' }}>aucun responsable enregistré</span> : '')}
-                      </td>
-                    );
-                  })}
-                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>{c.late?.length ? c.late.map(monthOnly).join(', ') : (c.months ?? []).join(', ')}</td>
-                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', textAlign: 'right', whiteSpace: 'nowrap' }}>{formatAr(c.overdue)}</td>
-                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', width: '20mm' }}></td>
-                </tr>))}</tbody>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '0 0 2mm' }}>
+              <h2 style={{ fontSize: '12pt', fontWeight: 700, margin: 0 }}>Frais de scolarité non payés{clsF ? ` — ${clsF}` : ''}</h2>
+              <span style={{ fontSize: '8.5pt' }}>Lycée Chateaubriand · au {formatDateFr(TODAY)} · {visibleCases.length} élève{visibleCases.length > 1 ? 's' : ''} · {formatAr(visibleCases.reduce((n, c) => n + (c.overdue || 0), 0))}</span>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '8pt' }}>
+              <colgroup><col style={{ width: '17mm' }} /><col style={{ width: '46mm' }} /><col style={{ width: '38mm' }} /><col style={{ width: '24mm' }} /><col /><col /><col style={{ width: '24mm' }} /></colgroup>
+              <thead><tr>{['Classe', 'Élève', 'Mois non payés', 'Montant', 'Responsable 1 · téléphone', 'Responsable 2 · téléphone', 'Appelé le'].map((h) => <th key={h} style={{ border: '0.2mm solid #94a3b8', background: '#e2e8f0', padding: '1mm 1.5mm', textAlign: 'left' }}>{h}</th>)}</tr></thead>
+              <tbody>{[...visibleCases].sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || String(a.short ?? a.student).localeCompare(String(b.short ?? b.student), 'fr')).map((c) => {
+                const cell = { border: '0.2mm solid #94a3b8', padding: '0.5mm 1.5mm', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+                const who = (g) => (g ? [g.name, g.phone].filter(Boolean).join(' · ') : '');
+                return (
+                  <tr key={c.id} style={{ height: '4.8mm' }}>
+                    <td style={cell}>{c.cls}</td>
+                    <td style={{ ...cell, fontWeight: 600 }}>{c.short ?? c.student}</td>
+                    <td style={cell}>{c.late?.length ? c.late.map(monthOnly).join(', ') : (c.months ?? []).join(', ')}</td>
+                    <td style={{ ...cell, textAlign: 'right' }}>{formatAr(c.overdue)}</td>
+                    <td style={cell}>{who(c.contacts?.[0] ?? (c.phone || c.guardian !== 'la famille' ? { name: c.guardian === 'la famille' ? '' : c.guardian, phone: c.phone } : null))}</td>
+                    <td style={cell}>{who(c.contacts?.[1])}</td>
+                    <td style={cell}></td>
+                  </tr>
+                );
+              })}</tbody>
             </table>
           </div>
           <div className="-mx-5 overflow-x-auto">
