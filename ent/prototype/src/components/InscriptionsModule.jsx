@@ -311,7 +311,7 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
             <h4 className="mb-2 text-sm font-semibold text-slate-800">Pièces déposées au secrétariat</h4>
             <ul className="space-y-1">
               {documentsFor(kind === 'INSCRIPTION' ? 'INSCRIPTION' : 'REINSCRIPTION', p.cls, p).map((d) => (
-                <li key={d.id}><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.documents.includes(d.id)} onChange={() => toggleDoc(d.id)} /><span>{d.label}{d.detail && <span className="block text-[11px] text-slate-500">{d.detail}</span>}</span></label></li>
+                <li key={d.id}><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.documents.includes(d.id)} onChange={() => toggleDoc(d.id)} /><span>{d.label}</span></label></li>
               ))}
             </ul>
             <p className="mt-1 text-[11px] text-slate-500">Cochez à la réception de l'original ; une copie envoyée en ligne ne suffit pas.</p>
@@ -671,6 +671,16 @@ export default function InscriptionsModule({ role }) {
         </div>
         <span className="flex flex-wrap gap-2">
           {canEdit && <><Button variant="secondary" onClick={() => setIneOpen(!ineOpen)}>Codes INE</Button><Button onClick={() => startNew(null)}>＋ Inscrire un élève</Button></>}
+          {role === 'DIRECTION' && <Button variant="secondary" onClick={async () => {
+            // classes d'examen (brevet, bac) : pièces du dossier reçues pour tous, en une fois
+            const exam = (p) => !p.leftOn && !p.duplicateOf && !p.deleted && /^(3e|1re|Terminale)/.test(p.cls ?? '');
+            const todo = profiles.filter((p) => exam(p) && missingDocuments(p, 'REINSCRIPTION').length);
+            if (!todo.length) { tell('Les pièces sont déjà cochées pour tous les élèves de 3e, 1re et Terminale.'); return; }
+            if (!(await askConfirm(`Cocher les pièces déposées au secrétariat pour les ${todo.length} élèves de 3e, 1re et Terminale à qui il en manque ?`))) return;
+            const next = profiles.map((p) => (todo.includes(p) ? { ...p, documents: [...new Set([...(p.documents ?? []), ...documentsFor('REINSCRIPTION', p.cls, p).map((d) => d.id)])] } : p));
+            setProfiles(next);
+            if (!saveProfiles(next)) tell('Le navigateur manque de place : modification pour cette session seulement.'); else tell(`Pièces cochées pour ${todo.length} élèves.`);
+          }}>Pièces reçues : élèves d'examen</Button>}
           {role === 'DIRECTION' && !lock && <Button variant="ghost" onClick={async () => { if (await askConfirm('Verrouiller la liste des élèves ? Plus personne ne pourra inscrire, fusionner, supprimer, modifier une fiche ni réimporter les élèves, jusqu\'à ce que la Direction la déverrouille. Notes, paiements et vie scolaire continuent normalement.')) setLock({ on: new Date().toISOString(), by: loadMe()?.name ?? 'Direction' }); }}>🔒 Verrouiller la liste</Button>}
         </span>
       </div>
