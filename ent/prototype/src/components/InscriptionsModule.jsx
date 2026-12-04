@@ -170,7 +170,10 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
   // corriger une fiche existante (« Compléter la fiche ») : seuls nom, prénom et classe bloquent ; le reste
   // (responsables, nationalité, date de naissance…) est signalé « à compléter » sans empêcher d'enregistrer
   const blocking = (e) => /Nom et prénom|Classe obligatoire/.test(e);
-  const errors = kind === 'COMPLETER' ? all.filter(blocking) : all;
+  // élève inscrit puis parti (souvent avant la rentrée) : fiche pour la caisse seulement, nom, classe et date de départ suffisent
+  const [gone, setGone] = useState(Boolean(initial.leftOn));
+  const light = kind === 'COMPLETER' || gone;
+  const errors = [...(light ? all.filter(blocking) : all), ...(gone && !p.leftOn ? ['Date de départ obligatoire.'] : [])];
   const toComplete = kind === 'COMPLETER' ? all.filter((e) => !blocking(e)) : [];
   const set = (patch) => setP({ ...p, ...patch });
   const setG = (i, patch) => set({ guardians: p.guardians.map((g, k) => (k === i ? { ...g, ...patch } : patch.payer ? { ...g, payer: false } : g)) });
@@ -327,8 +330,14 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
             <ul className="mt-1 space-y-0.5">{toComplete.map((e) => <li key={e}>· {e}</li>)}</ul>
           </div>
         )}
+        {kind === 'INSCRIPTION' && role === 'DIRECTION' && (
+          <div className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={gone} onChange={(e) => { setGone(e.target.checked); if (!e.target.checked) set({ leftOn: '', leftReason: '' }); }} />Élève déjà parti : fiche pour la caisse seulement (nom, classe et date de départ suffisent)</label>
+            {gone && <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">Parti le <input type="date" value={p.leftOn ?? ''} onChange={(e) => set({ leftOn: e.target.value, leftReason: p.leftReason || 'Inscrit, jamais revenu' })} className={inputCls} /></label>}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => { setTried(true); if (!errors.length) onSave(p); }}>{{ REINSCRIPTION: 'Valider la réinscription', COMPLETER: 'Enregistrer la fiche' }[kind] ?? 'Créer la fiche et inscrire'}</Button>
+          <Button onClick={() => { setTried(true); if (!errors.length) onSave(gone ? { ...p, guardians: p.guardians.filter((g) => g.name || g.phone || g.email) } : p); }}>{{ REINSCRIPTION: 'Valider la réinscription', COMPLETER: 'Enregistrer la fiche' }[kind] ?? 'Créer la fiche et inscrire'}</Button>
           <Button variant="secondary" onClick={onCancel}>Annuler</Button>
           <p className="self-center text-xs text-slate-500">Les frais d'inscription ou de réinscription s'ajoutent ensuite au compte de l'élève, dans « Encaisser ».</p>
         </div>
