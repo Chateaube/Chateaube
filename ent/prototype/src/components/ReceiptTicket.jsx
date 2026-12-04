@@ -23,7 +23,7 @@ export default function ReceiptTicket({ receipt, student, payer, cashier, at, du
   const method = PAYMENT_METHODS[receipt.method];
   return (
     <div className="ticket w-[300px] bg-white px-4 py-5 font-mono text-[11.5px] leading-snug text-black shadow-soft">
-      <img src={brand().ticket} alt={`École Collège Lycée Chateaubriand ${brand().city} — ${brand().address} · ${brand().phone}`} className="w-full" />
+      <img src={brand().ticket} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address} · ${brand().phone}`} className="w-full" />
       <Rule />
       {duplicate && <p className="text-center font-bold tracking-widest">*** DUPLICATA ***</p>}
       {receipt.status === 'ANNULE' && <p className="text-center font-bold tracking-widest">*** REÇU ANNULÉ ***</p>}

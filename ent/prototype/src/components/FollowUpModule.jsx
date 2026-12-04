@@ -16,6 +16,8 @@ import { higherEdSteps, PROCEDURES, exportWindowOpen, campusFranceCsv, DESTINATI
 import { usePersistent } from '../persist.js';
 import { today } from '../clock.js';
 import { studentLabel as sn } from '../studentNames.js';
+import { printOnly } from '../print.js';
+import { loadProfiles } from '../profilesStore.js';
 
 // Suivi côté établissement (Direction, Bureau, Vie scolaire) : autorisations, documents
 // envoyés et accusés de lecture, pièces manquantes, stages, orientation.
@@ -183,9 +185,14 @@ function OrientationSheets({ role }) {
   const sheets = loadSheets();
   const kind = sheetKind(cls);
   const WHO = { PARENT: 'famille', ELEVE: 'élève', DIRECTION: 'Direction' };
+  // relance téléphonique : élèves dont la fiche attend l'élève ou la famille (toutes les classes de ce niveau), avec les téléphones des parents
+  const profiles = loadProfiles();
+  const relance = classes.filter((c) => sheetKind(c) === kind).flatMap((c) => (CLASSES[c] ?? []).map((s) => ({ s, c, st: currentStep(kind, sheets[s] ?? {}) })))
+    .filter((x) => x.st && x.st.who !== 'DIRECTION')
+    .map((x) => ({ ...x, p: profiles.find((p) => `${p.lastName} ${p.firstName}`.trim() === x.s) }));
   return (
     <Card title="Fiches d'orientation" subtitle="En ligne : les familles (et l'élève de Terminale) remplissent leurs parties depuis le portail ; la Direction donne l'avis du conseil. Chaque fiche s'imprime."
-      action={<select value={cls} onChange={(e) => { setCls(e.target.value); setOpen(null); }} aria-label="Classe" className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">{classes.map((c) => <option key={c}>{c}</option>)}</select>}>
+      action={<span className="flex flex-wrap gap-2"><Button variant="secondary" className="!py-1 text-xs" disabled={!relance.length} onClick={() => printOnly('.relance-print', 'size: A4 portrait; margin: 12mm;', `Relance — fiches d'orientation ${kind === 'TLE' ? 'Terminales' : '2de'}`)}>Imprimer la relance ({relance.length})</Button><select value={cls} onChange={(e) => { setCls(e.target.value); setOpen(null); }} aria-label="Classe" className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">{classes.map((c) => <option key={c}>{c}</option>)}</select></span>}>
       <ul className="divide-y divide-slate-100">
         {(CLASSES[cls] ?? []).map((s) => {
           const st = currentStep(kind, sheets[s] ?? {});
@@ -211,6 +218,21 @@ function OrientationSheets({ role }) {
           );
         })}
       </ul>
+      <div className="relance-print hidden" aria-hidden="true">
+        <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Relance — fiches d'orientation {kind === 'TLE' ? 'des Terminales (vœux à remplir avant le mercredi 9 décembre)' : 'de 2de'}</h2>
+        <p style={{ fontSize: 10, color: '#475569', marginBottom: 6 }}>{relance.length} élève{relance.length > 1 ? 's' : ''} · liste du {new Date().toLocaleDateString('fr-FR')}</p>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+          <thead><tr>{['Élève', 'Classe', 'À faire', 'Responsable 1', 'Téléphone', 'Responsable 2', 'Téléphone', 'Appelé le'].map((h) => <th key={h} style={{ border: '1px solid #94a3b8', background: '#e2e8f0', padding: '3px 4px', textAlign: 'left' }}>{h}</th>)}</tr></thead>
+          <tbody>{relance.map(({ s, c, st, p }) => {
+            const g = (i, k) => p?.guardians?.[i]?.[k] ?? '';
+            return (
+              <tr key={s} style={{ height: 26 }}>
+                {[s, c, WHO[st.who], [g(0, 'name'), g(0, 'relation') && `(${g(0, 'relation')})`].filter(Boolean).join(' '), g(0, 'phone'), [g(1, 'name'), g(1, 'relation') && `(${g(1, 'relation')})`].filter(Boolean).join(' '), g(1, 'phone'), ''].map((v, k) => <td key={k} style={{ border: '1px solid #94a3b8', padding: '3px 4px', fontWeight: k === 0 ? 700 : 400 }}>{v}</td>)}
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
     </Card>
   );
 }

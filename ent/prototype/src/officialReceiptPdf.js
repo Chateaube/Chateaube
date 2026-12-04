@@ -103,7 +103,7 @@ export async function officialReceiptPdf(r, { year = '2026-2027', logo = true } 
 
   // pied de page
   pdf.text(L, 280, `Ce reçu reprend le ticket de caisse n° ${r.number} ; il n'atteste aucun autre paiement.`, { size: 7.5, color: GREY });
-  pdf.text(L + 3, 289, `École Collège Lycée Chateaubriand — ${b.city}`, { size: 7.5, bold: true, color: GREY });
+  pdf.text(L + 3, 289, `Lycée Chateaubriand — ${b.city}`, { size: 7.5, bold: true, color: GREY });
   pdf.text(R - 3, 289, `Impression le ${todayFr()} - 1/1`, { size: 7.5, bold: true, color: GREY, align: 'right' });
   return pdf.output();
 }

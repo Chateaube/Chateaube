@@ -30,7 +30,7 @@ export function CertificateSheet({ profile: p, signatory = SIGNATORIES[0], signa
     <div className="certificate grid h-[148mm] w-full max-w-[210mm] grid-cols-[34%_1fr] gap-6 bg-white px-[10mm] py-[8mm] text-[11.5px] leading-snug text-black"
       style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex flex-col">
-        <img src={logo} alt="École Collège Lycée Chateaubriand" className="w-[52mm]" />
+        <img src={logo} alt="Lycée Chateaubriand" className="w-[52mm]" />
         <p className="mt-8 text-[9.5px]">Une scolarité basée sur<br />les programmes français depuis 1994</p>
         {SITES.map(([n, a, t, m]) => (
           <p key={n} className="mt-6 text-[9.5px] leading-tight text-navy-700">{n}<br />{a}<br />{t}<br />{m}</p>

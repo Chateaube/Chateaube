@@ -57,7 +57,9 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
         const st = currentStudents().find((s) => s.id === x.account.id);
         const g = (st?.guardians ?? [])[0];
         return { id: x.account.id, student: x.account.name, cls: x.account.cls, site: 'TMV', plan: x.plan, overdue: x.overdue, due: x.firstDue, months: x.lateItems, late: x.late, family: familyText(x.account),
-          guardian: (g && ([g.firstName, g.lastName].filter(Boolean).join(' ') || g.name)) || 'la famille', phone: g?.phone ?? '' };
+          guardian: (g && ([g.firstName, g.lastName].filter(Boolean).join(' ') || g.name)) || 'la famille', phone: g?.phone ?? '',
+          // les deux responsables, pour la liste d'appel (avec ou sans téléphone)
+          contacts: (st?.guardians ?? []).slice(0, 2).map((x) => ({ name: [x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '', relation: x.relation ?? '', phone: String(x.phone ?? '').trim() })) };
       })
     : DUNNING_CASES), [settings]);
   const cases = useMemo(() => source.map((c) => {
@@ -68,7 +70,13 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
   }), [source, settings, refDate, decisions]);
   const stages = dunningStages(settings);
   const frozen = !settings.dunning.activeMonths.includes(monthOf(refDate));
-  const visibleCases = cases.filter((c) => site === 'ALL' || c.site === site);
+  // filtre : nombre de mois non payés (2 et plus par défaut : début décembre, ceux qui doivent octobre et novembre) et classe
+  const lateCount = (c) => c.late?.length ?? c.months?.length ?? 0;
+  const [minLate, setMinLate] = useState(2);
+  const [clsF, setClsF] = useState('');
+  const visibleCases = cases.filter((c) => (site === 'ALL' || c.site === site) && lateCount(c) >= minLate && (!clsF || c.cls === clsF))
+    .sort((a, b) => lateCount(b) - lateCount(a) || String(a.cls).localeCompare(String(b.cls)) || a.student.localeCompare(b.student, 'fr'));
+  const clsList = [...new Set(cases.map((c) => c.cls))].sort();
   const [printing, setPrinting] = useState([]);
   const mark = (c, how) => setNotified((n) => ({ ...n, [c.id]: { how, on: TODAY } }));
   const act = (id, decision, message) => {
@@ -104,6 +112,44 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
             })}
           </ol>
 
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <label className="text-xs text-slate-600">Mois non payés
+              <select value={minLate} onChange={(e) => setMinLate(Number(e.target.value))} className="mt-1 block rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} mois ou plus</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-slate-600">Classe
+              <select value={clsF} onChange={(e) => setClsF(e.target.value)} className="mt-1 block rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                <option value="">Toutes</option>{clsList.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            <span className="text-sm text-slate-700"><strong>{visibleCases.length}</strong> élève{visibleCases.length > 1 ? 's' : ''} · {formatAr(visibleCases.reduce((n, c) => n + (c.overdue || 0), 0))}</span>
+            <Button variant="secondary" disabled={!visibleCases.length} onClick={() => printOnly('.liste-relance-print', 'size: A4 portrait; margin: 12mm;', 'Liste des relances')}>Imprimer la liste</Button>
+          </div>
+          <div className="liste-relance-print hidden">
+            <h2 style={{ fontSize: '14pt', fontWeight: 700, margin: 0 }}>Frais de scolarité non payés — {minLate} mois ou plus{clsF ? ` — ${clsF}` : ''}</h2>
+            <p style={{ fontSize: '9pt', margin: '1mm 0 4mm' }}>Lycée Chateaubriand · au {formatDateFr(TODAY)} · {visibleCases.length} élève{visibleCases.length > 1 ? 's' : ''} · total {formatAr(visibleCases.reduce((n, c) => n + (c.overdue || 0), 0))}</p>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9pt' }}>
+              <thead><tr>{['Élève', 'Classe', 'Responsable 1', 'Responsable 2', 'Mois non payés', 'Montant', 'Appelé le'].map((h) => <th key={h} style={{ border: '0.2mm solid #94a3b8', background: '#e2e8f0', padding: '1.5mm', textAlign: 'left' }}>{h}</th>)}</tr></thead>
+              <tbody>{visibleCases.map((c) => (
+                <tr key={c.id}>
+                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', fontWeight: 600 }}>{c.student}</td>
+                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>{c.cls}</td>
+                  {[0, 1].map((k) => {
+                    const g = (c.contacts ?? [{ name: c.guardian, phone: c.phone }])[k];
+                    return (
+                      <td key={k} style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>
+                        {g ? <>{g.name || '—'}{g.relation ? ` (${g.relation})` : ''}<br /><span style={{ whiteSpace: 'nowrap', fontWeight: g.phone ? 600 : 400, color: g.phone ? '#0f172a' : '#b91c1c' }}>{g.phone || 'pas de téléphone'}</span></>
+                          : (k === 0 ? <span style={{ color: '#b91c1c' }}>aucun responsable enregistré</span> : '')}
+                      </td>
+                    );
+                  })}
+                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm' }}>{c.late?.length ? c.late.map(monthOnly).join(', ') : (c.months ?? []).join(', ')}</td>
+                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', textAlign: 'right', whiteSpace: 'nowrap' }}>{formatAr(c.overdue)}</td>
+                  <td style={{ border: '0.2mm solid #94a3b8', padding: '1.5mm', width: '20mm' }}></td>
+                </tr>))}</tbody>
+            </table>
+          </div>
           <div className="-mx-5 overflow-x-auto">
             <table className="w-full min-w-[680px] text-sm">
               <thead>
@@ -166,7 +212,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
           <div className="relance-print hidden">
             {printing.map((c) => (
               <div key={c.id} style={{ breakAfter: 'page', fontSize: '12pt', lineHeight: 1.5, padding: '10mm' }}>
-                <p style={{ fontWeight: 700 }}>École Collège Lycée Chateaubriand — {brand().city}</p>
+                <p style={{ fontWeight: 700 }}>Lycée Chateaubriand — {brand().city}</p>
                 <p style={{ fontSize: '10pt' }}>{brand().address} · {brand().phone}</p>
                 <p style={{ marginTop: '12mm', textAlign: 'right' }}>{brand().town}, le {formatDateFr(TODAY)}</p>
                 <p style={{ marginTop: '8mm' }}>À l'attention de {c.guardian}</p>

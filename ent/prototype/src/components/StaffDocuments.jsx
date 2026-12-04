@@ -24,7 +24,7 @@ const fullName = (a) => `${a.civility} ${a.first} ${String(a.last).toUpperCase()
 function Header({ date }) {
   return (
     <div className="flex items-start justify-between gap-6">
-      <img src={logo} alt="École Collège Lycée Chateaubriand" className="w-[42mm]" />
+      <img src={logo} alt="Lycée Chateaubriand" className="w-[42mm]" />
       <p className="text-right text-[10px] leading-tight">CHATEAUBRIAND {brand().city.toUpperCase()}<br />{brand().address}<br />{SCHOOL.phone}<br />{SCHOOL.mail}<br /><br />{brand().city}, le {frDate(date)}</p>
     </div>
   );

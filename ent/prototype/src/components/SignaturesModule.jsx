@@ -164,7 +164,7 @@ export default function SignaturesModule({ role, account }) {
       refresh();
     }, 50);
   };
-  const mailto = (r) => `mailto:${r.email}?subject=${encodeURIComponent(`Certificat de scolarité — ${profileKey(r.profile)}`)}&body=${encodeURIComponent(`Bonjour,\n\nVeuillez trouver ci-joint le certificat de scolarité de ${r.profile.firstName} ${r.profile.lastName}, signé et tamponné.\nCode de vérification : ${r.code}\n\nLe secrétariat — École Collège Lycée Chateaubriand, Tamatave`)}`;
+  const mailto = (r) => `mailto:${r.email}?subject=${encodeURIComponent(`Certificat de scolarité — ${profileKey(r.profile)}`)}&body=${encodeURIComponent(`Bonjour,\n\nVeuillez trouver ci-joint le certificat de scolarité de ${r.profile.firstName} ${r.profile.lastName}, signé et tamponné.\nCode de vérification : ${r.code}\n\nLe secrétariat — Lycée Chateaubriand`)}`;
   const printing = data.printing && data.requests.find((r) => r.id === data.printing.id);
 
   return (

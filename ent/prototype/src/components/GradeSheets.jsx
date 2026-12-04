@@ -44,7 +44,7 @@ function SheetHeader({ title, cls }) {
   return (
     <div className="mb-2 flex items-end justify-between border-b-2 border-black pb-1">
       <div>
-        <p className="text-[10px] font-bold uppercase">École Collège Lycée Chateaubriand — Tamatave</p>
+        <p className="text-[10px] font-bold uppercase">Lycée Chateaubriand</p>
         <p className="text-[14px] font-bold">{title}</p>
       </div>
       <p className="text-right text-[10px]">{cls} · {TERM.label}<br />Édité le {EDITED}</p>

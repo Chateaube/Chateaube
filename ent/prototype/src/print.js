@@ -3,7 +3,7 @@
 // format de page propre au document.
 // Avec un titre : marges réduites au plus juste et, en bas de chaque page, le nom de l'école,
 // le titre du document et le numéro de page (« 1/2 »).
-export const SCHOOL = 'École Collège Lycée Chateaubriand — Tamatave';
+export const SCHOOL = 'Lycée Chateaubriand';
 const quote = (t) => `"${String(t).replace(/["\\]/g, '\\$&')}"`;
 
 export function footerCss(title) {
