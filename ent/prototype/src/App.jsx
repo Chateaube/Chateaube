@@ -99,7 +99,7 @@ import { me, loadMe, forgetMe, ROLES } from './identity.js';
 import WhoAmI from './components/WhoAmI.jsx';
 import ScreenBoundary from './components/ScreenBoundary.jsx';
 import AccountsModule from './components/AccountsModule.jsx';
-import { ONLINE, signOut, espaceKey } from './online/client.js';
+import { ONLINE, signOut, espaceKey, rememberPref } from './online/client.js';
 import { currentRoster, servicesFor } from './online/roster.js';
 import { remoteCarnetId } from './gradebookStore.js';
 import { loadTimetable } from './timetableStore.js';
@@ -627,7 +627,7 @@ export default function App() {
           {staffProfile && menuNote && (
             <div role="status" className="print:hidden mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-navy-50 px-4 py-3 text-sm text-navy-900">
               <span className="min-w-0 flex-1"><strong>Nouveau menu, plus court :</strong> les écrans sont regroupés par rubrique, avec des onglets en haut de l'écran. Rien n'a disparu : tapez l'ancien nom dans <strong>Rechercher</strong> (Ctrl K) pour le retrouver.</span>
-              <button type="button" onClick={() => { try { localStorage.setItem('ent-menu-court-vu', '1'); } catch { /* indisponible */ } setMenuNote(false); }} className="shrink-0 rounded-lg px-3 py-1 text-xs font-semibold ring-1 ring-navy-200">J'ai compris</button>
+              <button type="button" onClick={() => { try { localStorage.setItem('ent-menu-court-vu', '1'); } catch { /* indisponible */ } rememberPref('ent-menu-court-vu'); setMenuNote(false); }} className="shrink-0 rounded-lg px-3 py-1 text-xs font-semibold ring-1 ring-navy-200">J'ai compris</button>
             </div>
           )}
           {currentHub && (

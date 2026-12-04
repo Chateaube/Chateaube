@@ -53,10 +53,45 @@ export async function forgotCode(login) {
 
 /** Espace choisi sur cet appareil par une personne qui a plusieurs rôles. */
 export const espaceKey = (id) => `ent-espace:${id}`;
+/*
+ * Ce qui ne doit pas être redemandé (charte acceptée, messages lus ou réduits) suit le compte sur tous ses
+ * appareils : copié dans le profil de connexion (user_metadata, rien de personnel) et remis sur l'appareil
+ * à chaque connexion. L'appareil le garde aussi à la déconnexion (site.js, DEVICE_PREFS).
+ */
+const PREF_KEYS = ['ent-conditions-v1', 'ent-k-guide-notes-vu', 'ent-menu-court-vu', 'ent-k-message-notes-reduit'];
+const ACCEPTS = 'ent-conditions-v1';
+const parse = (raw) => { try { return JSON.parse(raw) ?? {}; } catch { return {}; } };
+/** Chartes : on garde ce qui est accepté d'un côté ou de l'autre (par compte). */
+const mergeAccepts = (a, b) => { const x = parse(a); const y = parse(b); const out = { ...x }; Object.entries(y).forEach(([k, v]) => { out[k] = { ...(x[k] ?? {}), ...v }; }); return JSON.stringify(out); };
+function pullPrefs(user) {
+  const prefs = user?.user_metadata?.ent_prefs ?? {};
+  try {
+    PREF_KEYS.forEach((k) => {
+      if (prefs[k] == null) return;
+      const local = localStorage.getItem(k);
+      if (k === ACCEPTS) localStorage.setItem(k, mergeAccepts(prefs[k], local));
+      else if (local === null) localStorage.setItem(k, prefs[k]);
+    });
+  } catch { /* stockage indisponible */ }
+}
+/** À appeler après avoir noté sur l'appareil une charte acceptée ou un message lu : copie sur le compte. */
+export function rememberPref(key) {
+  if (!ONLINE || !PREF_KEYS.includes(key)) return;
+  let raw = null; try { raw = localStorage.getItem(key); } catch { return; }
+  supabase.auth.getUser().then(({ data: { user } }) => {
+    if (!user) return;
+    const cur = user.user_metadata?.ent_prefs ?? {};
+    const value = key === ACCEPTS && cur[key] ? mergeAccepts(cur[key], raw) : raw;
+    if (cur[key] === value) return;
+    return supabase.auth.updateUser({ data: { ent_prefs: { ...cur, [key]: value } } });
+  }).catch(() => { /* hors ligne : redemandé au plus une fois sur un autre appareil */ });
+}
+
 /** La personne connectée : identité, rôle principal, code à changer ? */
 export async function loadAccount() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
+  pullPrefs(user);
   const { data, error } = await supabase.from('app_user').select('id, first_name, last_name, login, must_change_code, user_role(role, title)').eq('auth_uid', user.id).maybeSingle();
   if (error) return { failed: true, message: error.message }; // base injoignable ou refus : ce n'est pas un compte incomplet
   if (!data) return { orphan: true, email: user.email };

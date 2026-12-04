@@ -1,7 +1,7 @@
 import { withMockExams } from '../termGrades.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { loadCarnet, saveCarnet, carnetKey, remoteCarnetId } from '../gradebookStore.js';
-import { ONLINE } from '../online/client.js';
+import { ONLINE, rememberPref } from '../online/client.js';
 import { numKey } from '../rules/studentList.js';
 import { currentStudents } from '../importStore.js';
 import GradebookGuide from './GradebookGuide.jsx';
@@ -589,8 +589,10 @@ function ThemePicker({ serviceId, fallback, termDef = TERM }) {
 function MinimumNotice({ eps, min = 4 }) {
   const base = eps ? NOTICE_EPS : NOTICE_GENERAL;
   const n = eps ? base : { ...base, intro: base.intro.replace('minimum réglementaire de 4 notes', `minimum de ${min} notes`) };
+  // réduit une fois : reste réduit (changement d'onglet, reconnexion) ; on le rouvre en cliquant sur son titre
+  const [open, setOpen] = useState(() => !readStored('ent-k-message-notes-reduit'));
   return (
-    <details open className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+    <details open={open} onToggle={(e) => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); writeStored('ent-k-message-notes-reduit', !o); rememberPref('ent-k-message-notes-reduit'); } }} className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <summary className="cursor-pointer font-semibold">Message de l'administration : {eps ? '3 notes minimum en EPS' : `${min} notes minimum`}</summary>
       <div className="mt-2 space-y-2 leading-relaxed">
         <p>Chères collègues, chers collègues,</p>
@@ -790,7 +792,7 @@ function SyncLine() {
 export default function GradebookModule({ settings, go, role }) {
   const SERVICES = useMemo(myServices, []);
   const [guide, setGuide] = useState(() => role === 'ENSEIGNANT' && !readStored('ent-k-guide-notes-vu')); // première ouverture (professeurs)
-  const closeGuide = () => { writeStored('ent-k-guide-notes-vu', true); setGuide(false); };
+  const closeGuide = () => { writeStored('ent-k-guide-notes-vu', true); rememberPref('ent-k-guide-notes-vu'); setGuide(false); };
   const [serviceId, setServiceId] = useState(() => { const i = takeIntent('grades'); return SERVICES.find((x) => x.cls === i?.cls && x.subject === i?.subject)?.id ?? SERVICES.find((x) => x.cls === i?.cls)?.id ?? SERVICES[0]?.id; });
   const [order, setOrder] = useState(() => { try { return localStorage.getItem('ent-ordre-eleves') || 'ALPHA'; } catch { return 'ALPHA'; } });
   const [step, setStep] = useState('notes');

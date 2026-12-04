@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { rememberPref } from '../online/client.js';
 import { siteName } from '../site.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { RESOURCES, SUGGESTIONS } from '../data/resources.js';
@@ -228,6 +229,7 @@ export function TermsGate({ viewer, account, children, phone = false }) {
     const acc = loadAcc();
     acc[account] = { ...(acc[account] ?? {}), ...Object.fromEntries(pending.map((r) => [r.id, r.at])), acceptedAt: new Date().toISOString() };
     try { localStorage.setItem(ACCEPT_KEY, JSON.stringify(acc)); } catch { /* stockage indisponible */ }
+    rememberPref(ACCEPT_KEY);
     setPending([]);
   };
   const one = pending.length === 1;

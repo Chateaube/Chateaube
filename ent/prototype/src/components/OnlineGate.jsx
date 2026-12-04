@@ -13,6 +13,18 @@ import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
 // Version en ligne : rien ne s'affiche sans connexion. Identifiant + code ; « code oublié » envoie un lien à
 // l'adresse du compte ; à la première connexion (code provisoire remis par la Direction), on choisit son code.
 const field = 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base';
+/** Champ de code avec l'œil : afficher ou masquer ce qu'on tape. */
+function CodeInput({ value, onChange, autoComplete }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="relative block">
+      <input type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={`${field} pr-12`} />
+      <button type="button" onClick={() => setShown(!shown)} aria-label={shown ? 'Masquer le code' : 'Afficher le code'} aria-pressed={shown} className="absolute bottom-0 right-0 flex h-[46px] w-11 items-center justify-center text-slate-500 hover:text-navy-700">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{shown && <path d="M3 3l18 18" />}</svg>
+      </button>
+    </span>
+  );
+}
 
 // Écran d'accueil de l'ENT (chateaubriand.pro) : à gauche l'école et les quatre espaces, à droite la connexion.
 // Un seul écran, sans défilement sur ordinateur ; sur téléphone, la connexion vient en premier.
@@ -81,7 +93,7 @@ function Login({ onDone }) {
       {espace === 'parents' && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Le portail des familles ouvre le 17 décembre : les identifiants sont remis avec les bulletins.</p>}
       <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await signIn(login, code); onDone(); } catch (x) { setErr(x.message); } setBusy(false); }}>
         <label className="block text-sm font-medium text-slate-700">Identifiant<input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" className={field} /></label>
-        <label className="mt-3 block text-sm font-medium text-slate-700">Code<input type="password" value={code} onChange={(e) => setCodeValue(e.target.value)} autoComplete="current-password" className={field} /></label>
+        <label className="mt-3 block text-sm font-medium text-slate-700">Code<CodeInput value={code} onChange={setCodeValue} autoComplete="current-password" /></label>
         {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
         <button disabled={!login.trim() || !code || busy} className="mt-4 min-h-[44px] w-full rounded-xl bg-navy-500 font-semibold text-white disabled:bg-slate-300">{busy ? 'Connexion…' : 'Se connecter'}</button>
       </form>
@@ -98,8 +110,8 @@ function NewCode({ first, onDone }) {
     <Shell title={first ? 'Choisissez votre code' : 'Nouveau code'}>
       {first && <p className="mb-3 text-sm text-slate-600">Le code reçu de la Direction est provisoire. Choisissez le vôtre : il restera personnel.</p>}
       <form onSubmit={async (e) => { e.preventDefault(); if (errs.length) return; setBusy(true); setErr(''); try { await setCode(a); onDone(); } catch (x) { setErr(x.message); } setBusy(false); }}>
-        <label className="block text-sm font-medium text-slate-700">Nouveau code<input type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" className={field} /></label>
-        <label className="mt-3 block text-sm font-medium text-slate-700">Encore une fois<input type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" className={field} /></label>
+        <label className="block text-sm font-medium text-slate-700">Nouveau code<CodeInput value={a} onChange={setA} autoComplete="new-password" /></label>
+        <label className="mt-3 block text-sm font-medium text-slate-700">Encore une fois<CodeInput value={b} onChange={setB} autoComplete="new-password" /></label>
         {a && errs.length > 0 && <p className="mt-2 text-xs text-slate-600">{errs.join(' ')}</p>}
         {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
         <button disabled={errs.length > 0 || busy} className="mt-4 min-h-[44px] w-full rounded-xl bg-navy-500 font-semibold text-white disabled:bg-slate-300">Enregistrer mon code</button>
