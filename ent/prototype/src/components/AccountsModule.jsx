@@ -73,6 +73,9 @@ export default function AccountsModule({ embedded = false, settings }) {
   const [msg, setMsg] = useState('');
   // filtre : l'équipe (sans les élèves), l'administration, les professeurs ou les élèves
   const [who, setWho] = useState('EQUIPE');
+  const [openId, setOpenId] = useState(null); // agent dont les détails sont ouverts
+  const [q, setQ] = useState('');
+  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const rolesOf = (u) => (u.user_role ?? []).map((r) => r.role);
   const WHO = { EQUIPE: ['Équipe', (u) => !rolesOf(u).every((r) => ['ELEVE', 'PARENT'].includes(r)) || !rolesOf(u).length],
     ADMIN: ['Administration', (u) => rolesOf(u).some((r) => ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'].includes(r))],
@@ -88,7 +91,7 @@ export default function AccountsModule({ embedded = false, settings }) {
     const codes = ids.map((x) => siteIds[x]);
     return tana ? codes.includes('TANA') : codes.some((c) => c !== 'TANA');
   };
-  const shownList = (list ?? []).filter(onSite).filter(WHO[who][1]);
+  const shownList = (list ?? []).filter(onSite).filter(WHO[who][1]).filter((u) => !q.trim() || fold(`${u.last_name} ${u.first_name} ${u.login}`).includes(fold(q.trim())));
   const [d, setD] = useState(null); // nouvel agent : fiche complète
   const [busy, setBusy] = useState(false); const [slip, setSlip] = useState(null);
   // fiche de chaque agent (contrat, identité, enseignements, taux) : sur l'appareil de la Direction
@@ -185,6 +188,7 @@ export default function AccountsModule({ embedded = false, settings }) {
         action={list && <div role="group" aria-label="Filtrer" className="flex flex-wrap gap-1">{Object.entries(WHO).map(([k, [l, f]]) => (
           <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)} className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${who === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} ({list.filter(f).length})</button>
         ))}</div>}>
+        {list && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un nom…" aria-label="Rechercher un agent" className="mb-2 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />}
         {!list ? <p className="text-sm text-slate-500">Chargement…</p> : (
           <ul className="divide-y divide-slate-100">
             {shownList.length === 0 && <li className="py-2 text-sm text-slate-500">Personne dans cette catégorie.</li>}
@@ -194,8 +198,9 @@ export default function AccountsModule({ embedded = false, settings }) {
                 <li key={u.id} className={`py-2.5 text-sm ${u.is_active ? '' : 'opacity-60'}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-900">{u.last_name} {u.first_name} <span className="font-mono text-xs font-normal text-slate-500">· {u.login}</span>
-                        {!(u.user_role ?? []).some((r) => r.role === 'DIRECTION') && <button type="button" className="ml-2 text-xs font-normal text-navy-700 underline" onClick={() => setLoginEdit(loginEdit?.id === u.id ? null : { id: u.id, value: u.login ?? '' })}>Modifier l'identifiant</button>}</p>
+                      <p className="font-medium text-slate-900"><button type="button" className="text-left hover:underline" onClick={() => setOpenId(openId === u.id ? null : u.id)}>{u.last_name} {u.first_name}</button> <span className="text-xs font-normal text-slate-500">· {(u.user_role ?? []).map((r) => r.title || LABEL[r.role] || r.role).join(', ')}</span>{openId === u.id && <span className="font-mono text-xs font-normal text-slate-500"> · {u.login}</span>}
+                        {openId === u.id && !(u.user_role ?? []).some((r) => r.role === 'DIRECTION') && <button type="button" className="ml-2 text-xs font-normal text-navy-700 underline" onClick={() => setLoginEdit(loginEdit?.id === u.id ? null : { id: u.id, value: u.login ?? '' })}>Modifier l'identifiant</button>}</p>
+                      {openId === u.id && (<>
                       {(() => {
                         // nom du compte différent de la fiche (corrigé dans la fiche, ou « (Mme Lanto) » resté dans le nom) : un clic l'aligne
                         const fic = fiches[u.id];
@@ -255,11 +260,14 @@ export default function AccountsModule({ embedded = false, settings }) {
                         {gone && u.is_active && <span className="ml-1 font-medium text-red-700">— compte encore actif : à désactiver</span>}</p>
                       {serviceText(f.services) && <p className="text-xs text-slate-500">{serviceText(f.services)}</p>}
                       <p className="text-xs text-slate-500">{/\.invalid$/.test(u.email) ? 'sans e-mail · ' : ''}{u.last_login_at ? `dernière connexion le ${new Date(u.last_login_at).toLocaleDateString('fr-FR')}` : 'jamais connecté·e'}</p>
+                      </>)}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {u.must_change_code && u.is_active && <Badge tone="amber">code provisoire</Badge>}
                       {locked.includes(String(u.login ?? '').toLowerCase()) && <Badge tone="red">bloqué : 5 codes faux · donner un nouveau code</Badge>}
                       {!u.is_active && <Badge tone="slate">désactivé</Badge>}
+                      <Button variant="ghost" className="!py-1 text-xs" onClick={() => setOpenId(openId === u.id ? null : u.id)}>{openId === u.id ? 'Fermer' : 'Détails'}</Button>
+                      {openId === u.id && (<>
                       <Button variant="ghost" className="!py-1 text-xs" onClick={() => setEdit(edit?.id === u.id ? null : { id: u.id, value: f })}>{edit?.id === u.id ? 'Fermer la fiche' : 'Fiche'}</Button>
                       <Button variant="ghost" className="!py-1 text-xs" onClick={() => setDocsFor(docsFor === u.id ? null : u.id)}>Documents</Button>
                       {/* rôles du compte (ex. secrétariat ET professeur) : la personne choisit ensuite son espace dans son menu */}
@@ -285,6 +293,7 @@ export default function AccountsModule({ embedded = false, settings }) {
                       )}
                       <Button variant="secondary" className="!py-1 text-xs" disabled={busy || !u.is_active} onClick={() => run(async () => { const r = await call({ action: 'reset', userId: u.id }); setSlip({ ...r, name: `${u.first_name} ${u.last_name}`, first: fiches[u.id]?.usual || String(u.first_name ?? '').split(/\s+/)[0], email: /\.invalid$/.test(u.email ?? '') ? '' : u.email ?? '', roles: (u.user_role ?? []).map((x) => x.role) }); })}>Nouveau code</Button>
                       <Button variant="ghost" className="!py-1 text-xs" disabled={busy} onClick={async () => { if (u.is_active && !(await askConfirm(`Désactiver le compte de ${u.first_name} ${u.last_name} ? La personne ne pourra plus se connecter ; ses saisies restent.`))) return; run(() => call({ action: 'active', userId: u.id, active: !u.is_active })); }}>{u.is_active ? 'Désactiver' : 'Réactiver'}</Button>
+                      </>)}
                     </div>
                   </div>
                   {docsFor === u.id && <div className="mt-2 rounded-lg bg-slate-50 p-2"><StaffDocumentsButtons agent={f} headName={settings?.school?.headName} number={number(u)} /></div>}
