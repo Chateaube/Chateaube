@@ -175,12 +175,12 @@ export default function CashControl({ role, actor, receipts, setReceipts, audit,
         </Card>
       )}
 
-      <Card title={`Reçus du jour — ${todayLong()}`} subtitle="Duplicata à la demande ; annulation uniquement avec un motif, validée par la Direction">
+      <Card title="Reçus" subtitle="Duplicata à la demande ; annulation uniquement avec un motif, validée par la Direction">
         <div className="-mx-5 overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-y border-slate-100 bg-slate-50 text-left text-xs text-slate-500">
-                <th className="px-4 py-2 font-medium">Reçu</th><th className="px-2 font-medium">Heure</th><th className="px-2 font-medium">Élève</th>
+                <th className="px-4 py-2 font-medium">Reçu</th><th className="px-2 font-medium">Date</th><th className="px-2 font-medium">Élève</th>
                 <th className="px-2 font-medium">Mode</th><th className="px-2 text-right font-medium">Montant</th><th className="px-2 font-medium">Statut</th><th className="px-4 font-medium" />
               </tr>
             </thead>
@@ -188,7 +188,7 @@ export default function CashControl({ role, actor, receipts, setReceipts, audit,
               {receipts.map((r) => (
                 <tr key={r.number} className="border-b border-slate-100 align-top last:border-0">
                   <td className="px-4 py-2"><p className="font-medium tabular-nums">{r.number}</p><Badge tone={JOURNALS[r.journal].tone}>{JOURNALS[r.journal].label}</Badge></td>
-                  <td className="px-2 py-2 tabular-nums text-slate-600">{r.time}</td>
+                  <td className="whitespace-nowrap px-2 py-2 tabular-nums text-slate-600">{r.date ? r.date.split('-').reverse().join('/') : ''}<span className="block text-[11px] text-slate-400">{r.time}</span></td>
                   <td className="px-2 py-2"><p>{sn(r.student)}</p><p className="text-xs text-slate-500">{r.cls} · {r.lines.map((l) => l.label).join(', ')}</p></td>
                   <td className="px-2 py-2 text-slate-600">{methodText(r)}</td>
                   <td className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${r.status === 'ANNULE' ? 'text-slate-400 line-through' : 'font-medium'}`}>{formatAr(r.total)}</td>

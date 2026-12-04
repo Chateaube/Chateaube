@@ -323,7 +323,7 @@ function CashTab({ movements, setMovements, role, account }) {
   const agent = role === 'DIRECTION' ? account?.name ?? 'Direction' : 'Mme Soa';
   const [draft, setDraft] = useState({ dir: 'OUT', nature: MANUAL_NATURES.OUT[0], journal: 'ECOLAGE', label: '', method: 'Espèces', amount: null, agent, withdrawnBy: WITHDRAWERS[0] });
   const balance = cashBalance(CASH_OPENING, counted(movements));
-  const sum = (dir) => counted(movements).filter((m) => m.dir === dir).reduce((s, m) => s + m.amount, 0);
+  const sum = (dir) => counted(movements).filter((m) => m.dir === dir && (!m.date || m.date === TODAY)).reduce((s, m) => s + m.amount, 0); // « du jour » : seulement aujourd'hui
   const isWithdrawal = draft.dir === 'OUT' && draft.nature === 'Prélèvement Direction';
   const isTransfer = draft.dir === 'OUT' && draft.nature === TRANSFER;
   const toJournal = draft.toJournal && draft.toJournal !== draft.journal ? draft.toJournal : Object.keys(JOURNALS).find((k) => k !== draft.journal);
@@ -345,20 +345,20 @@ function CashTab({ movements, setMovements, role, account }) {
         <Stat label="Sorties du jour" value={formatAr(sum('OUT'))} tone="red" />
         {Object.entries(JOURNALS).slice(0, 2).map(([k, j]) => <Stat key={k} label={`Caisse ${j.label.toLowerCase()}`} value={formatAr(balance[k])} hint={`Ouverture ${formatAr(CASH_OPENING[k])}`} />)}
       </div>
-      <Card title={`Mouvements de caisse — ${todayLong()}`} subtitle={`Caisse de ${siteName()} · caisse droits d'examen : ${formatAr(balance.DROITS_EXAMEN)} (à reverser aux centres)`}>
+      <Card title="Mouvements de caisse" subtitle={`Caisse de ${siteName()} · caisse droits d'examen : ${formatAr(balance.DROITS_EXAMEN)} (à reverser aux centres)`}>
         <div className="-mx-5 overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-y border-slate-100 bg-slate-50 text-left text-xs text-slate-500">
-                <th className="px-4 py-2 font-medium">Heure</th><th className="px-2 font-medium">Sens</th><th className="px-2 font-medium">Libellé</th>
+                <th className="px-4 py-2 font-medium">Date</th><th className="px-2 font-medium">Sens</th><th className="px-2 font-medium">Libellé</th>
                 <th className="px-2 font-medium">Journal</th><th className="px-2 font-medium">Mode</th><th className="px-2 font-medium">Agent</th><th className="px-4 text-right font-medium">Montant</th>
                 {role === 'DIRECTION' && <th className="px-2" />}
               </tr>
             </thead>
             <tbody>
-              {movements.map((m) => (
+              {[...movements].sort((a, b) => `${b.date ?? ''} ${b.time ?? ''}`.localeCompare(`${a.date ?? ''} ${a.time ?? ''}`)).map((m) => ( // le plus récent en haut
                 <tr key={m.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-2 tabular-nums text-slate-600">{m.time}</td>
+                  <td className="whitespace-nowrap px-4 py-2 tabular-nums text-slate-600">{m.date ? m.date.split('-').reverse().join('/') : ''}<span className="block text-[11px] text-slate-400">{m.time}</span></td>
                   <td className="px-2">{m.dir === 'IN' ? <Badge tone="green">Entrée</Badge> : <Badge tone="red">Sortie</Badge>}</td>
                   <td className="px-2"><p className="text-slate-800">{m.label}</p><p className="text-[11px] text-slate-500">{m.nature}{m.withdrawnBy ? ` · ${m.withdrawnBy}` : ''}</p>
                     {m.status === 'A_VALIDER' && (role === 'DIRECTION' && account?.name === m.withdrawnBy
