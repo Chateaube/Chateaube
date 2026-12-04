@@ -112,7 +112,12 @@ function NewCode({ first, onDone }) {
       <form onSubmit={async (e) => { e.preventDefault(); if (errs.length) return; setBusy(true); setErr(''); try { await setCode(a); onDone(); } catch (x) { setErr(x.message); } setBusy(false); }}>
         <label className="block text-sm font-medium text-slate-700">Nouveau code<CodeInput value={a} onChange={setA} autoComplete="new-password" /></label>
         <label className="mt-3 block text-sm font-medium text-slate-700">Encore une fois<CodeInput value={b} onChange={setB} autoComplete="new-password" /></label>
-        {a && errs.length > 0 && <p className="mt-2 text-xs text-slate-600">{errs.join(' ')}</p>}
+        {/* exigences toujours visibles, cochées au fur et à mesure */}
+        <ul className="mt-3 space-y-1 text-sm" aria-label="Exigences du code">
+          {[['Au moins 8 caractères', a.length >= 8], ['Des lettres et des chiffres', /[A-Za-z]/.test(a) && /\d/.test(a)], ['Les deux saisies identiques', Boolean(a) && a === b]].map(([t, ok]) => (
+            <li key={t} className={`flex items-center gap-2 ${ok ? 'text-emerald-700' : 'text-slate-600'}`}><span aria-hidden="true" className="w-4 text-center">{ok ? '✓' : '○'}</span>{t}{ok && <span className="sr-only"> : respecté</span>}</li>
+          ))}
+        </ul>
         {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
         <button disabled={errs.length > 0 || busy} className="mt-4 min-h-[44px] w-full rounded-xl bg-navy-500 font-semibold text-white disabled:bg-slate-300">Enregistrer mon code</button>
       </form>
