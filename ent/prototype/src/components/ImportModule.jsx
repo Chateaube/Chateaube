@@ -199,9 +199,11 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     };
     let payNote = '';
     if (use('payments') && extras?.payments?.movements.length) {
-      const inList = new Set(data.students.map((x) => fold(`${x.lastName} ${x.firstName}`)));
-      const kept = extras.payments.movements.filter((m) => inList.has(m.student));
-      const mats = new Set(data.students.map((x) => String(x.number ?? x.id ?? '').trim().toUpperCase()).filter(Boolean));
+      // élèves connus : ceux importés et ceux créés dans l'ENT (fiche ajoutée, même parti depuis : ses paiements comptent)
+      const known = [...data.students, ...(current?.profiles ?? []).filter((x) => !x.deleted)];
+      const inList = new Set(known.map((x) => fold(`${x.lastName} ${x.firstName}`)));
+      const mats = new Set(known.map((x) => String(x.number ?? x.id ?? '').trim().toUpperCase()).filter(Boolean));
+      const kept = extras.payments.movements.filter((m) => inList.has(m.student) || (m.mat && mats.has(m.mat)));
       const paid = Object.fromEntries(Object.entries(extras.payments.paid).filter(([k]) => (k.startsWith('#') ? mats.has(k.slice(1)) : inList.has(k))));
       // les paiements s'ajoutent à ceux déjà repris (EduFinance, onglet 7, caisse) : un paiement déjà présent
       // (même n° de reçu, ou même élève, même date, même montant) n'est pas compté deux fois

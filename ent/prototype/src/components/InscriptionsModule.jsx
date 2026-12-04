@@ -221,6 +221,10 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
           <Field label={kind === 'REINSCRIPTION' ? 'Classe à la rentrée' : 'Classe'}>
             <select value={p.cls} onChange={(e) => set({ cls: e.target.value })} className={`w-full ${inputCls}`}>{ENROLL_CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
           </Field>
+          <Field label="Matricule">
+            <input value={p.number ?? ''} onChange={(e) => set({ number: e.target.value.replace(/\s/g, '').toUpperCase() || undefined })} placeholder={kind === 'INSCRIPTION' ? 'automatique si vide' : ''} className={`w-full font-mono ${inputCls}`} />
+            <span className="mt-1 block text-[11px] text-slate-500">Celui d'EduFinance (ex. 1ESTMG-007), pour retrouver ses paiements.</span>
+          </Field>
           <Field label="Entrée dans l'établissement">{input('enteredOn', { type: 'date' })}
             <span className="mt-1 block text-[11px] text-slate-500">{seniority(p.enteredOn)?.label ?? 'Nouveau ou ancien : indiquer la date d\'entrée'}</span></Field>
           <Field label="Code INE (candidats aux examens)">
