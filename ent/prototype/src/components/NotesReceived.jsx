@@ -44,10 +44,13 @@ export function notesWorkbook(rows) {
       name: `${s.cls} ${s.subject}`.slice(0, 31),
       rows: [
         [`${s.cls} — ${s.subject} — ${name}`],
-        ['Élève', ...evs.map((e) => `${e.title || e.type} (${e.date?.split('-').reverse().join('/') ?? ''}, /${e.scale}, coef ${e.coef})`)],
-        ...s.students.map((st) => [st, ...evs.map((e) => { const v = String(g[st]?.[e.id] ?? '').trim(); return /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; })]),
+        ['Élève', ...evs.map((e) => `${e.title || e.type} (${e.date?.split('-').reverse().join('/') ?? ''}, /${e.scale}, coef ${e.coef})`), 'Appréciation du bulletin', 'Validée'],
+        ...s.students.map((st) => {
+          const c = carnet?.comments?.[`${s.id}:${st}`];
+          return [st, ...evs.map((e) => { const v = String(g[st]?.[e.id] ?? '').trim(); return /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; }), c?.text ?? '', c?.text ? (c.validated ? 'oui' : 'non') : ''];
+        }),
         [],
-        ['Compétences du bulletin', (carnet?.myComps?.[s.id] ?? []).join(' · ')],
+        ['Compétences du bulletin', ...(carnet?.myComps?.[s.id] ?? [])],
       ],
     };
   }));
@@ -283,8 +286,12 @@ export default function NotesReceived({ settings, go }) {
                       return (
                         <li key={s.id} className="flex flex-wrap items-center gap-2 py-1.5">
                           <span className="min-w-[12rem] flex-1 text-slate-800">{s.cls} · {s.subject} <span className="text-xs text-slate-500">({s.students.length} élèves)</span>{s.shared && <span className="ml-1"><Badge tone="violet">partagée avec {s.coTeachers.join(', ')} · 50/50 · 2 notes min.</Badge></span>}{s.conflict && <span className="ml-1"><Badge tone="amber">aussi chez {s.conflict.join(', ')} : à corriger</Badge></span>}</span>
-                          <span className="text-xs text-slate-600">{x.evaluations} évaluation{x.evaluations > 1 ? 's' : ''} · {x.got}/{x.expected} notes</span>
-                          <Badge tone={x.competencies ? 'emerald' : 'slate'}>{x.competencies ? 'compétences ✓' : 'compétences —'}</Badge>
+                          {s.mode === 'APPRECIATION_SEULE' ? (
+                            <span className="text-xs text-slate-600">appréciation seule (sans note) · {s.students.filter((st) => String(r.carnet?.comments?.[`${s.id}:${st}`]?.text ?? '').trim()).length}/{s.students.length} rédigées</span>
+                          ) : (<>
+                            <span className="text-xs text-slate-600">{x.evaluations} évaluation{x.evaluations > 1 ? 's' : ''} · {x.got}/{x.expected} notes</span>
+                            <Badge tone={x.competencies ? 'emerald' : 'slate'}>{x.competencies ? 'compétences ✓' : 'compétences —'}</Badge>
+                          </>)}
                           {x.validated && <Badge tone="emerald">validé</Badge>}
                         </li>
                       );
@@ -295,7 +302,7 @@ export default function NotesReceived({ settings, go }) {
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-slate-500">Conseil : exportez chaque vendredi et gardez le fichier sur votre ordinateur. Vous n'aurez jamais à redemander les notes aux professeurs.</p>
+        <p className="mt-3 text-xs text-slate-500">Conseil : exportez chaque vendredi et gardez le fichier sur votre ordinateur. Il contient, pour chaque professeur et chaque classe, les notes, les appréciations du bulletin (validées ou non) et les compétences.</p>
       </Card>
       <AbsentAtTests embedded />
     </div>

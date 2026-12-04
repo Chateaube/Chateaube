@@ -55,7 +55,9 @@ export function servicesFor(roster, accountId) {
     const extra = !others.length || owner === accountId ? {} : isShareable(s.subject)
       ? { shared: true, coTeachers: others, minEvaluations: SHARED_MIN, ...app }
       : { common: true, coTeachers: others, coIds: otherIds, otherCount: otherIds.reduce((n, id) => n + (Number(roster?.claims?.[id]?.[`n:${key}`]?.count) || 0), 0), ...app };
-    return { id: `${cls}|${s.subject}`, cls, subject: s.subject, students, ...extra };
+    // Parcours d'ouverture : appréciation seule au bulletin, sans note ni compétences
+    const mode = /parcours d.?ouverture/i.test(s.subject) ? { mode: 'APPRECIATION_SEULE' } : {};
+    return { id: `${cls}|${s.subject}`, cls, subject: s.subject, students, ...extra, ...mode };
   })).filter(Boolean);
 }
 
