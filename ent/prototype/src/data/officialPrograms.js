@@ -131,6 +131,17 @@ export const OFFICIAL_PROGRAMS = {
   ])),
   'Enseignement scientifique|1re G': P('NOUVEAU', 'Nouveau programme (BO n°14 du 2 avril 2026, rentrée 2026)', ['Une longue histoire de la matière', 'Le Soleil, notre source d\'énergie', 'La Terre, un astre singulier', 'Son et musique, porteurs d\'information', 'Partie mathématique intégrée'],
     'Thèmes de 2019 : à confirmer avec le nouveau texte.'),
+  'SVT|2de': P('EN_VIGUEUR', 'Programme de 2019 (BO spécial n°1 du 22 janvier 2019)', ['La Terre, la vie et l\'organisation du vivant : organisation fonctionnelle du vivant, biodiversité et évolution', 'Enjeux contemporains : géosciences et dynamique des paysages, agrosystèmes et développement durable', 'Corps humain et santé : procréation et sexualité humaine, microorganismes et santé']),
+  'SVT|1re G': P('EN_VIGUEUR', 'Spécialité de 1re (2019, BO spécial n°1 du 22 janvier 2019)', ['Transmission, variation et expression du patrimoine génétique', 'La dynamique interne de la Terre', 'Écosystèmes et services environnementaux', 'Variation génétique et santé', 'Le fonctionnement du système immunitaire humain']),
+  'SVT|Tle G': P('EN_VIGUEUR', 'Spécialité de Terminale (2019, BO spécial n°8 du 25 juillet 2019) ; épreuve écrite du bac en juin', [
+    'Génétique et évolution : origine du génotype, diversification du vivant (transferts horizontaux, endosymbiose), évolution des génomes dans les populations (Hardy-Weinberg)',
+    'Le passé géologique : le temps et les roches (datation), les traces du passé mouvementé de la Terre',
+    'De la plante sauvage à la plante domestiquée : organisation des plantes à fleurs, reproduction, domestication',
+    'Les climats de la Terre : comprendre le passé pour agir aujourd\'hui et demain',
+    'Comportements, mouvement et système nerveux',
+    'Produire le mouvement : contraction musculaire et apport d\'énergie',
+    'Comportements et stress : vers une vision intégrée de l\'organisme',
+  ]),
   'Physique-chimie|2de': P('EN_VIGUEUR', 'Programme de 2019 (BO spécial n°1 du 22 janvier 2019)', ['Constitution et transformations de la matière : corps purs et mélanges, entités chimiques, transformations physiques, chimiques et nucléaires', 'Mouvement et interactions : décrire un mouvement, modéliser une action, principe d\'inertie', 'Ondes et signaux : émission et perception d\'un son, vision et image, signaux et capteurs']),
   'Physique-chimie|1re G': P('EN_VIGUEUR', 'Spécialité de 1re (2019, BO spécial n°1 du 22 janvier 2019)', ['Constitution et transformations de la matière : suivi d\'une transformation, oxydo-réduction, de la structure des entités aux propriétés, synthèse organique, combustion', 'Mouvement et interactions : interactions fondamentales, champs, fluide au repos, mouvement d\'un système (variation du vecteur vitesse)', 'L\'énergie : conversions et transferts : énergie électrique, énergie mécanique (travail, théorème de l\'énergie cinétique)', 'Ondes et signaux : ondes mécaniques, images et couleurs, modèle ondulatoire et particulaire de la lumière']),
   'Physique-chimie|Tle G': P('EN_VIGUEUR', 'Spécialité de Terminale (2019, BO spécial n°8 du 25 juillet 2019) ; épreuve écrite du bac en juin', [
