@@ -15,7 +15,8 @@ import { me } from '../identity.js';
 // 3. Base officielle : les grandes parties des programmes nationaux, corrigeables par la Direction.
 // Le « fait » se coche ici pour l'instant ; il viendra du cahier de textes quand il sera ouvert aux professeurs.
 const KEY = 'ent-programmes-v1';
-const EMPTY = { base: {}, plans: {}, done: {} };
+const EMPTY = { base: {}, plans: {}, done: {}, ongoing: {}, notes: {} };
+const frDate = (d) => d.split('-').reverse().join('/');
 const inputCls = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
 const TODAY = today();
 const NOW_TERM = termOf(TODAY);
@@ -30,7 +31,7 @@ function subjectsOf(cls) {
 }
 
 function Overview({ data, open }) {
-  const rows = classes().map((cls) => ({ cls, subjects: subjectsOf(cls).map((s) => ({ s, p: progressOf(cls, s, data, TODAY) })) }));
+  const rows = classes().map((cls) => ({ cls, subjects: subjectsOf(cls).map((s) => ({ s, p: progressOf(cls, s, data, TODAY), going: Object.values(data.ongoing?.[planKey(cls, s)] ?? {}).filter(Boolean).length })) }));
   return (
     <Card title={`Avancement des programmes — ${TERM_LABEL[NOW_TERM]}`} subtitle="Prévu à date (trimestres passés et en cours), fait, en retard ; cliquez une case pour ouvrir la programmation">
       <div className="space-y-4">
@@ -38,10 +39,10 @@ function Overview({ data, open }) {
           <div key={cls}>
             <p className="mb-1.5 text-sm font-semibold text-navy-900">{cls}</p>
             <div className="flex flex-wrap gap-2">
-              {subjects.map(({ s, p }) => (
+              {subjects.map(({ s, p, going }) => (
                 <button key={s} type="button" onClick={() => open(cls, s)} className={`rounded-xl px-3 py-2 text-left text-xs ring-1 ${p.state === 'RETARD' ? 'bg-red-50 ring-red-200' : p.state === 'DANS_LES_TEMPS' ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-slate-200'}`}>
                   <span className="block font-semibold text-slate-900">{s}</span>
-                  <span className="text-slate-600">{p.state === 'SANS_PROGRAMMATION' ? 'pas de programmation' : `${p.doneDue}/${p.due} faits à date${p.late.length ? ` · ${p.late.length} en retard` : ''}`}</span>
+                  <span className="text-slate-600">{p.state === 'SANS_PROGRAMMATION' ? (p.doneCount || going ? `${p.doneCount}/${p.parts} faits${going ? ` · ${going} en cours` : ''} · pas de programmation` : 'pas de programmation') : `${p.doneDue}/${p.due} faits à date${going ? ` · ${going} en cours` : ''}${p.late.length ? ` · ${p.late.length} en retard` : ''}`}</span>
                 </button>
               ))}
             </div>
@@ -64,7 +65,13 @@ function PlanTab({ data, setData, cls, setCls, subject, setSubject }) {
   const official = officialProgram(subj, cls);
   const setPlan = (patch) => setData({ ...data, plans: { ...data.plans, [key]: { ...plan, ...patch, status: patch.status ?? (plan.status === 'VALIDEE' ? 'A_VALIDER' : plan.status) } } });
   const setTerm = (p, t) => setPlan({ terms: { ...plan.terms, [p]: t || undefined } });
-  const toggleDone = (p) => setData({ ...data, done: { ...data.done, [key]: { ...done, [p]: done[p] ? undefined : TODAY } } });
+  const ongoing = data.ongoing?.[key] ?? {};
+  const note = data.notes?.[key] ?? '';
+  // état d'une partie : à faire, en cours, fait (avec la date, modifiable : date relevée dans le cahier de textes)
+  const setState = (p, v) => setData({ ...data,
+    done: { ...data.done, [key]: { ...done, [p]: v === 'fait' ? (done[p] || TODAY) : undefined } },
+    ongoing: { ...data.ongoing, [key]: { ...ongoing, [p]: v === 'cours' || undefined } } });
+  const setDate = (p, d) => d && setData({ ...data, done: { ...data.done, [key]: { ...done, [p]: d } } });
   return (
     <div className="space-y-4">
       <Card>
@@ -90,13 +97,19 @@ function PlanTab({ data, setData, cls, setCls, subject, setSubject }) {
                   <select value={plan.terms[p] ?? ''} onChange={(e) => setTerm(p, e.target.value)} aria-label={`Trimestre — ${p}`} className={`${inputCls} !py-1 text-xs`}>
                     <option value="">Trimestre…</option>{TERMS.map((t) => <option key={t} value={t}>{TERM_LABEL[t]}</option>)}
                   </select>
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700"><input type="checkbox" checked={!!done[p]} onChange={() => toggleDone(p)} />{done[p] ? `fait (${done[p].split('-').reverse().join('/')})` : 'fait'}</label>
+                  <select value={done[p] ? 'fait' : ongoing[p] ? 'cours' : ''} onChange={(e) => setState(p, e.target.value)} aria-label={`Avancement — ${p}`} className={`${inputCls} !py-1 text-xs ${done[p] ? '!border-emerald-300 bg-emerald-50' : ongoing[p] ? '!border-amber-300 bg-amber-50' : ''}`}>
+                    <option value="">à faire</option><option value="cours">en cours</option><option value="fait">fait</option>
+                  </select>
+                  {done[p] && <input type="date" value={done[p]} max={TODAY} onChange={(e) => setDate(p, e.target.value)} aria-label={`Fait le — ${p}`} title={`fait le ${frDate(done[p])}`} className={`${inputCls} !py-1 text-xs`} />}
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="mt-3 text-xs text-slate-500">Pour l'instant, « fait » se coche ici. Quand le cahier de textes sera ouvert aux professeurs, chaque séance cochée sur une partie la marquera faite.</p>
+        <label className="mt-4 block text-sm font-medium text-slate-700">Remarques (contrôle du cahier de textes)
+          <textarea rows={3} value={note} onChange={(e) => setData({ ...data, notes: { ...data.notes, [key]: e.target.value } })} placeholder="Ex. : séances manquantes, dates à corriger, nombre de devoirs, visa…" className={`mt-1 w-full ${inputCls}`} />
+        </label>
+        <p className="mt-3 text-xs text-slate-500">Pour l'instant, l'avancement se saisit ici à partir du cahier de textes papier (date : celle de la dernière séance de la partie). Quand le cahier de textes sera ouvert aux professeurs, il se remplira tout seul.</p>
       </Card>
     </div>
   );
