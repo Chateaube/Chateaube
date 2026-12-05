@@ -131,6 +131,22 @@ export const OFFICIAL_PROGRAMS = {
   ])),
   'Enseignement scientifique|1re G': P('NOUVEAU', 'Nouveau programme (BO n°14 du 2 avril 2026, rentrée 2026)', ['Une longue histoire de la matière', 'Le Soleil, notre source d\'énergie', 'La Terre, un astre singulier', 'Son et musique, porteurs d\'information', 'Partie mathématique intégrée'],
     'Thèmes de 2019 : à confirmer avec le nouveau texte.'),
+  'Physique-chimie|2de': P('EN_VIGUEUR', 'Programme de 2019 (BO spécial n°1 du 22 janvier 2019)', ['Constitution et transformations de la matière : corps purs et mélanges, entités chimiques, transformations physiques, chimiques et nucléaires', 'Mouvement et interactions : décrire un mouvement, modéliser une action, principe d\'inertie', 'Ondes et signaux : émission et perception d\'un son, vision et image, signaux et capteurs']),
+  'Physique-chimie|1re G': P('EN_VIGUEUR', 'Spécialité de 1re (2019, BO spécial n°1 du 22 janvier 2019)', ['Constitution et transformations de la matière : suivi d\'une transformation, oxydo-réduction, de la structure des entités aux propriétés, synthèse organique, combustion', 'Mouvement et interactions : interactions fondamentales, champs, fluide au repos, mouvement d\'un système (variation du vecteur vitesse)', 'L\'énergie : conversions et transferts : énergie électrique, énergie mécanique (travail, théorème de l\'énergie cinétique)', 'Ondes et signaux : ondes mécaniques, images et couleurs, modèle ondulatoire et particulaire de la lumière']),
+  'Physique-chimie|Tle G': P('EN_VIGUEUR', 'Spécialité de Terminale (2019, BO spécial n°8 du 25 juillet 2019) ; épreuve écrite du bac en juin', [
+    'Matière 1 : déterminer la composition d\'un système (acide-base et pH, méthodes physiques : spectroscopies, conductimétrie ; titrages pH-métrique et conductimétrique)',
+    'Matière 2 : évolution temporelle d\'une transformation (cinétique, catalyse et mécanisme réactionnel, radioactivité et décroissance)',
+    'Matière 3 : prévoir l\'état final (sens d\'évolution spontanée, quotient et constante d\'équilibre, piles, force des acides et des bases, électrolyse)',
+    'Matière 4 : stratégies en synthèse organique (structure et réactivité, optimisation d\'une synthèse)',
+    'Mouvement 1 : décrire un mouvement, deuxième loi de Newton',
+    'Mouvement 2 : mouvement dans un champ uniforme (pesanteur, champ électrique), énergies',
+    'Mouvement 3 : mouvement dans un champ de gravitation (satellites, lois de Kepler)',
+    'Mouvement 4 : écoulement d\'un fluide (poussée d\'Archimède, relation de Bernoulli)',
+    'Énergie : gaz parfait, premier principe de la thermodynamique, transferts thermiques',
+    'Ondes 1 : phénomènes ondulatoires (intensité sonore, diffraction, interférences, effet Doppler)',
+    'Ondes 2 : lunette astronomique, effet photoélectrique',
+    'Ondes 3 : dynamique d\'un circuit électrique (condensateur, circuit RC)',
+  ]),
   'Enseignement scientifique|Tle G': P('EN_VIGUEUR', 'Programme de 2019 (jusqu\'à la rentrée 2027)', ['Science, climat et société', 'Le futur des énergies', 'Une histoire du vivant']),
 
   /* ---------------- Philosophie ---------------- */
