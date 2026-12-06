@@ -923,7 +923,7 @@ export default function GradebookModule({ settings, go, role }) {
       {NOUVEAU && (
         <div className="space-y-2">
           {locked ? <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Saisie du {termDef.label} fermée depuis le {termDef.closeText} : vous pouvez consulter, plus modifier. Pour une correction, demandez à la Direction de rouvrir votre saisie.</p>
-            : termDef.closeAt && TODAY <= termDef.closeAt.slice(0, 10) ? <p className="rounded-xl bg-navy-50 p-3 text-sm text-navy-900">Arrêt des notes : <strong>{termDef.stopText}</strong> (un devoir daté après compte pour le trimestre suivant) · saisie ouverte jusqu'au <strong>{termDef.closeText}</strong>.</p>
+            : termDef.closeAt && TODAY <= termDef.closeAt.slice(0, 10) ? <p className="rounded-xl bg-navy-50 p-3 text-sm text-navy-900">Arrêt des notes : <strong>{termDef.stopText}</strong> (un devoir daté après compte pour le trimestre suivant) · saisie ouverte jusqu'au <strong>{termDef.closeText}</strong>.{termDef.closeNote && <span className="mt-1 block font-medium text-amber-900">{termDef.closeNote}</span>}</p>
             : null}
         </div>
       )}

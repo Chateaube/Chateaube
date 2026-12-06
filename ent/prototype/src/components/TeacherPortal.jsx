@@ -121,6 +121,13 @@ export default function TeacherPortal({ go, settings, as = null }) {
         </div>
       ))}
 
+      {ONLINE && NOUVEAU && TERMS[0].closeNote && new Date() < new Date(TERMS[0].closeAt) && (
+        <div role="status" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">{TERMS[0].label} : saisie ouverte jusqu'au {TERMS[0].closeText}</p>
+          <p>{TERMS[0].closeNote}</p>
+        </div>
+      )}
+
       <Card title="À faire">
         <ul className="space-y-2">
           {ONLINE && <li className="text-sm text-slate-700">Notes, appréciations et compétences du {TERM.label} : à saisir dans <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('grades')}>Notes et appréciations</button> — {NOUVEAU ? <>arrêt des notes le <strong>{TERMS[0].stopText}</strong>, saisie ouverte jusqu'au <strong>{TERMS[0].closeText}</strong></> : <>arrêt des notes le <strong>{frStop(TERM.stop)}</strong></>}. Besoin d'aide ? <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('teacher-guide')}>Mode d'emploi</button>.</li>}
