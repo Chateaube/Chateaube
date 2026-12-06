@@ -2744,8 +2744,8 @@ import { termOfDate, bulletinTermAt, termClosed, carnetForTerm } from '../src/ru
 test('trimestres : date de l\'évaluation, bulletin du trimestre arrêté, fermeture de la saisie', () => {
   assert.equal(termOfDate('2026-11-27'), 'T1'); assert.equal(termOfDate('2026-11-30'), 'T2'); assert.equal(termOfDate('2027-03-08'), 'T2'); assert.equal(termOfDate('2027-03-22'), 'T3');
   assert.equal(bulletinTermAt('2026-11-20').id, 'T1'); assert.equal(bulletinTermAt('2026-12-02').id, 'T1'); assert.equal(bulletinTermAt('2027-03-22').id, 'T2');
-  assert.equal(termClosed('T1', new Date('2026-12-07T06:59:00+03:00')), false);
-  assert.equal(termClosed('T1', new Date('2026-12-07T07:00:00+03:00')), true);
+  assert.equal(termClosed('T1', new Date('2026-12-07T23:59:00+03:00')), false);
+  assert.equal(termClosed('T1', new Date('2026-12-08T00:00:00+03:00')), true);
   assert.equal(termClosed('T1', new Date('2026-12-08T10:00:00+03:00'), { T1: ['p1'] }, 'p1'), false); // rouvert pour lui
   assert.equal(termClosed('T1', new Date('2026-12-08T10:00:00+03:00'), { T1: ['ALL'] }, 'p2'), false);
   assert.equal(termClosed('T2', new Date('2027-03-26T18:00:00+03:00')), false); assert.equal(termClosed('T2', new Date('2027-03-27T08:00:00+03:00')), true); // échéance : vendredi 26 mars au soir
