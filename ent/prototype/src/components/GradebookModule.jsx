@@ -514,6 +514,13 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
   const base = competenciesFor(service, settings);
   const proposals = competencyProposals(base, mine);
   const [label, setLabel] = useState('');
+  // une compétence par ligne : Entrée crée la suivante ; un texte collé sur plusieurs lignes en fait plusieurs
+  const boxes = useRef([]);
+  const [focusAt, setFocusAt] = useState(null);
+  useEffect(() => { if (focusAt !== null) { boxes.current[focusAt]?.focus(); setFocusAt(null); } }, [focusAt]);
+  const lines = (t) => String(t).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  const grow = (el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } };
+  const addLines = (t) => { const add = lines(t); if (add.length) setMine([...mine, ...add]); setLabel(''); };
   const names = siblings.map((x) => x.cls).join(', ');
   const other = siblingComps.find((x) => x.comps.length && x.comps.join('|') !== mine.join('|'));
   return (
@@ -530,17 +537,26 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
         <ol className="space-y-1.5">
           {mine.map((c, i) => {
             return (
-              <li key={i} className="flex items-center gap-2">
-                <span className="w-6 text-right text-xs text-slate-400">C{i + 1}</span>
-                <input value={c} onChange={(e) => setMine(mine.map((x, k) => (k === i ? e.target.value : x)))} className={`flex-1 ${inputCls}`} />
+              <li key={i} className="flex items-start gap-2">
+                <span className="mt-2 w-6 text-right text-xs text-slate-400">C{i + 1}</span>
+                <textarea rows={1} value={c} ref={(el) => { boxes.current[i] = el; grow(el); }} aria-label={`Compétence ${i + 1}`}
+                  onChange={(e) => { const parts = e.target.value.split(/\r?\n/); grow(e.target);
+                    setMine(parts.length > 1 ? [...mine.slice(0, i), parts[0], ...parts.slice(1).map((x) => x.trim()).filter(Boolean), ...mine.slice(i + 1)] : mine.map((x, k) => (k === i ? e.target.value : x))); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setMine([...mine.slice(0, i + 1), '', ...mine.slice(i + 1)]); setFocusAt(i + 1); }
+                    if (e.key === 'Backspace' && !c && mine.length > 0) { e.preventDefault(); setMine(mine.filter((_, k) => k !== i)); setFocusAt(Math.max(0, i - 1)); } }}
+                  onBlur={() => { if (!c.trim()) setMine(mine.filter((_, k) => k !== i)); }}
+                  className={`flex-1 resize-none overflow-hidden leading-snug ${inputCls}`} />
                 <button aria-label={`Retirer ${c}`} onClick={() => setMine(mine.filter((_, k) => k !== i))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Icon name="x" /></button>
               </li>
             );
           })}
         </ol>
         <div className="mt-3 flex gap-2">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Écrire une compétence…" className={`flex-1 ${inputCls}`} />
-          <Button variant="secondary" disabled={!label.trim()} onClick={() => { setMine([...mine, label.trim()]); setLabel(''); }}>Ajouter</Button>
+          <textarea rows={2} value={label} onChange={(e) => { setLabel(e.target.value); grow(e.target); }} ref={grow}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addLines(label); } }}
+            onPaste={(e) => { const t = e.clipboardData.getData('text'); if (lines(t).length > 1) { e.preventDefault(); addLines(`${label}\n${t}`); } }}
+            placeholder="Écrire une compétence, puis Entrée pour la suivante (vous pouvez coller une liste : une ligne = une compétence)" aria-label="Nouvelle compétence" className={`flex-1 resize-none overflow-hidden leading-snug ${inputCls}`} />
+          <Button variant="secondary" disabled={!label.trim()} onClick={() => addLines(label)}>Ajouter</Button>
         </div>
         <p className="mt-3 text-xs text-slate-500">Pas de bilan individuel par compétence : l'appréciation globale en tient lieu.</p>
       </Card>
