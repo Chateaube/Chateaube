@@ -16,7 +16,9 @@ import { askConfirm } from './Dialogs.jsx';
 import { CASH_ACCOUNTS } from './CollectPayment.jsx';
 import { termCarnets } from '../termView.js';
 import { NOUVEAU } from '../essai.js';
-import { TERMS } from '../rules/terms.js';
+import { TERMS, carnetForTerm, bulletinTermAt } from '../rules/terms.js';
+import { gradebookTodo } from '../rules/teacherTodo.js';
+import { minEvaluationsFor } from '../rules/grading.js';
 import TeacherPortal from './TeacherPortal.jsx';
 
 // Notes reçues (Direction, version en ligne) :
@@ -227,6 +229,7 @@ export default function NotesReceived({ settings, go }) {
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{err}</p>}
       {NOUVEAU && roster && <TermClosing roster={roster} teachers={teachers} busy={busy} onChange={setReopen} />}
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
+      {NOUVEAU && data && roster && <MissingWork rows={rows} settings={settings} open={actFor} />}
 
       <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves de votre import + matières et classes de chaque professeur. Une fiche sans enseignements est remplie toute seule depuis l'onglet 3 Personnel de votre import. À refaire après un nouvel import ou une fiche modifiée.">
         <p className="text-sm text-slate-700">{roster ? <>Dernier envoi : <strong>{when(roster.sentAt)}</strong> · {roster.students.length} élèves</> : <strong className="text-amber-800">Pas encore envoyé : les professeurs ne voient aucune classe.</strong>}</p>
@@ -306,6 +309,35 @@ export default function NotesReceived({ settings, go }) {
       </Card>
       <AbsentAtTests embedded />
     </div>
+  );
+}
+
+/** Ce qui manque, tous professeurs confondus (trimestre des bulletins) : seulement les classes incomplètes. */
+function MissingWork({ rows, settings, open }) {
+  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const minFor = (sv) => minEvaluationsFor(sv, settings?.grading?.minEvaluations);
+  const list = rows.filter((r) => r.services.length).map((r) => ({ r, todo: gradebookTodo(r.services, carnetForTerm(r.carnet, t.id), minFor) }));
+  const late = list.filter((x) => x.todo.length);
+  const done = list.length - late.length;
+  const line = (x) => [x.missingEvals && `${x.missingEvals} devoir${x.missingEvals > 1 ? 's' : ''} manquant${x.missingEvals > 1 ? 's' : ''} (${x.evals}/${x.min})`,
+    x.toWrite && `${x.toWrite} appréciation${x.toWrite > 1 ? 's' : ''} à écrire`, x.toValidate && `${x.toValidate} appréciation${x.toValidate > 1 ? 's' : ''} à valider`,
+    x.noComps && 'compétences non renseignées'].filter(Boolean).join(' · ');
+  return (
+    <Card title={`Ce qui manque — ${t.label}`} subtitle={`${late.length} professeur${late.length > 1 ? 's' : ''} incomplet${late.length > 1 ? 's' : ''} · ${done} à jour (tout saisi ou validé). Cliquez « Actualiser » plus bas pour les dernières saisies.`}>
+      {late.length === 0 ? <p className="text-sm text-emerald-800">✓ Tous les professeurs sont à jour.</p> : (
+        <ul className="divide-y divide-slate-100">
+          {late.map(({ r, todo }) => (
+            <li key={r.id} className="py-2 text-sm">
+              <p className="flex flex-wrap items-center justify-between gap-2"><strong className="text-slate-900">{r.name}</strong>
+                <Button variant="secondary" className="!py-0.5 text-xs" onClick={() => open(r)}>Ouvrir son carnet</Button></p>
+              <ul className="mt-1 space-y-0.5">
+                {todo.map((x) => <li key={x.id} className="text-slate-700"><span className="font-medium">{x.cls} · {x.subject}</span> : <span className="text-amber-800">{line(x)}</span></li>)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
