@@ -319,12 +319,15 @@ function MissingWork({ rows, settings, open }) {
   const list = rows.filter((r) => r.services.length).map((r) => ({ r, todo: gradebookTodo(r.services, carnetForTerm(r.carnet, t.id), minFor) }));
   const late = list.filter((x) => x.todo.length);
   const done = list.length - late.length;
+  const [small, setSmall] = useState(() => { try { return localStorage.getItem('ent-ce-qui-manque-reduit') === '1'; } catch { return false; } });
+  const toggle = () => { const v = !small; setSmall(v); try { localStorage.setItem('ent-ce-qui-manque-reduit', v ? '1' : '0'); } catch { /* rien */ } };
   const line = (x) => [x.missingEvals && `${x.missingEvals} devoir${x.missingEvals > 1 ? 's' : ''} manquant${x.missingEvals > 1 ? 's' : ''} (${x.evals}/${x.min})`,
     x.toWrite && `${x.toWrite} appréciation${x.toWrite > 1 ? 's' : ''} à écrire`, x.toValidate && `${x.toValidate} appréciation${x.toValidate > 1 ? 's' : ''} à valider`,
     x.noComps && 'compétences non renseignées'].filter(Boolean).join(' · ');
   return (
-    <Card title={`Ce qui manque — ${t.label}`} subtitle={`${late.length} professeur${late.length > 1 ? 's' : ''} incomplet${late.length > 1 ? 's' : ''} · ${done} à jour (tout saisi ou validé). Cliquez « Actualiser » plus bas pour les dernières saisies.`}>
-      {late.length === 0 ? <p className="text-sm text-emerald-800">✓ Tous les professeurs sont à jour.</p> : (
+    <Card title={`Ce qui manque — ${t.label}`} subtitle={`${late.length} professeur${late.length > 1 ? 's' : ''} incomplet${late.length > 1 ? 's' : ''} · ${done} à jour (tout saisi ou validé). Cliquez « Actualiser » plus bas pour les dernières saisies.`}
+      action={<Button variant="secondary" className="!py-1 text-xs" onClick={toggle} aria-expanded={!small}>{small ? 'Afficher le détail' : 'Réduire'}</Button>}>
+      {small ? null : late.length === 0 ? <p className="text-sm text-emerald-800">✓ Tous les professeurs sont à jour.</p> : (
         <ul className="divide-y divide-slate-100">
           {late.map(({ r, todo }) => (
             <li key={r.id} className="py-2 text-sm">
