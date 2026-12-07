@@ -160,8 +160,40 @@ function Orientation({ me, school }) {
   );
 }
 
-export default function OnlineStudentPortal({ settings }) {
-  const me = currentStudent(); const school = currentSchool();
+const fmt = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','));
+const shortDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+/** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
+export function StudentNotes({ notes }) {
+  if (!notes?.subjects?.length) return <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
+  return (
+    <div className="space-y-3">
+      <Box title={`Mes notes — ${notes.term}`}>
+        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> /20 · classe {fmt(notes.classGeneral)}</span></span></p>
+        {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Les appréciations seront sur le bulletin.</p>}
+      </Box>
+      {notes.subjects.map((x) => (
+        <Box key={x.subject}>
+          <p className="flex items-baseline justify-between gap-2"><span className="font-display font-semibold text-navy-900">{x.subject}</span>
+            <span className="whitespace-nowrap text-sm"><strong className="text-navy-900">{fmt(x.avg)}</strong><span className="text-xs text-slate-500"> · classe {fmt(x.classAvg)}</span></span></p>
+          {x.teacher && <p className="text-xs text-slate-500">{x.teacher}</p>}
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {x.evals.map((e, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-2 py-1.5">
+                <span className="min-w-0 text-slate-700">{e.title}<span className="block text-xs text-slate-500">{shortDate(e.date)}{e.coef !== 1 ? ` · coef. ${String(e.coef).replace('.', ',')}` : ''}{e.classAvg != null ? ` · classe ${fmt(e.classAvg)}/${e.scale}` : ''}</span></span>
+                <span className="whitespace-nowrap font-semibold text-slate-900">{e.mark}{/^\d/.test(e.mark) ? <span className="text-xs font-normal text-slate-500">/{e.scale}</span> : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      ))}
+    </div>
+  );
+}
+
+const Passthrough = ({ children }) => children;
+export default function OnlineStudentPortal({ settings, preview = null }) {
+  const me = preview ?? currentStudent(); const school = currentSchool();
+  const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');
   const st = { ...(settings ?? DEFAULT_SETTINGS), ...(school?.calendar ? { calendar: school.calendar } : {}) };
   if (!me) return (
@@ -177,7 +209,7 @@ export default function OnlineStudentPortal({ settings }) {
         <h1 className="font-display text-2xl font-semibold text-navy-900">Bonjour {first}</h1>
       </header>
       <main className="flex-1 space-y-3 p-4 pb-24">
-        <TermsGate phone viewer="ELEVE" account={me.id}>
+        <Gate phone viewer="ELEVE" account={me.id}>
           {!isTab && <button type="button" onClick={() => go('more')} className="text-sm font-medium text-navy-600">‹ Autres</button>}
           {view === 'home' && (<>
             <Today me={me} settings={st} />
@@ -199,10 +231,14 @@ export default function OnlineStudentPortal({ settings }) {
               </button>
             )}
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
-            <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes et tes moyennes seront visibles ici à partir du <strong>17 décembre</strong>.</p></Box>
+            {me.notes?.subjects?.length ? (
+              <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
+                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{me.notes.term} · moyenne générale {fmt(me.notes.general)}</span></span><span aria-hidden="true">›</span>
+              </button>
+            ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
-          {view === 'notes' && <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes et tes moyennes seront visibles ici à partir du <strong>17 décembre</strong>.</p></Box>}
+          {view === 'notes' && <StudentNotes notes={me.notes} />}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
@@ -216,13 +252,13 @@ export default function OnlineStudentPortal({ settings }) {
               ))}
             </div>
           )}
-          {view === 'orientation' && <Orientation me={me} school={school} />}
+          {view === 'orientation' && (preview ? <Box title="Orientation"><p className="text-sm text-slate-600">Aperçu : la fiche d'orientation de l'élève n'est pas affichée ici (voir Orientation).</p></Box> : <Orientation me={me} school={school} />)}
           {view === 'viesco' && <MyLife life={me.vie} />}
           {view === 'schooldocs' && <FamilyDocuments audience="ELEVE" />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
-        </TermsGate>
+        </Gate>
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]" aria-label="Portail élève">
+      <nav className={`${preview ? 'sticky w-full' : 'fixed inset-x-0'} bottom-0 z-30 mx-auto flex max-w-md justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]`} aria-label="Portail élève">
         {TABS.map(([id, label, icon]) => (
           <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? 'page' : undefined}
             className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${view === id ? 'text-navy-700' : 'text-slate-500'}`}><Icon name={icon} />{label}</button>

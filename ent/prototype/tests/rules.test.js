@@ -2950,3 +2950,20 @@ test('vœux de Terminale : 3 formations, 3 villes ou année sabbatique', async (
   assert.equal(wishesLabel(i), 'Licence de droit (Université X) · BTS MCO — Paris, Lyon');
   assert.equal(wishesLabel({ gapYear: true }), 'Année sabbatique');
 });
+
+test('notes des élèves : devoirs, moyennes de l\'élève et de la classe, pas d\'appréciation', async () => {
+  const { buildClassNotes, markText } = await import('../src/rules/studentNotes.js');
+  const students = [{ cls: '6e', lastName: 'ALPHA', firstName: 'Ana' }, { cls: '6e', lastName: 'BETA', firstName: 'Bo' }];
+  const roster = { names: { m: 'M. Maths' }, students, services: { m: [{ subject: 'Mathématiques', classes: ['6e'] }] } };
+  const k = '6e|Mathématiques';
+  const carnets = { m: { evaluations: { [k]: [{ id: 'e1', title: 'DS 1', date: '2026-10-01', scale: 20, coef: 1 }, { id: 'e2', title: 'Quiz', date: '2026-10-08', scale: 10, coef: 1 }] },
+    grades: { [k]: { 'ALPHA Ana': { e1: '12', e2: 'ABS' }, 'BETA Bo': { e1: '16', e2: '8' } } }, comments: { [`${k}:ALPHA Ana`]: { text: 'Bien.', validated: true } } } };
+  const out = buildClassNotes({ cls: '6e', students, roster, carnets });
+  const ana = out['ALPHA Ana'];
+  assert.equal(ana.subjects.length, 1);
+  const m = ana.subjects[0];
+  assert.equal(m.avg, 12); assert.equal(m.classAvg, 14);
+  assert.deepEqual(m.evals.map((e) => [e.title, e.mark, e.classAvg]), [['DS 1', '12', 14], ['Quiz', 'ABS', 8]]);
+  assert.equal(JSON.stringify(ana).includes('Bien.'), false);
+  assert.equal(markText('12.5', 20), '12,5'); assert.equal(markText('', 20), null);
+});

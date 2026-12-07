@@ -11,11 +11,12 @@ import { loadChanges } from './TimetableChanges.jsx';
 import { printOnly } from '../print.js';
 import { askConfirm } from './Dialogs.jsx';
 import { loginFor } from '../rules/logins.js';
+import StudentNotesPublish from './StudentNotesPublish.jsx';
 
 // Portail des élèves (Direction, version en ligne) :
 // 1. envoyer aux élèves l'emploi du temps, les changements de cours et le calendrier (vacances, événements) ;
 // 2. créer les comptes des élèves d'une classe, avec les fiches d'accès à imprimer.
-// Les notes ne sont pas ouvertes aux élèves (17 décembre).
+// 3. ouvrir les notes du trimestre aux élèves, avec l'aperçu du profil d'un élève (StudentNotesPublish).
 const call = async (body) => {
   const { data, error } = await supabase.functions.invoke(FN_COMPTES, { body });
   if (error) { let msg = 'Le serveur ne répond pas. Vérifiez que la fonction des comptes est à jour dans Supabase.'; try { msg = (await error.context.json()).error ?? msg; } catch { /* illisible */ } throw new Error(msg); }
@@ -46,7 +47,8 @@ export default function StudentAccounts({ settings }) {
   const list = students.filter((s) => s.cls === cls).sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr'));
   const missing = list.filter((s) => !accountOf(s));
   const profile = (s) => ({ lastName: s.lastName, firstName: s.firstName, usualName: s.usualName ?? '', cls: s.cls, specialties: s.specialties ?? [], ...labelsFor(`${s.lastName} ${s.firstName}`.trim(), s.sex) });
-  const writeProfile = (id, s) => supabase.from('ent_doc').upsert({ key: `eleve:${id}`, kind: 'ELEVE', owner: id, value: profile(s) });
+  // fiche de l'élève : on garde ce qu'elle porte déjà (notes publiées, vie scolaire, engagements)
+  const writeProfile = async (id, s) => { const old = (await fetchDoc(`eleve:${id}`).catch(() => null))?.value ?? {}; return supabase.from('ent_doc').upsert({ key: `eleve:${id}`, kind: 'ELEVE', owner: id, value: { ...old, ...profile(s) } }); };
 
   const sendSchool = async () => {
     const timetable = loadImport()?.timetable ?? [];
@@ -91,7 +93,7 @@ export default function StudentAccounts({ settings }) {
       <div>
         <p className="text-sm font-semibold text-navy-500">Élèves · en ligne</p>
         <h1 className="text-2xl font-semibold text-navy-900">Portail des élèves</h1>
-        <p className="text-sm text-slate-600">Les élèves voient leur emploi du temps, l'agenda, les annonces et la vie de l'école que vous publiez, le règlement et les chartes, leurs engagements et leur fiche d'orientation. Les notes s'ouvriront le 17 décembre ; les autres rubriques sont marquées « bientôt ».</p>
+        <p className="text-sm text-slate-600">Les élèves voient leur emploi du temps, l'agenda, les annonces et la vie de l'école que vous publiez, le règlement et les chartes, leurs engagements et leur fiche d'orientation. Les notes s'ouvrent avec la carte « 3. Notes des élèves ».</p>
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
@@ -101,6 +103,8 @@ export default function StudentAccounts({ settings }) {
         <p className="mt-1 text-xs text-slate-500">Pour le calendrier Parcoursup : ajoutez les dates dans Agendas (événement « Examens », classes de Terminale), puis renvoyez.</p>
         <Button className="mt-3" disabled={busy} onClick={sendSchool}>{school ? 'Renvoyer' : 'Envoyer aux élèves'}</Button>
       </Card>
+
+      <StudentNotesPublish students={students} classes={classes} settings={settings} />
 
       {slips ? (
         <Card title={`Fiches d'accès (${slips.filter((s) => !s.error).length})`} subtitle="À découper et remettre en main propre">
