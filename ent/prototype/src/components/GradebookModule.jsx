@@ -529,12 +529,10 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
         {mine.length === 0 && <p className="mb-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Aucune compétence pour l'instant : reprenez les compétences de l'an dernier (à droite) ou écrivez les vôtres.</p>}
         <ol className="space-y-1.5">
           {mine.map((c, i) => {
-            const n = evaluations.filter((ev) => ev.competencies?.includes(c)).length;
             return (
               <li key={i} className="flex items-center gap-2">
                 <span className="w-6 text-right text-xs text-slate-400">C{i + 1}</span>
                 <input value={c} onChange={(e) => setMine(mine.map((x, k) => (k === i ? e.target.value : x)))} className={`flex-1 ${inputCls}`} />
-                <Badge tone={n ? 'green' : 'slate'}>{n ? `${n} évaluation${n > 1 ? 's' : ''}` : 'non évaluée'}</Badge>
                 <button aria-label={`Retirer ${c}`} onClick={() => setMine(mine.filter((_, k) => k !== i))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Icon name="x" /></button>
               </li>
             );
