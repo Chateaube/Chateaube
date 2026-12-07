@@ -285,6 +285,18 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   const editEv = (ev) => setDraft({ ...blank, ...ev, comment: ev.comment ?? '', themesText: (ev.themes ?? []).join(', '), competencies: ev.competencies ?? [] });
   // site d'essai : comme dans Pronote, le devoir le plus récent en premier (à côté des noms)
   const cols = NOUVEAU ? [...evaluations].sort((a, b) => String(b.date).localeCompare(String(a.date))) : evaluations;
+  // à partir du 2e trimestre : chaque devoir se valide ; validé, ses notes ne bougent plus (la Direction seule le rouvre)
+  const lockable = NOUVEAU && termDef.id && termDef.id !== TERMS[0].id;
+  const frozen = (ev) => teacherView && Boolean(ev.lockedAt);
+  const allFilled = (ev) => service.students.every((st) => String(grades[st]?.[ev.id] ?? '').trim());
+  const lockEv = async (ev) => {
+    if (!(await askConfirm(`Valider « ${ev.title} » ? Ses notes ne pourront plus être modifiées. En cas d'erreur, seule la Direction pourra rouvrir ce devoir.`))) return;
+    setEvaluations(evaluations.map((x) => (x.id === ev.id ? { ...x, lockedAt: new Date().toISOString() } : x)));
+  };
+  const unlockEv = async (ev) => {
+    if (!(await askConfirm(`Rouvrir « ${ev.title} » ? Le professeur pourra de nouveau modifier ses notes, puis devra le valider à nouveau.`))) return;
+    setEvaluations(evaluations.map((x) => { if (x.id !== ev.id) return x; const { lockedAt, ...rest } = x; return { ...rest, unlocks: [...(x.unlocks ?? []), new Date().toISOString()] }; }));
+  };
 
   return (
     <div className={`grid gap-5 xl:items-start ${app ? '' : 'xl:grid-cols-[1fr_300px]'}`}>
@@ -324,6 +336,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
             </p>
           );
         })()}
+        {lockable && evaluations.length > 0 && <p className="mb-2 text-xs text-slate-600">{termDef.label} : quand toutes les notes d'un devoir sont saisies, cliquez « Valider ce devoir ». Ses notes sont alors verrouillées{teacherView ? ' ; en cas d\'erreur, demandez à la Direction de le rouvrir' : ' ; vous pouvez le rouvrir avec « Rouvrir »'}.</p>}
         {evaluations.length === 0 && !app ? (
           <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Aucune note pour ce trimestre. Ajoutez une première évaluation (DS, oral, exposé…).</p>
         ) : (
@@ -336,13 +349,17 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                   {NOUVEAU && <th className="bg-slate-100 px-2 py-2 text-center font-medium" style={{ width: 56 }} title="Notes comptées / devoirs">Notes</th>}
                   {cols.map((ev) => NOUVEAU ? (
                     <th key={ev.id} className="border-l border-slate-200 px-1 py-2 text-center font-normal" style={{ width: 112, maxWidth: 112 }}>
-                      <button type="button" disabled={validated || ev.fromMockExam} onClick={() => editEv(ev)} title={`${ev.title}${ev.fromMockExam ? '' : ' — cliquer pour modifier ou supprimer'}`}
+                      <button type="button" disabled={validated || ev.fromMockExam || frozen(ev)} onClick={() => editEv(ev)} title={`${ev.title}${ev.fromMockExam || frozen(ev) ? '' : ' — cliquer pour modifier ou supprimer'}`}
                         className="w-full rounded px-1 py-0.5 hover:bg-white disabled:hover:bg-transparent">
                         <span className="block text-slate-600">{fmtDate(ev.date)}</span>
                         <span className="mx-auto mt-1 block w-fit rounded bg-navy-50 px-2 text-navy-700">{ev.type}</span>
                         <span className="mt-1 line-clamp-2 whitespace-normal break-words text-[11px] leading-tight text-slate-700">{ev.title}</span>
                         <span className="block text-[10px] text-slate-500">coef. {String(ev.coef).replace('.', ',')}{ev.scale !== 20 ? ` · /${ev.scale}` : ''}{(ev.publishOn ?? ev.date) > TODAY ? ` · publiée le ${ddmm(ev.publishOn)}` : ''}</span>
                       </button>
+                      {lockable && !ev.fromMockExam && (ev.lockedAt
+                        ? <span className="mt-1 flex flex-wrap items-center justify-center gap-1 text-[11px] font-medium text-emerald-800">🔒 validé{!teacherView && <button type="button" onClick={() => unlockEv(ev)} className="rounded bg-white px-1.5 py-0.5 font-normal text-navy-700 underline ring-1 ring-slate-200">Rouvrir</button>}</span>
+                        : <button type="button" disabled={validated || !allFilled(ev)} onClick={() => lockEv(ev)} title={allFilled(ev) ? 'Verrouiller les notes de ce devoir' : 'Toutes les cases doivent être remplies (note, ABS, NN…)'}
+                          className="mt-1 rounded bg-navy-700 px-2 py-0.5 text-[11px] font-medium text-white disabled:bg-slate-200 disabled:text-slate-500">Valider ce devoir</button>)}
                     </th>
                   ) : (
                     <th key={ev.id} className="px-2 py-2 font-medium">
@@ -383,16 +400,16 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                       {NOUVEAU && <td className={`bg-slate-50 px-2 py-2.5 text-center tabular-nums ${n < min ? 'text-amber-700' : 'text-slate-600'}`} title={n < min ? `Minimum : ${min} notes` : undefined}>{n}/{evaluations.length}</td>}
                       {cols.map((ev) => (
                         <td key={ev.id} className={NOUVEAU ? 'border-l border-slate-100 px-1 py-2' : 'px-2 py-2'} style={NOUVEAU ? { width: 112, maxWidth: 112 } : undefined}>
-                          {validated ? <span className="tabular-nums">{grades[s]?.[ev.id] || '—'}</span>
+                          {validated || frozen(ev) ? <span className="tabular-nums">{grades[s]?.[ev.id] || '—'}</span>
                             : <GradeCell value={grades[s]?.[ev.id] ?? ''} max={ev.scale} allowDisp={isEps(service)} onChange={(v) => setCell(s, ev.id, v)} />}
-                          {NOUVEAU && !validated && !grades[s]?.[ev.id] && arrivalOf(s) > ev.date && (
+                          {NOUVEAU && !validated && !frozen(ev) && !grades[s]?.[ev.id] && arrivalOf(s) > ev.date && (
                             <button type="button" onClick={() => setCell(s, ev.id, 'NN')} title={`Inscrit le ${fmtDate(arrivalOf(s))}, après ce devoir : NN (non noté), sauf s'il l'a rattrapé`}
                               className="mt-1 block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">NN ? (inscrit le {fmtDate(arrivalOf(s))})</button>
                           )}
-                          {BONUS_ENABLED && <BonusControl b={bonus[s]?.[ev.id]} steps={steps} readOnly={validated} open={openBonus === `${s}|${ev.id}`} label={`${s} — ${ev.title || ev.type}`}
+                          {BONUS_ENABLED && <BonusControl b={bonus[s]?.[ev.id]} steps={steps} readOnly={validated || frozen(ev)} open={openBonus === `${s}|${ev.id}`} label={`${s} — ${ev.title || ev.type}`}
                             onOpen={() => setOpenBonus(openBonus === `${s}|${ev.id}` ? null : `${s}|${ev.id}`)} onChange={(v) => setAdj(s, ev.id, v)} />}
                           {ev.remarksEnabled && (
-                            <input value={remarks[s]?.[ev.id] ?? ''} disabled={validated} aria-label={`Remarque — ${s}`}
+                            <input value={remarks[s]?.[ev.id] ?? ''} disabled={validated || frozen(ev)} aria-label={`Remarque — ${s}`}
                               onChange={(e) => setRemarks({ ...remarks, [s]: { ...remarks[s], [ev.id]: e.target.value } })}
                               placeholder="Remarque…" className="mt-1 w-28 rounded border border-slate-200 px-1.5 py-0.5 text-[11px]" />
                           )}
