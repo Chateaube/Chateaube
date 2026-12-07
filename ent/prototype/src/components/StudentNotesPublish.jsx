@@ -8,6 +8,7 @@ import { buildClassNotes, sameStudent, studentName } from '../rules/studentNotes
 import { labelsFor } from '../engagementsStore.js';
 import { askConfirm } from './Dialogs.jsx';
 import OnlineStudentPortal from './OnlineStudentPortal.jsx';
+import { setSheetOwner } from './OrientationSheet.jsx';
 
 // Portail des élèves (Direction) : aperçu du profil d'un élève, et ouverture des notes.
 // « Publier » copie dans la fiche de chaque élève (eleve:<compte>, lue par lui seul et le personnel) ses notes du
@@ -20,8 +21,8 @@ export default function StudentNotesPublish({ students, classes, settings }) {
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [cls, setCls] = useState(classes[0] ?? '');
   const [who, setWho] = useState('');
-  const load = () => Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('ELEVE')])
-    .then(([carnets, roster, docs]) => setSrc({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)])), roster: roster?.value ?? null, docs }))
+  const load = () => Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('ELEVE'), fetchDocs('ORIENTATION').catch(() => [])])
+    .then(([carnets, roster, docs, orient]) => (orient.forEach((d) => d.value?.student && setSheetOwner(d.value.student, d.owner, d.value.sheet)), setSrc({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)])), roster: roster?.value ?? null, docs })))
     .catch((e) => setErr(`Lecture impossible (${e.message}).`));
   useEffect(() => { load(); }, []);
 

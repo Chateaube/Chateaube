@@ -20,10 +20,10 @@ import { DEFAULT_SETTINGS } from '../data/settings.js';
 // Portail des élèves, version en ligne (test avant l'ouverture du 17 décembre) : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
 // avec « en cours de création » ; l'onglet École montre les annonces et la vie de l'école publiées ; les notes s'ouvrent le 17 décembre. Aucune donnée fictive.
-const TABS = [['home', 'Accueil', 'home'], ['school', 'École', 'sparkles'], ['notes', 'Notes', 'pen'], ['agenda', 'Agenda', 'calendar'], ['more', 'Autres', 'menu']];
+const TABS = [['home', 'Accueil', 'home'], ['orientation', 'Orientation', 'compass'], ['notes', 'Notes', 'pen'], ['agenda', 'Agenda', 'calendar'], ['more', 'Autres', 'menu']];
 const MORE = [
   ['viesco', 'Ma vie scolaire', 'alert', true],
-  ['orientation', 'Orientation et Parcoursup', 'compass', true],
+  ['school', 'Vie de l\'école', 'sparkles', true],
   ['schooldocs', 'Règlement et chartes', 'check', true],
   ['messages', 'Messages', 'bell', false],
   ['documents', 'Documents et autorisations', 'doc', false],
@@ -136,13 +136,27 @@ function MyLife({ life }) {
   );
 }
 
-function Orientation({ me, school }) {
+// repères d'orientation des classes sans fiche de dialogue (la 2de et la Terminale ont la leur)
+const ADVICE = (cls) => (/^3e/.test(cls) ? ['Après la 3e', [
+  'Choisir entre la seconde générale et technologique et la voie professionnelle (bac pro, CAP).',
+  'En parler avec ton professeur principal et tes parents dès le 2e trimestre.',
+  'Le diplôme national du brevet (DNB) a lieu en juin.',
+]] : /^1re/.test(cls) ? ['En Première', [
+  /STMG/.test(cls) ? 'En fin de Première, tu choisis ta spécialité de Terminale STMG (par exemple Gestion et finance ou Mercatique), selon ce que propose l\'école.' : 'En fin de Première, tu gardes 2 de tes 3 spécialités pour la Terminale.',
+  'Épreuves anticipées en juin : français, et mathématiques.',
+  'Commence à regarder les formations après le bac (BTS, BUT, licences, écoles) : la Terminale arrive vite.',
+]] : ['Découvrir les métiers', [
+  'Le collège t\'aide à découvrir les métiers et les formations, pas à pas.',
+  'Parle de tes centres d\'intérêt avec ton professeur principal et ta famille.',
+  'En 3e, tu choisiras ta voie au lycée.',
+]]);
+function Orientation({ me, school, preview = false }) {
   const dated = (school?.events ?? []).filter((e) => ORIENT.test(e.title) && (!e.classes?.length || e.classes.includes(me.cls)))
     .sort((a, b) => a.date.localeCompare(b.date));
   const isTle = /^Terminale/.test(me.cls);
   return (
     <>
-      {sheetKind(me.cls) && <Box><OrientationSheet student={`${me.lastName} ${me.firstName}`.trim()} cls={me.cls} role="ELEVE" by={`${me.lastName} ${me.firstName}`.trim()} /></Box>}
+      {sheetKind(me.cls) && <Box><OrientationSheet student={`${me.lastName} ${me.firstName}`.trim()} cls={me.cls} role={preview ? 'APERCU' : 'ELEVE'} by={`${me.lastName} ${me.firstName}`.trim()} /></Box>}
       {isTle && (
         <Box title="Calendrier Parcoursup">
           {dated.length > 0 && (
@@ -155,7 +169,12 @@ function Orientation({ me, school }) {
           <p className="mt-3 text-xs text-slate-500">Les dates officielles sont publiées chaque année sur parcoursup.fr. L'école ajoute ici ses propres rendez-vous.</p>
         </Box>
       )}
-      {!sheetKind(me.cls) && !isTle && <Soon title="Orientation" />}
+      {!sheetKind(me.cls) && !isTle && <Box title={ADVICE(me.cls)[0]}><ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">{ADVICE(me.cls)[1].map((x) => <li key={x}>{x}</li>)}</ul></Box>}
+      {!isTle && dated.length > 0 && (
+        <Box title="Rendez-vous d'orientation"><ul className="space-y-2">{dated.map((e) => (
+          <li key={e.id} className="rounded-lg bg-navy-50 px-3 py-2 text-sm"><p className="font-semibold text-navy-900">{formatDateFr(e.date)}</p><p className="text-slate-700">{e.title}</p></li>
+        ))}</ul></Box>
+      )}
     </>
   );
 }
@@ -164,28 +183,34 @@ const fmt = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100).replac
 const shortDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
 export function StudentNotes({ notes }) {
+  const [open, setOpen] = useState(null);
   if (!notes?.subjects?.length) return <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
-        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> /20 · classe {fmt(notes.classGeneral)}</span></span></p>
-        {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Les appréciations seront sur le bulletin.</p>}
+        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>
+        {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
-      {notes.subjects.map((x) => (
-        <Box key={x.subject}>
-          <p className="flex items-baseline justify-between gap-2"><span className="font-display font-semibold text-navy-900">{x.subject}</span>
-            <span className="whitespace-nowrap text-sm"><strong className="text-navy-900">{fmt(x.avg)}</strong><span className="text-xs text-slate-500"> · classe {fmt(x.classAvg)}</span></span></p>
-          {x.teacher && <p className="text-xs text-slate-500">{x.teacher}</p>}
-          <ul className="mt-2 divide-y divide-slate-100 text-sm">
-            {x.evals.map((e, i) => (
-              <li key={i} className="flex items-baseline justify-between gap-2 py-1.5">
-                <span className="min-w-0 text-slate-700">{e.title}<span className="block text-xs text-slate-500">{shortDate(e.date)}{e.coef !== 1 ? ` · coef. ${String(e.coef).replace('.', ',')}` : ''}{e.classAvg != null ? ` · classe ${fmt(e.classAvg)}/${e.scale}` : ''}</span></span>
-                <span className="whitespace-nowrap font-semibold text-slate-900">{e.mark}{/^\d/.test(e.mark) ? <span className="text-xs font-normal text-slate-500">/{e.scale}</span> : ''}</span>
-              </li>
-            ))}
-          </ul>
-        </Box>
-      ))}
+      <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
+        {notes.subjects.map((x) => (
+          <div key={x.subject}>
+            <button type="button" aria-expanded={open === x.subject} onClick={() => setOpen(open === x.subject ? null : x.subject)} className="flex w-full items-baseline justify-between gap-2 px-4 py-2.5 text-left">
+              <span className="min-w-0 text-sm font-medium text-navy-900">{x.subject}</span>
+              <span className="whitespace-nowrap text-sm"><strong className="text-navy-900">{fmt(x.avg)}</strong><span className="text-xs text-slate-500"> · classe {fmt(x.classAvg)}</span> <span aria-hidden="true" className="text-slate-400">{open === x.subject ? '▾' : '›'}</span></span>
+            </button>
+            {open === x.subject && (
+              <ul className="space-y-1 px-4 pb-3 text-sm">
+                {x.evals.map((e, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 text-slate-700">{e.title} <span className="text-xs text-slate-500">{shortDate(e.date)}{e.coef !== 1 ? ` · coef. ${String(e.coef).replace('.', ',')}` : ''}</span></span>
+                    <span className="whitespace-nowrap"><strong className="text-slate-900">{e.mark}</strong>{e.scale !== 20 && /^\d/.test(e.mark) ? <span className="text-xs text-slate-500">/{e.scale}</span> : ''}{e.classAvg != null ? <span className="text-xs text-slate-500"> · cl. {fmt(e.classAvg)}</span> : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </section>
     </div>
   );
 }
@@ -220,9 +245,9 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
                 ))}</ul>
               </Box>
             )}
-            {(sheetKind(me.cls) || /^Terminale/.test(me.cls)) && (
+            {(
               <button type="button" onClick={() => go('orientation')} className="flex w-full items-center justify-between rounded-2xl bg-amber-50 p-4 text-left shadow-soft">
-                <span><span className="block font-semibold text-amber-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-amber-800">Ta fiche d'orientation et le calendrier</span></span><span aria-hidden="true">›</span>
+                <span><span className="block font-semibold text-amber-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-amber-800">{sheetKind(me.cls) ? 'Ta fiche d\'orientation et le calendrier' : 'Les repères pour ton orientation'}</span></span><span aria-hidden="true">›</span>
               </button>
             )}
             {lifeSummary(me.vie) && (
@@ -252,7 +277,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
               ))}
             </div>
           )}
-          {view === 'orientation' && (preview ? <Box title="Orientation"><p className="text-sm text-slate-600">Aperçu : la fiche d'orientation de l'élève n'est pas affichée ici (voir Orientation).</p></Box> : <Orientation me={me} school={school} />)}
+          {view === 'orientation' && <Orientation me={me} school={school} preview={Boolean(preview)} />}
           {view === 'viesco' && <MyLife life={me.vie} />}
           {view === 'schooldocs' && <FamilyDocuments audience="ELEVE" />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
