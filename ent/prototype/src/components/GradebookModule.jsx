@@ -54,7 +54,7 @@ function DateField({ label, value, onChange, min, max }) {
   );
 }
 
-function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onCancel, range, onDelete }) {
+function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onCancel, range, onDelete, anyTerm = false }) {
   const outside = Boolean(range && draft.date && (draft.date < range.start || draft.date > range.stop));
   const set = (patch) => setDraft({ ...draft, ...patch });
   const delay = settings.grading.parentDelayDays;
@@ -71,9 +71,10 @@ function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onC
           <label className="block text-xs text-slate-600">Intitulé
             <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="ex. DS n°2 — Le marketing" className={`mt-1 w-full ${inputCls}`} />
           </label>
-          <DateField label="Date de l'évaluation" min={range?.start} max={range?.stop} value={draft.date} onChange={(v) => set({ date: v, publishOn: draft.publishOn && draft.publishOn > v ? draft.publishOn : v })} />
+          <DateField label="Date de l'évaluation" min={anyTerm ? undefined : range?.start} max={anyTerm ? undefined : range?.stop} value={draft.date} onChange={(v) => set({ date: v, publishOn: draft.publishOn && draft.publishOn > v ? draft.publishOn : v })} />
         </div>
-        {outside && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Cette date n'est pas dans le {range.label} (du {fmtDate(range.start)} au {fmtDate(range.stop)}). Pour un devoir d'un autre trimestre, choisissez ce trimestre en haut de la page.</p>}
+        {outside && anyTerm && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Ce devoir passera au <strong>{termById(termOfDate(draft.date)).label}</strong>, avec toutes ses notes (devoir saisi dans le mauvais trimestre).</p>}
+        {outside && !anyTerm && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Cette date n'est pas dans le {range.label} (du {fmtDate(range.start)} au {fmtDate(range.stop)}). Pour un devoir d'un autre trimestre, choisissez ce trimestre en haut de la page.</p>}
         <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
           <label className="block text-xs text-slate-600">Notation sur
             <input type="number" min={1} max={100} value={draft.scale} onChange={(e) => set({ scale: Math.max(1, Number(e.target.value)) })} className={`mt-1 w-full ${inputCls}`} />
@@ -183,7 +184,7 @@ function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onC
       </div>
       </>)}
       <div className="flex gap-2">
-        <Button disabled={!draft.title.trim() || !draft.date || !draft.publishOn || draft.publishOn < draft.date || outside} onClick={onCreate}>{draft.id ? 'Enregistrer les modifications' : 'Créer l\'évaluation'}</Button>
+        <Button disabled={!draft.title.trim() || !draft.date || !draft.publishOn || draft.publishOn < draft.date || (outside && !anyTerm)} onClick={onCreate}>{draft.id ? 'Enregistrer les modifications' : 'Créer l\'évaluation'}</Button>
         <Button variant="ghost" onClick={onCancel}>Annuler</Button>
         {onDelete && <Button variant="ghost" className="ml-auto text-red-700" onClick={onDelete}>Supprimer ce devoir</Button>}
         {draft.publishOn && draft.publishOn < draft.date && <span className="self-center text-xs text-red-700">La publication ne peut précéder l'évaluation.</span>}
@@ -311,7 +312,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         {(NOUVEAU ? minimumNoticeDue({ count: evaluations.length + other, min, validated, date: TODAY, from: termDef.noticeFrom, stop: termDef.closeAt?.slice(0, 10) })
           : minimumNoticeDue({ count: evaluations.length + other, min, validated, date: TODAY, stop: TERM.stop })) && <MinimumNotice eps={isEps(service)} min={min} />}
         {draft && (
-          <EvaluationForm draft={draft} setDraft={setDraft} settings={settings} competencies={competencies} onCancel={() => setDraft(null)} range={NOUVEAU && termDef.start ? termDef : null}
+          <EvaluationForm draft={draft} setDraft={setDraft} settings={settings} competencies={competencies} onCancel={() => setDraft(null)} range={NOUVEAU && termDef.start ? termDef : null} anyTerm={NOUVEAU && !teacherView && Boolean(draft.id)}
             onDelete={NOUVEAU && draft.id ? async () => { const ev = evaluations.find((x) => x.id === draft.id); if (ev && await removeEv(ev)) setDraft(null); } : null}
             onCreate={() => {
               const { themesText, ...ev } = draft;
