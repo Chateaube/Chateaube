@@ -18,7 +18,6 @@ export const STEPS_2DE = [
 ];
 export const STEPS_TLE = [
   ['intentions', 'ELEVE', '1er trimestre — intentions d\'orientation de l\'élève'],
-  ['parentSeen', 'PARENT', 'Le représentant légal prend connaissance du projet'],
   ['council', 'DIRECTION', '1er trimestre — avis du conseil de classe'],
 ];
 
@@ -44,9 +43,10 @@ export function stepErrors(key, value = {}) {
     (value.asked ?? []).forEach((t) => { if (!['OUI', 'NON'].includes(value[t])) e.push(`Oui ou non pour ${t === 'G' ? 'la 1re Générale' : 'la 1re STMG'}.`); });
   }
   if (key === 'answer' && value.accept === false && !String(value.contact ?? '').trim()) e.push('Indiquer comment vous joindre pour l\'entretien.');
-  if (key === 'intentions' && !value.gapYear) {
-    if (!(value.formations ?? []).some((f) => String(f?.name ?? '').trim())) e.push('Écrire au moins une formation (ou cocher « Année sabbatique »).');
-    if (!(value.cities ?? []).some((c) => String(c ?? '').trim())) e.push('Écrire au moins une ville.');
+  // 1er trimestre : l'avis de l'élève, sans les représentants légaux. 3 formations (sauf année sabbatique) ; 3 villes ou pays dans tous les cas
+  if (key === 'intentions') {
+    if (!value.gapYear && [0, 1, 2].some((n) => !String(value.formations?.[n]?.name ?? '').trim())) e.push('Écrire les 3 formations (ou cocher « Année sabbatique »).');
+    if ([0, 1, 2].some((n) => !String(value.cities?.[n] ?? '').trim())) e.push('Écrire 3 villes (ou pays).');
   }
   if (key === 'council' && !String(value.text ?? '').trim()) e.push('Écrire l\'avis du conseil.');
   return e;
@@ -58,10 +58,9 @@ export const ranksLabel = (ranks = []) => ranks.map((t, i) => `${i + 1}. ${t ===
 /** Résumé des vœux de Terminale pour les listes : « Licence de droit (Univ. X) · BTS… — Paris, Lyon » ou « année sabbatique ». */
 export function wishesLabel(i) {
   if (!i) return '';
-  if (i.gapYear) return 'Année sabbatique';
   const f = (i.formations ?? []).filter((x) => String(x?.name ?? '').trim()).map((x) => `${x.name.trim()}${String(x.school ?? '').trim() ? ` (${x.school.trim()})` : ''}`);
   const c = (i.cities ?? []).filter((x) => String(x ?? '').trim());
   // anciennes fiches (vœux libres)
   const old = (i.wishes ?? []).filter((x) => String(x ?? '').trim());
-  return [(f.length ? f : old).join(' · '), c.join(', ')].filter(Boolean).join(' — ');
+  return [i.gapYear ? 'Année sabbatique' : (f.length ? f : old).join(' · '), c.join(', ')].filter(Boolean).join(' — ');
 }

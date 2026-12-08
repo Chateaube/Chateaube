@@ -205,30 +205,23 @@ function PostBac({ sheet, set, role, by }) {
           <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!editable} checked={Boolean(i.gapYear)} onChange={(e) => setD({ ...d, gapYear: e.target.checked })} className="h-4 w-4" />Année sabbatique (pas d'études l'an prochain)</label>
           {!i.gapYear && (<>
             <div>
-              <p className="mb-1 font-medium">Les 3 formations que je vise</p>
+              <p className="mb-1 font-medium">Les 3 formations que je vise (l'intitulé)</p>
               {[0, 1, 2].map((n) => (
                 <div key={n} className="mb-1.5 grid gap-1 sm:grid-cols-[1.4fr_1fr]">
                   <input disabled={!editable} aria-label={`Formation ${n + 1}`} placeholder={`${n + 1}. ${n === 0 ? 'ex. Licence de droit' : 'Formation'}`} value={i.formations?.[n]?.name ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), name: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
-                  <input disabled={!editable} aria-label={`Université ou école ${n + 1}`} placeholder="Université ou école (si je sais)" value={i.formations?.[n]?.school ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), school: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
+                  <input disabled={!editable} aria-label={`Université ${n + 1} (facultatif)`} placeholder="Université (facultatif)" value={i.formations?.[n]?.school ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), school: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
                 </div>
               ))}
             </div>
-            <div>
-              <p className="mb-1 font-medium">Les 3 villes où je pense aller</p>
-              <div className="grid gap-1 sm:grid-cols-3">{[0, 1, 2].map((n) => <input key={n} disabled={!editable} aria-label={`Ville ${n + 1}`} placeholder={`${n + 1}. Ville`} value={i.cities?.[n] ?? ''} onChange={(e) => setD({ ...d, cities: [0, 1, 2].map((m) => (m === n ? e.target.value : d.cities?.[m] ?? '')) })} className={field} />)}</div>
-            </div>
           </>)}
+          <div>
+            <p className="mb-1 font-medium">Les 3 villes (ou pays) où je pense aller</p>
+            <div className="grid gap-1 sm:grid-cols-3">{[0, 1, 2].map((n) => <input key={n} disabled={!editable} aria-label={`Ville ou pays ${n + 1}`} placeholder={`${n + 1}. Ville ou pays`} value={i.cities?.[n] ?? ''} onChange={(e) => setD({ ...d, cities: [0, 1, 2].map((m) => (m === n ? e.target.value : d.cities?.[m] ?? '')) })} className={field} />)}</div>
+          </div>
           {editable && <Button className="w-full" onClick={send}>Envoyer mes vœux</Button>}
           {!sheet.intentions && role !== 'ELEVE' && <p className="text-slate-600">Remplie par l'élève depuis son compte.</p>}
         </div>
       </Box>
-      {sheet.intentions && (
-        <Box title="Le représentant légal" done={sheet.parentSeen && dmy(sheet.parentSeen.at)} active={step?.key === 'parentSeen' && role === 'PARENT'}>
-          {step?.key === 'parentSeen' && role === 'PARENT'
-            ? <Button className="w-full" onClick={() => set({ parentSeen: { at: TODAY, by } })}>Je prends connaissance du projet et m'engage à accompagner mon enfant dans ses choix</Button>
-            : !sheet.parentSeen && <p className="text-xs text-slate-600">En attente du représentant légal.</p>}
-        </Box>
-      )}
       {sheet.intentions && (
         <Box title="1er trimestre — avis du conseil de classe" done={sheet.council && dmy(sheet.council.at)} active={step?.key === 'council' && ['DIRECTION', 'BUREAU'].includes(role)}>
           {sheet.council ? <p className="text-sm text-slate-700">« {sheet.council.text} »<span className="block text-xs text-slate-600">La cheffe d'établissement</span></p>

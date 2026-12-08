@@ -1972,12 +1972,12 @@ test('fiches d\'orientation : 2de et Terminale, étape en cours, ce qui manque',
   assert.equal(sheetKind('1re STMG'), null);
   assert.deepEqual([currentStep('2DE', {}).key, currentStep('2DE', {}).who], ['t2Request', 'PARENT']);
   assert.equal(currentStep('2DE', { t2Request: {} }).who, 'DIRECTION');
-  assert.equal(currentStep('TLE', { intentions: {}, parentSeen: {}, council: {} }), null);
+  assert.equal(currentStep('TLE', { intentions: {}, council: {} }), null);
   assert.ok(stepErrors('t2Request', { ranks: [] })[0].includes('voie'));
   assert.ok(stepErrors('t2Council', { asked: ['G', 'STMG'], G: 'FAVORABLE' })[0].includes('STMG'));
   assert.deepEqual(stepErrors('t3Council', { asked: ['G'], G: 'OUI' }), []);
   assert.ok(stepErrors('answer', { accept: false, contact: ' ' })[0].includes('entretien'));
-  assert.equal(stepErrors('intentions', { formations: [{ name: 'BTS MCO' }], cities: [''] }).length, 1); // au moins une ville
+  assert.equal(stepErrors('intentions', { formations: [{ name: 'BTS MCO' }, { name: 'a' }, { name: 'b' }], cities: [''] }).length, 1); // 3 villes
   assert.equal(ranksLabel(['STMG', 'G']), '1. STMG, 2. Générale');
 });
 
@@ -2943,12 +2943,14 @@ test('enseignement scientifique de 1re : aussi chez le professeur de physique-ch
 
 test('vœux de Terminale : 3 formations, 3 villes ou année sabbatique', async () => {
   const { stepErrors, wishesLabel } = await import('../src/rules/orientationSheet.js');
-  assert.equal(stepErrors('intentions', { gapYear: true }).length, 0);
+  assert.equal(stepErrors('intentions', { gapYear: true }).length, 1); // villes ou pays quand même
+  assert.equal(stepErrors('intentions', { gapYear: true, cities: ['France', 'Maurice', 'Tana'] }).length, 0);
   assert.equal(stepErrors('intentions', { formations: [{}, {}, {}], cities: ['', '', ''] }).length, 2);
   const i = { formations: [{ name: 'Licence de droit', school: 'Université X' }, { name: 'BTS MCO' }, {}], cities: ['Paris', 'Lyon', ''] };
-  assert.equal(stepErrors('intentions', i).length, 0);
+  assert.equal(stepErrors('intentions', i).length, 2);
+  assert.equal(stepErrors('intentions', { formations: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], cities: ['Paris', 'Lyon', 'Canada'] }).length, 0);
   assert.equal(wishesLabel(i), 'Licence de droit (Université X) · BTS MCO — Paris, Lyon');
-  assert.equal(wishesLabel({ gapYear: true }), 'Année sabbatique');
+  assert.equal(wishesLabel({ gapYear: true, cities: ['France'] }), 'Année sabbatique — France');
 });
 
 test('notes des élèves : devoirs, moyennes de l\'élève et de la classe, pas d\'appréciation', async () => {
