@@ -50,7 +50,8 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   Object.keys(roster?.services ?? {}).forEach((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).forEach((s) => {
     (bySubject[s.subject] ??= []).push({ tid, teacher: teacherFirst(roster, tid), service: s, carnet: carnets[tid] ?? null });
   }));
-  const subjects = Object.keys(bySubject);
+  // Parcours d'ouverture : appréciation dans l'ENT seulement, pas au bulletin
+  const subjects = Object.keys(bySubject).filter((sub) => !/parcours d.?ouverture/i.test(sub));
   const rowFor = (subject, name) => {
     const parts = bySubject[subject].filter((p) => p.service.students.includes(name)).map((p) => {
       const c = p.carnet ?? {}; const sid = p.service.id;

@@ -188,8 +188,7 @@ export function StudentNotes({ notes }) {
   return (
     <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
-        {notes.partial ? <p className="text-sm text-slate-600">Les autres matières s'afficheront dès que leurs notes seront validées.</p> :
-        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>}
+        {!notes.partial && <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>}
         {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
       <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
