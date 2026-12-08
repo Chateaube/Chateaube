@@ -107,7 +107,7 @@ export default function StudentAccounts({ settings }) {
       <StudentNotesPublish students={students} classes={classes} settings={settings} />
 
       {slips ? (
-        <Card title={`Fiches d'accès (${slips.filter((s) => !s.error).length})`} subtitle="À découper et remettre en main propre">
+        <Card title={`Fiches d'accès (${slips.filter((s) => !s.error).length})`} fold={false} subtitle="À découper et remettre en main propre">
           {slips.some((s) => s.error) && <ul className="mb-3 rounded-lg bg-red-50 p-2 text-xs text-red-800">{slips.filter((s) => s.error).map((s) => <li key={s.name}>{s.name} : {s.error}</li>)}</ul>}
           <div className="student-slips grid gap-2 sm:grid-cols-2" style={{ fontFamily: 'Poppins, sans-serif' }}>
             {slips.filter((s) => !s.error).map((s) => (

@@ -1,19 +1,30 @@
 import React from 'react';
 import { studentLabel as sn } from '../studentNames.js';
 
-export function Card({ title, subtitle, action, children, className = '' }) {
+// Carte : un clic sur le titre la replie (moins de défilement) ; l'état est gardé sur l'appareil, par titre.
+const foldStore = (k, v) => { try { if (v === undefined) return localStorage.getItem(`ent-replie:${k}`) === '1'; if (v) localStorage.setItem(`ent-replie:${k}`, '1'); else localStorage.removeItem(`ent-replie:${k}`); } catch { /* stockage indisponible */ } return false; };
+export function Card({ title, subtitle, action, children, className = '', fold = true }) {
+  const key = typeof title === 'string' && fold ? title : null;
+  const [closed, setClosed] = React.useState(() => (key ? foldStore(key) : false));
+  const toggle = () => { setClosed(!closed); foldStore(key, !closed); };
   return (
     <section className={`min-w-0 rounded-2xl border border-slate-200/70 bg-white shadow-soft ${className}`}>
       {(title || action) && (
-        <header className="flex flex-wrap items-start justify-between gap-2 px-5 pt-4 pb-1">
-          <div>
-            {title && <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+        <header className={`flex flex-wrap items-start justify-between gap-2 px-5 pt-4 ${closed ? 'pb-4' : 'pb-1'}`}>
+          <div className="min-w-0">
+            {title && (key ? (
+              <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">
+                <button type="button" onClick={toggle} aria-expanded={!closed} title={closed ? 'Déplier' : 'Replier'} className="inline-flex items-center gap-1.5 text-left hover:text-navy-700">
+                  <span aria-hidden="true" className={`inline-block text-xs text-slate-400 transition-transform ${closed ? '-rotate-90' : ''}`}>▾</span>{title}
+                </button>
+              </h2>
+            ) : <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">{title}</h2>)}
+            {subtitle && !closed && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
-          {action}
+          {!closed && action}
         </header>
       )}
-      <div className="p-5 pt-3">{children}</div>
+      {!closed && <div className="p-5 pt-3">{children}</div>}
     </section>
   );
 }
