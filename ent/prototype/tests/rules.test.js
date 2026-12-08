@@ -2989,3 +2989,14 @@ test('Parcours d\'ouverture : pas noté (aucun devoir exigé, pas de compétence
   const todo = gradebookTodo([sv], { comments: { 'x:A B': { text: 'Bien.', validated: true } } }, (s) => minEvaluationsFor(s, 4));
   assert.equal(todo.length, 0);
 });
+
+test('2e trimestre : seuls les devoirs validés partent chez les élèves', async () => {
+  const { buildClassNotes } = await import('../src/rules/studentNotes.js');
+  const students = [{ cls: '6e', lastName: 'ALPHA', firstName: 'Ana' }];
+  const roster = { names: { m: 'M. Maths', f: 'Mme Fr' }, students, services: { m: [{ subject: 'Mathématiques', classes: ['6e'] }], f: [{ subject: 'Français', classes: ['6e'] }] } };
+  const k = '6e|Mathématiques';
+  const carnets = { m: { evaluations: { [k]: [{ id: 'a', title: 'DS', date: '2026-12-01', scale: 20, coef: 1, lockedAt: '2026-12-02' }, { id: 'b', title: 'Quiz', date: '2026-12-05', scale: 20, coef: 1 }] }, grades: { [k]: { 'ALPHA Ana': { a: '14', b: '6' } } } },
+    f: { evaluations: { '6e|Français': [{ id: 'c', title: 'Dictée', date: '2026-12-03', scale: 20, coef: 1 }] }, grades: { '6e|Français': { 'ALPHA Ana': { c: '10' } } } } };
+  const ana = buildClassNotes({ cls: '6e', students, roster, carnets, lockedOnly: true })['ALPHA Ana'];
+  assert.deepEqual(ana.subjects.map((x) => [x.subject, x.avg, x.evals.length]), [['Mathématiques', 14, 1]]);
+});

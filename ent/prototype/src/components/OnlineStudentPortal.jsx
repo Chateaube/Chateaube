@@ -182,14 +182,14 @@ function Orientation({ me, school, preview = false }) {
 const fmt = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','));
 const shortDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
-export function StudentNotes({ notes }) {
+export function StudentNotes({ notes, live = false }) {
   const [open, setOpen] = useState(null);
   if (!notes?.subjects?.length) return <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
   return (
     <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
         {!notes.partial && <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>}
-        {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
+        {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">{live ? 'Mis à jour le' : 'Notes arrêtées le'} {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
       <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
         {notes.subjects.map((x) => (
@@ -218,6 +218,7 @@ export function StudentNotes({ notes }) {
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
+  const latest = me?.notesLive?.subjects?.length ? me.notesLive : me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
   const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');
   const st = { ...(settings ?? DEFAULT_SETTINGS), ...(school?.calendar ? { calendar: school.calendar } : {}) };
@@ -256,14 +257,14 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
               </button>
             )}
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
-            {me.notes?.subjects?.length ? (
+            {latest?.subjects?.length ? (
               <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{me.notes.term}{me.notes.partial ? '' : ` · moyenne générale ${fmt(me.notes.general)}`}</span></span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}{latest.partial ? '' : ` · moyenne générale ${fmt(latest.general)}`}</span></span><span aria-hidden="true">›</span>
               </button>
             ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
-          {view === 'notes' && <StudentNotes notes={me.notes} />}
+          {view === 'notes' && (me.notesLive?.subjects?.length ? <div className="space-y-4"><StudentNotes notes={me.notesLive} live />{me.notes?.subjects?.length > 0 && me.notes.term !== me.notesLive.term && <StudentNotes notes={me.notes} />}</div> : <StudentNotes notes={me.notes} />)}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">

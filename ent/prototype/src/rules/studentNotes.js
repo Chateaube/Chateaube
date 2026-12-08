@@ -21,7 +21,10 @@ export function markText(raw, scale) {
  * Notes d'une classe : { [nom de l'élève]: { term, subjects: [...], general, classGeneral } }.
  * carnets : { compte: carnet déjà réduit au trimestre (carnetForTerm) } ; roster : liste envoyée aux professeurs.
  */
-export function buildClassNotes({ cls, students = [], roster, carnets = {}, termLabel = '1er trimestre', onlyValidated = false }) {
+export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}, termLabel = '1er trimestre', onlyValidated = false, lockedOnly = false }) {
+  // « devoirs validés seulement » (2e trimestre et suivants) : un devoir compte dès que le professeur l'a validé
+  const carnets = lockedOnly ? Object.fromEntries(Object.entries(all0).map(([tid, c]) => [tid, c && { ...c,
+    evaluations: Object.fromEntries(Object.entries(c.evaluations ?? {}).map(([sid, list]) => [sid, c.validated?.[sid] ? list : (list ?? []).filter((e) => e.lockedAt)])) }])) : all0;
   const bulletins = buildClassBulletins({ cls, students, roster, carnets, term: termLabel });
   const services = Object.keys(roster?.services ?? {}).flatMap((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).map((s) => ({ tid, s })));
   const out = {};
