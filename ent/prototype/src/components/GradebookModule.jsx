@@ -304,11 +304,6 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         title={`Notes — ${service.cls} · ${service.subject}`}
         subtitle={teacherView ? undefined : `${termDef.label} · ${evaluations.length} évaluation${evaluations.length > 1 ? 's' : ''} · moyennes sur 20, pondérées par les coefficients`}
         action={<span className="flex flex-wrap gap-2">
-          {/* professeurs : seulement « Nouvelle évaluation » ; impressions et fiches Excel pour la Direction (saisie à leur place) */}
-          {!teacherView && go && <Button variant="secondary" onClick={() => { setIntent('grade-sheets', { cls: service.cls, service: service.id }); go('grade-sheets'); }}>Imprimer / Excel</Button>}
-          {!teacherView && <Button variant="secondary" onClick={downloadFiche}>Fiche Excel à imprimer</Button>}
-          {!teacherView && <Button variant="secondary" disabled={validated} onClick={() => ficheInput.current?.click()}>Importer une fiche remplie</Button>}
-          <input ref={ficheInput} type="file" accept=".xlsx" className="hidden" onChange={(e) => importFiche(e.target.files?.[0])} />
           <Button variant="secondary" disabled={validated} onClick={() => setDraft(blank)}><span aria-hidden>＋</span> Nouvelle évaluation</Button>
         </span>}
       >

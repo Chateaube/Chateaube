@@ -61,6 +61,25 @@ function isCompleteSentence(s) {
   return /^[\p{Lu}«"]/u.test(s) && /[.!?…]$/u.test(s) && words.length >= MIN_WORDS_PER_SENTENCE;
 }
 
+/** Ce qui manque à une phrase pour être complète (majuscule, point final, 3 mots). */
+export function sentenceProblems(s) {
+  const out = [];
+  if (!/^[\p{Lu}«"]/u.test(s)) out.push('commencer par une majuscule');
+  if (!/[.!?…]$/u.test(s)) out.push('finir par un point');
+  const n = s.split(/\s+/).filter((x) => /\p{L}/u.test(x)).length;
+  if (n < MIN_WORDS_PER_SENTENCE) out.push(`avoir au moins ${MIN_WORDS_PER_SENTENCE} mots (${n} ici)`);
+  return out;
+}
+const cut = (s) => (s.length > 40 ? `${s.slice(0, 40).trim()}…` : s);
+/** Message précis : quelle phrase pose problème, et pourquoi. */
+function sentenceHelp(all, complete) {
+  const bad = all.filter((x) => !isCompleteSentence(x)).map((x) => `« ${cut(x)} » doit ${sentenceProblems(x).join(', ')}`);
+  const head = `Il faut au moins ${MIN_SENTENCES} phrases complètes (${complete} pour l'instant).`;
+  if (!all.length) return `${head} Écrivez l'appréciation.`;
+  if (bad.length) return `${head} ${bad.join(' ; ')}.`;
+  return `${head} Ajoutez une phrase (majuscule au début, point à la fin, au moins ${MIN_WORDS_PER_SENTENCE} mots).`;
+}
+
 function collect(text, re, build) {
   const out = [];
   for (const m of text.matchAll(re)) out.push(build(m));
@@ -84,7 +103,7 @@ export function checkAppreciation(text, ctx = {}) {
   if (complete < MIN_SENTENCES) {
     errors.push({
       rule: 'MIN_SENTENCES',
-      message: `Au moins ${MIN_SENTENCES} phrases complètes sont requises (${complete} détectée${complete > 1 ? 's' : ''}).`,
+      message: sentenceHelp(all, complete),
     });
   }
 
