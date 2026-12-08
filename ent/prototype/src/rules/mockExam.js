@@ -217,3 +217,41 @@ export function importOfficial(rows, kind, students) {
   });
   return { official, errors };
 }
+
+/*
+ * Notes en classe → épreuves du bac : la moyenne de l'élève dans chaque matière de Terminale, rangée sous
+ * l'épreuve correspondante (spécialités dans l'ordre de l'élève ; grand oral : pas de note en classe).
+ * subjectAvgs : [{ label: matière du carnet, avg }] ; specialties : codes de l'élève (MATHS, PC, SVT…).
+ * Sert à une seconde projection : « si l'examen ressemblait à tes notes en classe ».
+ */
+const foldP = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const SPE_RE = { MATHS: /math/, PC: /physique/, SVT: /svt|vie et de la terre/, SES: /economiques et sociales|\bses\b/ };
+const PART_RE = { PHI: /philo/, HG: /^histoire/, EMC: /^emc$|moral et civique/, ES: /enseignement scientifique/, LVA: /anglais/, LVB: /espagnol/,
+  EPS: /^eps$|physique et sportive/, MSGN: /management/, DE: /droit/, MA: /^math/ };
+export function classMarksFor(kind, subjectAvgs = [], specialties = [], situation = 'NORMAL') {
+  const rows = subjectAvgs.filter((r) => r?.avg != null).map((r) => ({ f: foldP(r.label), avg: r.avg }));
+  const out = {};
+  for (const p of blancPartsFor(kind, situation)) {
+    const id = p.inFirst ?? p.id;
+    let row = null;
+    if (id === 'SPE1' || id === 'SPE2') {
+      const re = SPE_RE[specialties[id === 'SPE1' ? 0 : 1]];
+      row = re && rows.find((r) => re.test(r.f));
+    } else if (PART_RE[id]) row = rows.find((r) => PART_RE[id].test(r.f));
+    if (row) out[p.id] = Math.round(row.avg * 100) / 100;
+  }
+  return out;
+}
+
+/** Résumé envoyé à un élève de Terminale (portail) : notes de 1re acquises, bac blanc, notes en classe. */
+export function bacSummary(kind, { official, blanc, classMarks, situation = 'NORMAL' }) {
+  const b = bacProjection(kind, { official, blanc, situation });
+  const c = bacProjection(kind, { official, blanc: classMarks, situation });
+  return {
+    acquiredAverage: b.acquiredAverage, acquiredCoef: b.acquiredCoef, total: b.total, needed: b.needed,
+    blancAverage: b.blancAverage, projectedBlanc: b.blancAverage == null ? null : b.projected,
+    classAverage: c.blancAverage, projectedClass: c.blancAverage == null ? null : c.projected,
+    parts: blancPartsFor(kind, situation).map((p) => ({ label: p.label, coef: p.coef,
+      blanc: blanc?.[p.id] == null || blanc[p.id] === '' ? null : blanc[p.id], classe: classMarks?.[p.id] ?? null })),
+  };
+}

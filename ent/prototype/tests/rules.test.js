@@ -3016,3 +3016,15 @@ test('envoi d\'une matière par son professeur : devoirs validés seulement, lec
   assert.equal(view.subjects.length, 1); assert.equal(view.general, null);
   assert.equal(liveNotesView({ term: 't', bySubject: {} }), null);
 });
+
+test('projection au bac : notes en classe rangées sous les épreuves, résumé pour l\'élève', async () => {
+  const { classMarksFor, bacSummary } = await import('../src/rules/mockExam.js');
+  const avgs = [{ label: 'Philosophie', avg: 11 }, { label: 'Mathématiques', avg: 14 }, { label: 'SVT', avg: 12 }, { label: 'Anglais', avg: 15 }, { label: 'Parcours d\'ouverture', avg: null }];
+  const m = classMarksFor('BAC_G', avgs, ['SVT', 'MATHS']);
+  assert.deepEqual([m.PHI, m.SPE1, m.SPE2, m.LVA, m.GO], [11, 12, 14, 15, undefined]);
+  const stmg = classMarksFor('BAC_STMG', [{ label: 'Management', avg: 13 }, { label: 'Droit et économie', avg: 9 }, { label: 'Mathématiques', avg: 10 }]);
+  assert.deepEqual([stmg.MSGN, stmg.DE, stmg.MA], [13, 9, 10]);
+  const s = bacSummary('BAC_G', { official: { FR_E: 10, FR_O: 12 }, blanc: { PHI: 8 }, classMarks: m });
+  assert.equal(s.blancAverage, 8); assert.ok(s.classAverage > 12); assert.equal(s.acquiredAverage, 11);
+  assert.ok(s.parts.find((p) => p.label === 'Philosophie').classe === 11);
+});

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { siteName } from '../site.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { CLASSES } from '../data/schoollife.js';
@@ -8,6 +8,13 @@ import { specialtiesOf } from '../data/mockExams.js';
 import { loadMockExams, saveMockExams } from '../mockExamStore.js';
 import { EXAMS, examsForClass, bacKindOf, isBac, examResult, partMark, keptSubs, bacProjection, mention, decision, validMark, suggestedCoef, fullBacTranscript, importOfficial, officialHeaders, SITUATIONS, situationOf, blancPartsFor, firstInTle } from '../rules/mockExam.js';
 import { formatDateFr } from '../rules/calendar.js';
+import { classMarksFor, bacSummary } from '../rules/mockExam.js';
+import { ONLINE, supabase } from '../online/client.js';
+import { fetchDocs } from '../online/docs.js';
+import { fetchRoster } from '../online/roster.js';
+import { buildClassBulletins } from '../rules/onlineBulletins.js';
+import { sameStudent } from '../rules/studentNotes.js';
+import { askConfirm } from './Dialogs.jsx';
 import { printOnly } from '../print.js';
 import { buildXlsx } from '../xlsx.js';
 import { readXlsx, sheetRows } from '../xlsxRead.js';
@@ -366,11 +373,52 @@ function OfficialTab({ data, setData }) {
   );
 }
 
+// Notes en classe des Terminales (en ligne, Direction) : moyenne de l'année de chaque élève dans chaque matière,
+// lue dans les carnets des professeurs. { cls: { élève: { rows: [{ label, avg }], specialties } } }
+function useClassAverages(classes) {
+  const [avgs, setAvgs] = useState({});
+  useEffect(() => {
+    if (!ONLINE) return;
+    Promise.all([fetchDocs('CARNET'), fetchRoster()]).then(([carnets, r]) => {
+      const roster = r?.value; if (!roster) return;
+      const byOwner = Object.fromEntries(carnets.map((c) => [c.owner, c.value]));
+      const students = roster.students ?? [];
+      setAvgs(Object.fromEntries(classes.map((cls) => [cls, Object.fromEntries(buildClassBulletins({ cls, students, roster, carnets: byOwner }).map((b) => {
+        const st = students.find((x) => x.cls === cls && `${x.lastName} ${x.firstName}`.trim() === b.student);
+        return [b.student, { rows: b.rows.map((x) => ({ label: x.label, avg: x.avg })), specialties: st?.specialties ?? [], st }];
+      }))])));
+    }).catch(() => {});
+  }, [classes.join('|')]);
+  return avgs;
+}
+
 function ProjectionTab({ data, setData }) {
   const terminales = Object.keys(CLASSES).filter((c) => /^Terminale/.test(c));
   const [cls, setCls] = useState(terminales[0]);
   const [edit, setEdit] = useState(null);
+  const [msg, setMsg] = useState('');
+  const avgs = useClassAverages(terminales);
   const kind = bacKindOf(cls);
+  const classMarks = (c, st) => { const a = avgs[c]?.[st]; return a ? classMarksFor(bacKindOf(c), a.rows, a.specialties, situationOf(data.situations, st)) : {}; };
+  const lastOf = (c) => [...data.sessions].filter((x) => x.cls === c && x.kind === bacKindOf(c)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  // envoi aux élèves de Terminale : leur projection dans leur portail (onglet Notes)
+  const send = async () => {
+    if (!(await askConfirm('Envoyer à chaque élève de Terminale sa projection au bac (notes de 1re, bac blanc, notes en classe) ? Il la verra dans son portail. Un nouvel envoi la remplace.'))) return;
+    setMsg('Envoi…');
+    let n = 0;
+    try {
+      for (const d of await fetchDocs('ELEVE')) {
+        const c = terminales.find((x) => x === d.value?.cls); if (!c) continue;
+        const st = Object.keys(avgs[c] ?? {}).find((name) => sameStudent(d.value, avgs[c][name].st ?? {})) ?? (CLASSES[c] ?? []).find((name) => name === `${d.value.lastName} ${d.value.firstName}`.trim());
+        if (!st) continue;
+        const bac = { ...bacSummary(bacKindOf(c), { official: data.official?.[st], blanc: lastOf(c)?.marks[st], classMarks: classMarks(c, st), situation: situationOf(data.situations, st) }),
+          blancTitle: lastOf(c)?.title ?? null, publishedAt: new Date().toISOString() };
+        const { error } = await supabase.from('ent_doc').update({ value: { ...d.value, bac } }).eq('key', d.key);
+        if (!error) n += 1;
+      }
+      setMsg(`Projection envoyée à ${n} élève(s) de Terminale.`);
+    } catch (e) { setMsg(`Envoi impossible (${e.message}).`); }
+  };
   const firstParts = EXAMS[EXAMS[kind].first].parts;
   const last = [...data.sessions].filter((x) => x.cls === cls && x.kind === kind).sort((a, b) => b.date.localeCompare(a.date))[0];
   const setOfficial = (st, part, raw) => {
@@ -383,35 +431,39 @@ function ProjectionTab({ data, setData }) {
   const tone = (need, avg) => (need == null ? 'text-red-700' : avg == null ? '' : avg >= need ? 'text-emerald-700' : 'text-amber-700');
   return (
     <Card title="Projection au bac" subtitle="Ce qui est déjà acquis en 1re + ce que le bac blanc laisse prévoir en Terminale"
-      action={<select value={cls} onChange={(e) => { setCls(e.target.value); setEdit(null); }} aria-label="Classe" className={inputCls}>{terminales.map((c) => <option key={c}>{c}</option>)}</select>}>
+      action={<span className="flex flex-wrap gap-2">{ONLINE && <Button variant="secondary" onClick={send}>Envoyer aux élèves</Button>}<select value={cls} onChange={(e) => { setCls(e.target.value); setEdit(null); }} aria-label="Classe" className={inputCls}>{terminales.map((c) => <option key={c}>{c}</option>)}</select></span>}>
+      {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
       <details className="mb-3 rounded-lg bg-navy-50 px-3 py-2 text-sm text-navy-900">
         <summary className="cursor-pointer font-medium">Comment se lit la projection ?</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Le bac compte <strong>100 coefficients</strong>. En candidat individuel, il n'y a pas de contrôle continu : chaque matière est notée par une épreuve, en fin de 1re puis en fin de Terminale.</li>
           <li><strong>{firstParts.reduce((t, p) => t + p.coef, 0)} coefficients sont déjà acquis</strong> en 1re : ce sont les notes du relevé officiel de juin (français écrit et oral, mathématiques anticipées, spécialité abandonnée, histoire-géographie, EMC, langues…). Elles ne bougent plus.</li>
           <li>Les <strong>{EXAMS[kind].parts.reduce((t, p) => t + p.coef, 0)} autres</strong> se jouent en Terminale (philosophie, spécialités, grand oral, et les épreuves de Terminale). On les estime avec le dernier bac blanc.</li>
+          <li><strong>« En classe »</strong> : la moyenne de l'élève cette année dans les mêmes matières (carnets des professeurs), comptée comme les épreuves de Terminale. Sous la moyenne projetée, « en classe » donne le bac qu'il obtiendrait si l'examen ressemblait à ses notes en classe. Un écart avec le bac blanc montre le stress de l'examen ou une préparation à revoir.</li>
           <li>Les colonnes « Pour 10 / 12 / 14 » donnent la <strong>moyenne à obtenir en Terminale</strong> pour finir à 10 (admis), 12 (assez bien) ou 14 (bien). En vert : le bac blanc suffit ; en orange : il manque des points.</li>
         </ol>
       </details>
       <p className="mb-3 text-xs text-slate-600">Bac sur 100 coefficients : {firstParts.reduce((t, p) => t + p.coef, 0)} acquis en 1re (notes officielles), {EXAMS[kind].parts.reduce((t, p) => t + p.coef, 0)} en Terminale, estimés par {last ? `« ${last.title} » du ${formatDateFr(last.date).replace(/^\S+ /, '')}` : 'le bac blanc, pas encore passé'}. En vert : le niveau du bac blanc suffit ; en orange : il manque des points.</p>
       <div className="overflow-x-auto">
-        <table data-grid className="w-full min-w-[820px] text-sm">
+        <table data-grid className="w-full min-w-[900px] text-sm">
           <thead><tr className="border-b border-slate-200 text-left text-xs text-slate-500">
             <th className="py-2 pr-2">Élève</th><th className="px-2 text-center">Notes de 1re<span className="block font-normal">officielles</span></th>
-            <th className="px-2 text-center">Bac blanc<span className="block font-normal">épreuves de Tle</span></th><th className="px-2 text-center">Pour 10</th><th className="px-2 text-center">Pour 12</th><th className="px-2 text-center">Pour 14</th><th className="px-2 text-center">Moyenne projetée</th></tr></thead>
+            <th className="px-2 text-center">Bac blanc<span className="block font-normal">épreuves de Tle</span></th><th className="px-2 text-center">En classe<span className="block font-normal">mêmes épreuves</span></th><th className="px-2 text-center">Pour 10</th><th className="px-2 text-center">Pour 12</th><th className="px-2 text-center">Pour 14</th><th className="px-2 text-center">Moyenne projetée</th></tr></thead>
           <tbody>{(CLASSES[cls] ?? []).map((st) => {
             const p = bacProjection(kind, { official: data.official?.[st], blanc: last?.marks[st], situation: situationOf(data.situations, st) });
+            const pc = bacProjection(kind, { official: data.official?.[st], blanc: classMarks(cls, st), situation: situationOf(data.situations, st) });
             return (
               <React.Fragment key={st}>
                 <tr className="border-b border-slate-100">
                   <td className="py-1.5 pr-2 font-medium text-slate-900" title={st}>{sn(st)}</td>
                   <td className="px-2 text-center"><button type="button" onClick={() => setEdit(edit === st ? null : st)} className="font-semibold tabular-nums text-navy-700 underline decoration-dotted">{p.acquiredAverage == null ? 'saisir' : f2(p.acquiredAverage)}</button></td>
                   <td className="px-2 text-center font-semibold tabular-nums">{p.blancAverage == null ? '—' : f2(p.blancAverage)}</td>
+                  <td className="px-2 text-center font-semibold tabular-nums">{pc.blancAverage == null ? '—' : f2(pc.blancAverage)}</td>
                   {[10, 12, 14].map((t) => <td key={t} className={`px-2 text-center tabular-nums ${tone(p.needed[t], p.blancAverage)}`}>{p.needed[t] == null ? 'hors d\'atteinte' : f2(p.needed[t])}</td>)}
-                  <td className="px-2 text-center"><span className="font-semibold tabular-nums">{p.projected == null ? '—' : f2(p.projected)}</span>{p.complete && <span className="block text-[11px] text-slate-500">{p.decision}{p.mention ? ` · ${p.mention}` : ''}</span>}</td>
+                  <td className="px-2 text-center"><span className="font-semibold tabular-nums">{p.projected == null ? '—' : f2(p.projected)}</span>{pc.blancAverage != null && <span className="block text-[11px] tabular-nums text-slate-500" title="Projection avec les notes en classe à la place du bac blanc">en classe : {f2(pc.projected)}</span>}{p.complete && <span className="block text-[11px] text-slate-500">{p.decision}{p.mention ? ` · ${p.mention}` : ''}</span>}</td>
                 </tr>
                 {edit === st && (
-                  <tr className="bg-slate-50"><td colSpan={7} className="p-3">
+                  <tr className="bg-slate-50"><td colSpan={8} className="p-3">
                     <p className="mb-2 text-xs font-medium text-slate-600">Notes officielles de 1re de {st} (relevé de juin)</p>
                     <div className="flex flex-wrap gap-3">{firstParts.map((fp) => (
                       <label key={fp.id} className="text-xs text-slate-600">{fp.label} <span className="text-slate-400">(coef. {fp.coef})</span>

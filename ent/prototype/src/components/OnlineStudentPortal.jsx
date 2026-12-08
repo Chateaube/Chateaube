@@ -182,6 +182,30 @@ function Orientation({ me, school, preview = false }) {
 
 const fmt = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ','));
 const shortDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
+/** Terminale : projection au bac envoyée par la Direction (notes de 1re acquises, bac blanc, notes en classe). */
+export function BacProjection({ bac }) {
+  if (!bac) return null;
+  const n = (v) => (v == null ? '—' : String(Math.round(v * 100) / 100).replace('.', ','));
+  const need = (t) => (bac.needed?.[t] == null ? 'hors d\'atteinte' : n(bac.needed[t]));
+  return (
+    <Box title="Ma projection au bac">
+      <div className="space-y-2 text-sm text-slate-700">
+        {bac.acquiredAverage != null && <p>Déjà acquis en 1re : <strong>{n(bac.acquiredAverage)}</strong> de moyenne, sur {bac.acquiredCoef} coefficients (sur {bac.total}).</p>}
+        <p>Pour finir avec <strong>10</strong>, <strong>12</strong> ou <strong>14</strong> au bac, il te faut en moyenne aux épreuves de Terminale : <strong>{need(10)}</strong> · <strong>{need(12)}</strong> · <strong>{need(14)}</strong>.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <p className="rounded-xl bg-navy-50 p-2 text-center"><span className="block text-xs text-slate-600">{bac.blancTitle ?? 'Bac blanc'}</span><strong className="text-lg text-navy-900">{n(bac.blancAverage)}</strong>{bac.projectedBlanc != null && <span className="block text-xs text-slate-600">bac projeté {n(bac.projectedBlanc)}</span>}</p>
+          <p className="rounded-xl bg-emerald-50 p-2 text-center"><span className="block text-xs text-slate-600">Mes notes en classe</span><strong className="text-lg text-emerald-900">{n(bac.classAverage)}</strong>{bac.projectedClass != null && <span className="block text-xs text-slate-600">bac projeté {n(bac.projectedClass)}</span>}</p>
+        </div>
+        <details className="text-xs"><summary className="cursor-pointer font-medium text-navy-700">Épreuve par épreuve</summary>
+          <table className="mt-2 w-full"><thead><tr className="text-left text-slate-500"><th className="py-1">Épreuve</th><th className="text-center">Coef.</th><th className="text-center">Bac blanc</th><th className="text-center">En classe</th></tr></thead>
+            <tbody>{(bac.parts ?? []).map((p) => <tr key={p.label} className="border-t border-slate-100"><td className="py-1 pr-2">{p.label}</td><td className="text-center">{p.coef}</td><td className="text-center tabular-nums">{p.blanc === 'ABS' ? 'Abs.' : n(p.blanc == null ? null : Number(p.blanc))}</td><td className="text-center tabular-nums">{n(p.classe)}</td></tr>)}</tbody></table>
+        </details>
+        <p className="text-xs text-slate-500">Une estimation pour t'aider à t'organiser : au bac, seules les épreuves comptent. Vise d'abord les épreuves à gros coefficient.</p>
+      </div>
+    </Box>
+  );
+}
+
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
 export function StudentNotes({ notes, live = false }) {
   const [open, setOpen] = useState(null);
@@ -266,6 +290,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
+          {view === 'notes' && me.bac && <div className="mb-4"><BacProjection bac={me.bac} /></div>}
           {view === 'notes' && (live ? <div className="space-y-4"><StudentNotes notes={live} live />{me.notes?.subjects?.length > 0 && me.notes.term !== live.term && <StudentNotes notes={me.notes} />}</div> : <StudentNotes notes={me.notes} />)}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
