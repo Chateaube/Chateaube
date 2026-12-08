@@ -11,6 +11,7 @@ const WHO = { PARENT: 'famille', ELEVE: 'élève', DIRECTION: 'conseil' };
 
 function summary(kind, s) {
   if (kind === '2DE') {
+    if (s.t1Wish) return `Souhait de l'élève : ${ranksLabel(s.t1Wish.ranks)}${s.t1Wish.why ? ` — « ${s.t1Wish.why} »` : ''}`;
     const req = s.t3Request ?? s.t2Request;
     const council = s.t3Council ?? s.t2Council;
     return [req ? `Vœux : ${ranksLabel(req.ranks)}` : 'Vœux : pas encore envoyés',
@@ -29,7 +30,7 @@ export default function CouncilOrientation({ cls, role }) {
   const canDecide = ['DIRECTION', 'BUREAU'].includes(role);
   const toDecide = students.filter((s) => currentStep(kind, sheets[s] ?? {})?.who === 'DIRECTION').length;
   return (
-    <Card title={`Orientation — ${cls}`} subtitle={kind === '2DE' ? 'Fiches de dialogue : vœux des familles et avis du conseil, saisis en séance' : 'Fiches post-bac : intentions des élèves et avis du conseil, saisis en séance'}
+    <Card title={`Orientation — ${cls}`} subtitle={kind === '2DE' ? 'Souhait de chaque élève au 1er trimestre (la suite se fait sur papier)' : 'Fiches post-bac : intentions des élèves et avis du conseil, saisis en séance'}
       action={toDecide > 0 && <Badge tone="amber">{toDecide} avis à donner</Badge>}>
       {students.length === 0 ? <p className="text-sm text-slate-600">Aucun élève dans cette classe.</p> : (
         <ul className="divide-y divide-slate-100">

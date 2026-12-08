@@ -8,13 +8,9 @@ export const TRACKS_2DE = { G: '1re Générale – S (Mathématiques, Physique-C
 export const PROVISIONAL = { FAVORABLE: 'Favorable', DEFAVORABLE: 'Défavorable', RESERVE: 'Réservé' };
 
 /** Étapes de la fiche de 2de, dans l'ordre ; la première qui n'est pas faite est l'étape en cours. */
+// 2de : en ligne, le souhait de l'élève au 1er trimestre ; 2e et 3e trimestres sur papier (représentants légaux)
 export const STEPS_2DE = [
-  ['t2Request', 'PARENT', '2e trimestre — demande des représentants légaux'],
-  ['t2Council', 'DIRECTION', '2e trimestre — avis provisoire du conseil de classe'],
-  ['t2Ack', 'PARENT', 'Retour des représentants légaux sur l\'avis provisoire'],
-  ['t3Request', 'PARENT', '3e trimestre — choix définitif des représentants légaux'],
-  ['t3Council', 'DIRECTION', '3e trimestre — proposition du conseil de classe'],
-  ['answer', 'PARENT', 'Réponse des représentants légaux'],
+  ['t1Wish', 'ELEVE', '1er trimestre — souhait de l\'élève'],
 ];
 export const STEPS_TLE = [
   ['intentions', 'ELEVE', '1er trimestre — intentions d\'orientation de l\'élève'],
@@ -33,7 +29,7 @@ export function currentStep(kind, sheet = {}) {
 /** Ce qui manque avant d'enregistrer une étape. */
 export function stepErrors(key, value = {}) {
   const e = [];
-  if (key === 't2Request' || key === 't3Request') {
+  if (key === 't1Wish' || key === 't2Request' || key === 't3Request') {
     if (!value.ranks?.length) e.push('Choisir au moins une voie, par ordre de préférence.');
   }
   if (key === 't2Council') {

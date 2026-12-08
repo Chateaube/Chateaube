@@ -1970,8 +1970,9 @@ test('fiches d\'orientation : 2de et Terminale, étape en cours, ce qui manque',
   assert.equal(sheetKind('2de'), '2DE');
   assert.equal(sheetKind('Terminale STMG'), 'TLE');
   assert.equal(sheetKind('1re STMG'), null);
-  assert.deepEqual([currentStep('2DE', {}).key, currentStep('2DE', {}).who], ['t2Request', 'PARENT']);
-  assert.equal(currentStep('2DE', { t2Request: {} }).who, 'DIRECTION');
+  assert.deepEqual([currentStep('2DE', {}).key, currentStep('2DE', {}).who], ['t1Wish', 'ELEVE']);
+  assert.equal(currentStep('2DE', { t1Wish: {} }), null); // la suite se fait sur papier
+  assert.ok(stepErrors('t1Wish', { ranks: [] })[0].includes('voie'));
   assert.equal(currentStep('TLE', { intentions: {}, council: {} }), null);
   assert.ok(stepErrors('t2Request', { ranks: [] })[0].includes('voie'));
   assert.ok(stepErrors('t2Council', { asked: ['G', 'STMG'], G: 'FAVORABLE' })[0].includes('STMG'));

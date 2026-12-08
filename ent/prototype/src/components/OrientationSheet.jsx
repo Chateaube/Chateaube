@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Badge, Button } from './ui.jsx';
-import { TRACKS_2DE, PROVISIONAL, STEPS_2DE, STEPS_TLE, sheetKind, currentStep, stepErrors, ranksLabel } from '../rules/orientationSheet.js';
+import { TRACKS_2DE, STEPS_2DE, STEPS_TLE, sheetKind, currentStep, stepErrors, ranksLabel } from '../rules/orientationSheet.js';
 import { printOnly } from '../print.js';
 import { today } from '../clock.js';
 import { ONLINE } from '../online/client.js';
 import { saveDoc } from '../online/docs.js';
 
 // Fiche de dialogue d'orientation, en ligne (modèles de l'école) : 2de et Terminale (post-bac).
-// Les représentants légaux remplissent leurs parties depuis le portail, l'élève de Terminale ses
-// intentions, la Direction l'avis du conseil de classe. Chaque étape est datée et signée par le compte.
+// En ligne : le 1er trimestre de l'élève (2de : son souhait ; Terminale : ses vœux), puis l'avis du conseil (Terminale).
+// Le reste (2de : 2e et 3e trimestres) se fait sur papier. Chaque étape est datée et signée par le compte.
 // Démonstration : gardé dans ce navigateur.
 const KEY = 'ent-fiches-orientation-v1';
 export const loadSheets = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
@@ -63,116 +63,32 @@ function Ranks({ value = [], onChange, disabled }) {
   );
 }
 
+// 2de : en ligne, seulement le souhait de l'élève au 1er trimestre (son avis, sans pression). Les 2e et 3e
+// trimestres et la fiche de réflexion se font sur papier, signés par les représentants légaux.
 function Seconde({ sheet, set, role, by }) {
-  const step = currentStep('2DE', sheet);
-  const isFamily = role === 'PARENT';
-  const isDirection = ['DIRECTION', 'BUREAU'].includes(role);
-  const [draft, setDraft] = useState({});
+  const [draft, setDraft] = useState({ ranks: [], why: '' });
   const [err, setErr] = useState([]);
-  const d = (k) => draft[k] ?? {};
-  const save = (k, value) => { const e = stepErrors(k, value); setErr(e); if (!e.length) { set({ [k]: { ...value, at: TODAY, by } }); setDraft({ ...draft, [k]: undefined }); } };
-  const can = (k, who) => step?.key === k && (who === 'PARENT' ? isFamily : isDirection);
-  const asked = (k) => sheet[k]?.ranks ?? [];
-  const R = sheet.reflection ?? {};
-  const setR = (patch) => set({ reflection: { ...R, ...patch } });
+  const editable = role === 'ELEVE' && !sheet.t1Wish;
+  const w = sheet.t1Wish ?? draft;
+  const send = () => { const e = stepErrors('t1Wish', draft); setErr(e); if (!e.length) set({ t1Wish: { ranks: draft.ranks, why: draft.why.trim(), at: TODAY, by } }); };
   return (
     <div className="space-y-3">
       <details className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
         <summary className="cursor-pointer text-sm font-semibold text-slate-900">Les deux voies proposées par l'établissement</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">{FILIERES.map(([t, profil, ens, apres]) => <div key={t} className="rounded-lg bg-slate-50 p-2 text-xs text-slate-700"><p className="font-semibold text-navy-900">{t}</p><p className="mt-1"><strong>Profil :</strong> {profil}</p><p className="mt-1">{ens}</p><p className="mt-1"><strong>Après le bac :</strong> {apres}</p></div>)}</div>
       </details>
-
-      <Box title="2e trimestre — demande des représentants légaux" done={sheet.t2Request && `${ranksLabel(sheet.t2Request.ranks)} · ${dmy(sheet.t2Request.at)}`} active={can('t2Request', 'PARENT')}>
-        {can('t2Request', 'PARENT') ? <>
-          <p className="mb-2 text-xs text-slate-600">Nous souhaitons pour la rentrée prochaine le passage en classe de 1re (par ordre de préférence) :</p>
-          <Ranks value={d('t2Request').ranks} onChange={(ranks) => setDraft({ ...draft, t2Request: { ...d('t2Request'), ranks } })} />
-          <details className="mt-2 text-xs text-slate-700"><summary className="cursor-pointer font-medium">Changement d'établissement envisagé ?</summary>
-            <label className="mt-1 block">Établissement(s) pressenti(s)<input value={d('t2Request').school ?? ''} onChange={(e) => setDraft({ ...draft, t2Request: { ...d('t2Request'), school: e.target.value } })} className={field} /></label>
-            <label className="mt-1 block">Filière et spécialités recherchées<input value={d('t2Request').track ?? ''} onChange={(e) => setDraft({ ...draft, t2Request: { ...d('t2Request'), track: e.target.value } })} className={field} /></label>
-          </details>
-          <Button className="mt-2 w-full" onClick={() => save('t2Request', d('t2Request'))}>Envoyer et signer</Button>
-        </> : !sheet.t2Request && <p className="text-xs text-slate-600">En attente des représentants légaux.</p>}
-        {sheet.t2Request?.school && <p className="mt-1 text-xs text-slate-600">Changement envisagé : {sheet.t2Request.school}{sheet.t2Request.track ? ` · ${sheet.t2Request.track}` : ''}</p>}
-      </Box>
-
-      {sheet.t2Request && (
-        <Box title="2e trimestre — avis provisoire du conseil de classe" done={sheet.t2Council && dmy(sheet.t2Council.at)} active={can('t2Council', 'DIRECTION')}>
-          {asked('t2Request').map((t) => (
-            <div key={t} className="mb-2"><p className="text-xs font-medium text-slate-700">Le passage en {t === 'G' ? '1re Générale – S' : '1re Technologique – STMG'}</p>
-              {sheet.t2Council ? <p className="text-sm font-semibold">{PROVISIONAL[sheet.t2Council[t]]}</p>
-                : <Chips single disabled={!can('t2Council', 'DIRECTION')} label={`Avis provisoire — ${t === 'G' ? '1re Générale' : '1re STMG'}`} options={Object.values(PROVISIONAL)} value={PROVISIONAL[d('t2Council')[t]]} onChange={(v) => setDraft({ ...draft, t2Council: { ...d('t2Council'), [t]: Object.keys(PROVISIONAL).find((k) => PROVISIONAL[k] === v) } })} />}
-            </div>
-          ))}
-          {sheet.t2Council ? sheet.t2Council.note && <p className="text-sm text-slate-700">« {sheet.t2Council.note} »</p>
-            : can('t2Council', 'DIRECTION') ? <>
-              <label className="block text-xs text-slate-600">Motivations du conseil et recommandations<textarea rows={2} value={d('t2Council').note ?? ''} onChange={(e) => setDraft({ ...draft, t2Council: { ...d('t2Council'), note: e.target.value } })} className={field} /></label>
-              <Button className="mt-2 w-full" onClick={() => save('t2Council', { ...d('t2Council'), asked: asked('t2Request') })}>Enregistrer l'avis (la cheffe d'établissement)</Button>
-            </> : <p className="text-xs text-slate-600">Après le conseil du 2e trimestre.</p>}
-        </Box>
-      )}
-
-      {sheet.t2Council && (
-        <Box title="Retour des représentants légaux sur l'avis provisoire" done={sheet.t2Ack && dmy(sheet.t2Ack.at)} active={can('t2Ack', 'PARENT')}>
-          {can('t2Ack', 'PARENT') ? <Button className="w-full" onClick={() => save('t2Ack', { seen: true })}>J'ai bien pris connaissance de l'avis provisoire</Button>
-            : !sheet.t2Ack && <p className="text-xs text-slate-600">En attente des représentants légaux.</p>}
-        </Box>
-      )}
-
-      {sheet.t2Ack && (
-        <Box title="3e trimestre — choix définitif des représentants légaux" done={sheet.t3Request && `${ranksLabel(sheet.t3Request.ranks)} · ${dmy(sheet.t3Request.at)}`} active={can('t3Request', 'PARENT')}>
-          {can('t3Request', 'PARENT') ? <>
-            <Ranks value={d('t3Request').ranks} onChange={(ranks) => setDraft({ ...draft, t3Request: { ranks } })} />
-            <Button className="mt-2 w-full" onClick={() => save('t3Request', d('t3Request'))}>Envoyer et signer</Button>
-          </> : !sheet.t3Request && <p className="text-xs text-slate-600">En attente des représentants légaux.</p>}
-        </Box>
-      )}
-
-      {sheet.t3Request && (
-        <Box title="3e trimestre — proposition du conseil de classe" done={sheet.t3Council && dmy(sheet.t3Council.at)} active={can('t3Council', 'DIRECTION')}>
-          {asked('t3Request').map((t) => (
-            <div key={t} className="mb-2"><p className="text-xs font-medium text-slate-700">Le passage en {t === 'G' ? '1re Générale – S' : '1re Technologique – STMG'}</p>
-              {sheet.t3Council ? <p className="text-sm font-semibold">{sheet.t3Council[t] === 'OUI' ? 'Oui' : 'Non'}</p>
-                : <Chips single disabled={!can('t3Council', 'DIRECTION')} label={`Proposition — ${t === 'G' ? '1re Générale' : '1re STMG'}`} options={['Oui', 'Non']} value={{ OUI: 'Oui', NON: 'Non' }[d('t3Council')[t]]} onChange={(v) => setDraft({ ...draft, t3Council: { ...d('t3Council'), [t]: v === 'Oui' ? 'OUI' : 'NON' } })} />}
-            </div>
-          ))}
-          {sheet.t3Council ? sheet.t3Council.note && <p className="text-sm text-slate-700">« {sheet.t3Council.note} »</p>
-            : can('t3Council', 'DIRECTION') && <>
-              <label className="block text-xs text-slate-600">Motivations et propositions<textarea rows={2} value={d('t3Council').note ?? ''} onChange={(e) => setDraft({ ...draft, t3Council: { ...d('t3Council'), note: e.target.value } })} className={field} /></label>
-              <Button className="mt-2 w-full" onClick={() => save('t3Council', { ...d('t3Council'), asked: asked('t3Request') })}>Enregistrer la proposition</Button>
-            </>}
-        </Box>
-      )}
-
-      {sheet.t3Council && (
-        <Box title="Réponse des représentants légaux" done={sheet.answer && `${sheet.answer.accept ? 'Proposition acceptée' : 'Refusée : entretien demandé'} · ${dmy(sheet.answer.at)}`} active={can('answer', 'PARENT')}>
-          {can('answer', 'PARENT') ? <>
-            <Button className="w-full" onClick={() => save('answer', { accept: true })}>Nous acceptons : la proposition devient la décision d'orientation</Button>
-            <label className="mt-2 block text-xs text-slate-600">Ou : nous refusons et demandons un entretien avec la cheffe d'établissement — comment vous joindre ?<input value={d('answer').contact ?? ''} onChange={(e) => setDraft({ ...draft, answer: { contact: e.target.value } })} className={field} /></label>
-            <Button variant="secondary" className="mt-1 w-full" onClick={() => save('answer', { accept: false, contact: d('answer').contact })}>Nous refusons et demandons un entretien</Button>
-          </> : !sheet.answer && <p className="text-xs text-slate-600">En attente des représentants légaux.</p>}
-          {sheet.answer?.accept === false && <p className="mt-1 text-sm text-slate-700">Contact : {sheet.answer.contact}</p>}
-        </Box>
-      )}
-      {err.length > 0 && <ul className="rounded-lg bg-red-50 p-2 text-sm text-red-800">{err.map((e) => <li key={e}>· {e}</li>)}</ul>}
-
-      <details className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-900">Fiche de réflexion personnelle (élève)</summary>
-        <div className="mt-2 space-y-2 text-xs text-slate-700">
-          {[
-            ['ease', 'Je me sens à l\'aise dans ces matières', ['Maths', 'PC', 'SVT', 'Français', 'Anglais', 'Espagnol', 'Histoire-Géo', 'SES', 'SNT']],
-            ['strengths', 'Mes atouts personnels', ['Logique et analyse', 'Créativité', 'Expression orale', 'Rigueur', 'Curiosité intellectuelle', 'Persévérance', 'Sens de l\'organisation']],
-            ['hard', 'Les matières qui me demandent de l\'attention', ['Maths', 'PC', 'SVT', 'Français', 'Anglais', 'Espagnol', 'Histoire-Géo', 'SES', 'SNT']],
-            ['difficulties', 'Ce qui me pose difficulté', ['Compréhension des consignes', 'Gestion du temps', 'Prise de notes', 'Mémorisation', 'Concentration en cours', 'Méthodologie']],
-            ['interests', 'Ce qui m\'intéresse particulièrement', ['Les raisonnements scientifiques', 'Les langues et cultures', 'Les questions de société', 'Les phénomènes naturels', 'Le monde de l\'entreprise', 'Les technologies']],
-            ['sectors', 'Métiers ou secteurs qui pourraient me plaire', ['Santé', 'Ingénierie', 'Commerce', 'Enseignement', 'Technologie', 'Autre']],
-            ['questions', 'Ce que je me demande pour la suite', ['Je me verrais bien en voie générale', 'La voie technologique m\'attire', 'J\'aimerais rencontrer des 1res', 'J\'ai besoin de découvrir les deux voies', 'Je souhaite en parler avec mes professeurs']],
-          ].map(([k, l, opts]) => <div key={k}><p className="mb-1 font-medium">{l}</p><Chips label={l} options={opts} value={R[k]} disabled={role !== 'ELEVE'} onChange={(v) => setR({ [k]: v })} /></div>)}
-          {[['stageDomain', 'Mon stage d\'avril : domaine souhaité'], ['stageJob', 'Le métier que j\'aimerais découvrir'], ['dream', 'Métier 1 — ton « rêve »'], ['realistic', 'Métier 2 — un métier réaliste'], ['discovery', 'Métier 3 — un métier de découverte']].map(([k, l]) => (
-            <label key={k} className="block">{l}<input disabled={role !== 'ELEVE'} value={R[k] ?? ''} onChange={(e) => setR({ [k]: e.target.value })} className={field} /></label>
-          ))}
-          {role !== 'ELEVE' && <p className="text-slate-600">Remplie par l'élève depuis son compte.</p>}
+      <Box title="1er trimestre — mon souhait pour la 1re" done={sheet.t1Wish && `${ranksLabel(sheet.t1Wish.ranks)} · ${dmy(sheet.t1Wish.at)}`} active={editable}>
+        <div className="space-y-2 text-sm text-slate-700">
+          <p className="text-xs text-slate-600">Ton avis à ce jour, sans engagement : classe les voies par ordre de préférence.</p>
+          {editable ? <Ranks value={draft.ranks} onChange={(ranks) => setDraft({ ...draft, ranks })} />
+            : sheet.t1Wish ? <p className="font-medium">{ranksLabel(sheet.t1Wish.ranks)}</p> : <p className="text-slate-600">Rempli par l'élève depuis son compte.</p>}
+          {(editable || w.why) && <label className="block text-xs text-slate-600">Pourquoi ? (facultatif)
+            {editable ? <textarea rows={2} value={draft.why} onChange={(e) => setDraft({ ...draft, why: e.target.value })} className={field} /> : <span className="mt-1 block text-sm text-slate-800">« {w.why} »</span>}</label>}
+          {editable && <Button className="w-full" onClick={send}>Envoyer mon souhait</Button>}
         </div>
-      </details>
+      </Box>
+      {err.length > 0 && <ul className="rounded-lg bg-red-50 p-2 text-sm text-red-800">{err.map((e) => <li key={e}>· {e}</li>)}</ul>}
+      <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">2e et 3e trimestres, et fiche de réflexion : sur papier, signés par les représentants légaux.</p>
     </div>
   );
 }
