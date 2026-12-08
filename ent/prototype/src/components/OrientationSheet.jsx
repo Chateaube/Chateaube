@@ -77,7 +77,7 @@ function Seconde({ sheet, set, role, by }) {
         <summary className="cursor-pointer text-sm font-semibold text-slate-900">Les deux voies proposées par l'établissement</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">{FILIERES.map(([t, profil, ens, apres]) => <div key={t} className="rounded-lg bg-slate-50 p-2 text-xs text-slate-700"><p className="font-semibold text-navy-900">{t}</p><p className="mt-1"><strong>Profil :</strong> {profil}</p><p className="mt-1">{ens}</p><p className="mt-1"><strong>Après le bac :</strong> {apres}</p></div>)}</div>
       </details>
-      <Box title="1er trimestre — mon souhait pour la 1re" done={sheet.t1Wish && `${ranksLabel(sheet.t1Wish.ranks)} · ${dmy(sheet.t1Wish.at)}`} active={editable}>
+      <Box title="1er trimestre — mon souhait pour la 1re (à remplir avant le jeudi 10 décembre, 7 h)" done={sheet.t1Wish && `${ranksLabel(sheet.t1Wish.ranks)} · ${dmy(sheet.t1Wish.at)}`} active={editable}>
         <div className="space-y-2 text-sm text-slate-700">
           <p className="text-xs text-slate-600">Ton avis à ce jour, sans engagement : classe les voies par ordre de préférence.</p>
           {editable ? <Ranks value={draft.ranks} onChange={(ranks) => setDraft({ ...draft, ranks })} />
@@ -116,7 +116,7 @@ function PostBac({ sheet, set, role, by }) {
         <summary className="cursor-pointer text-sm font-semibold text-slate-900">Ressources numériques pour ton projet</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">{RESOURCES.map(([t, links]) => <div key={t} className="text-xs"><p className="font-semibold text-navy-900">{t}</p>{links.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noopener noreferrer" className="block py-1 text-navy-700 underline">{l}</a>)}</div>)}</div>
       </details>
-      <Box title="1er trimestre — mes vœux (à remplir avant le mercredi 9 décembre)" done={sheet.intentions && dmy(sheet.intentions.at)} active={step?.key === 'intentions' && role === 'ELEVE'}>
+      <Box title="1er trimestre — mes vœux (à remplir avant le jeudi 10 décembre, 7 h)" done={sheet.intentions && dmy(sheet.intentions.at)} active={step?.key === 'intentions' && role === 'ELEVE'}>
         <div className="space-y-3 text-sm text-slate-700">
           <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!editable} checked={Boolean(i.gapYear)} onChange={(e) => setD({ ...d, gapYear: e.target.checked })} className="h-4 w-4" />Année sabbatique (pas d'études l'an prochain)</label>
           {!i.gapYear && (<>

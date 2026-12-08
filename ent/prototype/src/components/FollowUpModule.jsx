@@ -219,7 +219,7 @@ function OrientationSheets({ role }) {
         })}
       </ul>
       <div className="relance-print hidden" aria-hidden="true">
-        <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Relance — fiches d'orientation {kind === 'TLE' ? 'des Terminales (vœux à remplir avant le mercredi 9 décembre)' : 'de 2de'}</h2>
+        <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Relance — fiches d'orientation {kind === 'TLE' ? 'des Terminales' : 'de 2de'} (à remplir avant le jeudi 10 décembre, 7 h)</h2>
         <p style={{ fontSize: 10, color: '#475569', marginBottom: 6 }}>{relance.length} élève{relance.length > 1 ? 's' : ''} · liste du {new Date().toLocaleDateString('fr-FR')}</p>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
           <thead><tr>{['Élève', 'Classe', 'À faire', 'Responsable 1', 'Téléphone', 'Responsable 2', 'Téléphone', 'Appelé le'].map((h) => <th key={h} style={{ border: '1px solid #94a3b8', background: '#e2e8f0', padding: '3px 4px', textAlign: 'left' }}>{h}</th>)}</tr></thead>
