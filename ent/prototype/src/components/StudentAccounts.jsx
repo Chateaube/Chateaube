@@ -117,7 +117,7 @@ export default function StudentAccounts({ settings }) {
                 <p style={{ marginTop: 4 }}>Adresse : <strong>{url}</strong></p>
                 <p>Identifiant : <strong style={{ fontFamily: 'monospace', fontSize: 14 }}>{s.login}</strong></p>
                 <p>Code provisoire : <strong style={{ fontFamily: 'monospace', fontSize: 14 }}>{s.code}</strong></p>
-                <p style={{ marginTop: 4, fontSize: 9.5 }}>À la première connexion, choisis ton propre code (8 caractères, lettres et chiffres). Ne le donne à personne.</p>
+                <p style={{ marginTop: 4, fontSize: 9.5 }}>À la première connexion, choisis ton propre code (8 caractères, lettres et chiffres). Note-le bien : il te servira à chaque connexion.</p>
               </div>
             ))}
           </div>
