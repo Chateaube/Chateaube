@@ -16,6 +16,7 @@ import { keyDateAlerts } from '../rules/keyDates.js';
 import { formatDateFr } from '../rules/calendar.js';
 import { today, nowTime } from '../clock.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
+import { liveNotesView } from '../online/autoNotes.js';
 
 // Portail des élèves, version en ligne (test avant l'ouverture du 17 décembre) : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
@@ -218,7 +219,8 @@ export function StudentNotes({ notes, live = false }) {
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
-  const latest = me?.notesLive?.subjects?.length ? me.notesLive : me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
+  const live = liveNotesView(me?.notesLive);
+  const latest = live ?? me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
   const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');
   const st = { ...(settings ?? DEFAULT_SETTINGS), ...(school?.calendar ? { calendar: school.calendar } : {}) };
@@ -264,7 +266,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
-          {view === 'notes' && (me.notesLive?.subjects?.length ? <div className="space-y-4"><StudentNotes notes={me.notesLive} live />{me.notes?.subjects?.length > 0 && me.notes.term !== me.notesLive.term && <StudentNotes notes={me.notes} />}</div> : <StudentNotes notes={me.notes} />)}
+          {view === 'notes' && (live ? <div className="space-y-4"><StudentNotes notes={live} live />{me.notes?.subjects?.length > 0 && me.notes.term !== live.term && <StudentNotes notes={me.notes} />}</div> : <StudentNotes notes={me.notes} />)}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">

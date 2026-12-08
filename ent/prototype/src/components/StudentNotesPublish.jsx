@@ -68,7 +68,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
         <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Republier (notes d\'aujourd\'hui)' : `Ouvrir les notes du ${term.label}`}</Button>
         {published.length > 0 && <Button variant="secondary" disabled={busy} onClick={unpublish}>Retirer les notes</Button>}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient. Les notes saisies ensuite par les professeurs n'apparaissent qu'à la prochaine publication. À partir du 2e trimestre, c'est automatique : chaque devoir validé par un professeur part sur le compte des élèves (mise à jour quand un compte de la Direction est ouvert, toutes les 10 minutes).</p>
+      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient. Les notes saisies ensuite par les professeurs n'apparaissent qu'à la prochaine publication. À partir du 2e trimestre, c'est automatique : chaque devoir validé par un professeur part sur le compte des élèves (dès sa validation, même si les autres matières ne sont pas encore validées ; mise à jour 170 du serveur).</p>
 
       <div className="mt-5 border-t border-slate-100 pt-4">
         <p className="text-sm font-semibold text-navy-900">Aperçu d'un profil élève</p>

@@ -8,6 +8,7 @@ import StudentFaq from './components/StudentFaq.jsx';
 import MyGrades from './components/MyGrades.jsx';
 import OnlineStudentPortal from './components/OnlineStudentPortal.jsx';
 import StudentAccounts from './components/StudentAccounts.jsx';
+import { DEMO_STUDENT } from './data/demoStudent.js';
 import OnlineParentPortal from './components/OnlineParentPortal.jsx';
 import AbsentAtTests from './components/AbsentAtTests.jsx';
 import AppreciationsReview from './components/AppreciationsReview.jsx';
@@ -264,7 +265,7 @@ const PROFILES = {
     label: 'Élève',
     title: 'Élève',
     home: 'eleve',
-    nav: [{ group: 'Élève', items: [{ id: 'eleve', label: 'Portail élèves', icon: 'cap', screen: (p) => (ONLINE ? <OnlineStudentPortal {...p} /> : <FamilyPortal {...p} audience="ELEVE" />) }, ...(ESSAI ? [FAQ] : [])] }],
+    nav: [{ group: 'Élève', items: [{ id: 'eleve', label: 'Portail élèves', icon: 'cap', screen: (p) => (ONLINE ? <OnlineStudentPortal {...p} /> : <OnlineStudentPortal {...p} preview={DEMO_STUDENT} />) }, ...(ESSAI ? [FAQ] : [])] }],
   },
   // Nouvelle famille, sans compte : formulaire de pré-inscription en ligne (lien sur le site, Facebook…)
   VISITEUR: {

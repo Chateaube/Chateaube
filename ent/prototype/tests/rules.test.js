@@ -3000,3 +3000,16 @@ test('2e trimestre : seuls les devoirs validés partent chez les élèves', asyn
   const ana = buildClassNotes({ cls: '6e', students, roster, carnets, lockedOnly: true })['ALPHA Ana'];
   assert.deepEqual(ana.subjects.map((x) => [x.subject, x.avg, x.evals.length]), [['Mathématiques', 14, 1]]);
 });
+
+test('envoi d\'une matière par son professeur : devoirs validés seulement, lecture côté élève', async () => {
+  const { subjectNotes, liveNotesView } = await import('../src/online/autoNotes.js');
+  const students = [{ cls: '6e', lastName: 'ALPHA', firstName: 'Ana' }];
+  const roster = { names: { m: 'M. Maths', f: 'Mme Fr' }, students, services: { m: [{ subject: 'Mathématiques', classes: ['6e'] }], f: [{ subject: 'Français', classes: ['6e'] }] } };
+  const k = '6e|Mathématiques';
+  const carnet = { evaluations: { [k]: [{ id: 'a', title: 'DS', date: '2026-12-01', scale: 20, coef: 1, lockedAt: 'x' }, { id: 'b', title: 'Quiz', date: '2026-12-05', scale: 20, coef: 1 }] }, grades: { [k]: { 'ALPHA Ana': { a: '15', b: '5' } } } };
+  const per = subjectNotes({ roster, accountId: 'm', carnet, service: { id: k, cls: '6e', subject: 'Mathématiques', students: ['ALPHA Ana'] }, termLabel: '2e trimestre' });
+  assert.equal(per['ALPHA Ana'].avg, 15); assert.equal(per['ALPHA Ana'].evals.length, 1);
+  const view = liveNotesView({ term: '2e trimestre', bySubject: { 'Mathématiques|m': per['ALPHA Ana'] } });
+  assert.equal(view.subjects.length, 1); assert.equal(view.general, null);
+  assert.equal(liveNotesView({ term: 't', bySubject: {} }), null);
+});

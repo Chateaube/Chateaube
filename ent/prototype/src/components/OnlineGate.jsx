@@ -8,7 +8,6 @@ import { loadRemoteCarnet } from '../gradebookStore.js';
 import { flushAll } from '../online/docs.js';
 import { loadStudentContext, loadSchoolForStaff } from '../online/school.js';
 import { startNews } from '../online/schoolNews.js';
-import { startLiveNotes } from '../online/autoNotes.js';
 import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
 
 // Version en ligne : rien ne s'affiche sans connexion. Identifiant + code ; « code oublié » envoie un lien à
@@ -166,7 +165,6 @@ export default function OnlineGate({ children }) {
     if (GROUPS_OF[acc.profile]) { try { await startShared(acc.profile); } catch { /* hors ligne : données de l'appareil */ } preferLocalImport(); }
     // portail des élèves : vie de l'école (Direction), fiches des élèves avec engagements et vie scolaire (équipe)
     if (['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'].includes(acc.profile) && activeSite() === 'TMV') startNews(acc.profile);
-    if (acc.profile === 'DIRECTION' && activeSite() === 'TMV') startLiveNotes(); // notes validées → comptes des élèves
     flushAll();
     setState({ step: 'in', acc });
   };

@@ -145,3 +145,8 @@ Dans **SQL Editor**, collez tout le fichier `160_controle_donnees.sql`, puis **R
 
 Le serveur refuse désormais, pour les rubriques partagées : une liste remplacée par autre chose, une liste d'au moins 20 lignes qui en perdrait plus de la moitié d'un coup, et un dossier de plus de 8 Mo. L'application reprend alors la version du serveur et l'indique (« Modification refusée par le serveur… »). Aucune donnée existante n'est modifiée.
 
+## 20. Mise à jour 17 — notes envoyées aux élèves par les professeurs (une seule fois, après la 16)
+1. SQL Editor › New query → coller `170_notes_eleves.sql` → Run. En bas : la liste doit finir par 170.
+2. À partir du 2e trimestre, chaque devoir validé par un professeur part sur le compte des élèves concernés,
+   même si les autres matières ne sont pas encore validées. Le professeur n'écrit que sa matière, dans ses classes.
+

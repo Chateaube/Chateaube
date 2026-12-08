@@ -7,6 +7,7 @@ import { currentStudents } from '../importStore.js';
 import GradebookGuide from './GradebookGuide.jsx';
 import { readStored, writeStored } from '../persist.js';
 import { onSync, syncState } from '../online/docs.js';
+import { queueLiveNotes } from '../online/autoNotes.js';
 import { currentRoster, servicesFor, shortName, nameParts, claimClass, takenFrom } from '../online/roster.js';
 import { demoOr } from '../demoData.js';
 import { Badge, Button, Card, Icon, StudentSelect } from './ui.jsx';
@@ -858,7 +859,10 @@ export default function GradebookModule({ settings, go, role }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    setSavedOk(saveCarnet({ ...(loadCarnet() ?? {}), evaluations, grades, remarks, myComps, validated, comments, flags, adjust, bonus, unlinked, byTerm }));
+    const carnet = { ...(loadCarnet() ?? {}), evaluations, grades, remarks, myComps, validated, comments, flags, adjust, bonus, unlinked, byTerm };
+    setSavedOk(saveCarnet(carnet));
+    // 2e trimestre et suivants : les devoirs validés partent sur le compte des élèves
+    if (ONLINE && NOUVEAU && role === 'ENSEIGNANT') queueLiveNotes(remoteCarnetId(), carnet);
     // classes à deux professeurs : nombre de devoirs (classe commune) et premier qui écrit l'appréciation, lus par l'autre
     if (ONLINE) SERVICES.forEach((sv) => {
       if (sv.common) claimClass(remoteCarnetId(), sv.id, 'COUNT', (evaluations[sv.id] ?? []).filter(inTerm).length);
