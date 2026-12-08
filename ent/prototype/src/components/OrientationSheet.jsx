@@ -209,7 +209,7 @@ function PostBac({ sheet, set, role, by }) {
               {[0, 1, 2].map((n) => (
                 <div key={n} className="mb-1.5 grid gap-1 sm:grid-cols-[1.4fr_1fr]">
                   <input disabled={!editable} aria-label={`Formation ${n + 1}`} placeholder={`${n + 1}. ${n === 0 ? 'ex. Licence de droit' : 'Formation'}`} value={i.formations?.[n]?.name ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), name: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
-                  <input disabled={!editable} aria-label={`Université ${n + 1} (facultatif)`} placeholder="Université (facultatif)" value={i.formations?.[n]?.school ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), school: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
+                  <input disabled={!editable} aria-label={`Université ou école ${n + 1}`} placeholder="Université ou école (si je sais)" value={i.formations?.[n]?.school ?? ''} onChange={(e) => setD({ ...d, formations: [0, 1, 2].map((m) => (m === n ? { ...(d.formations?.[m] ?? {}), school: e.target.value } : d.formations?.[m] ?? {})) })} className={field} />
                 </div>
               ))}
             </div>
