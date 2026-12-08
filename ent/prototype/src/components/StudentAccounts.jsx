@@ -109,18 +109,17 @@ export default function StudentAccounts({ settings }) {
       {slips ? (
         <Card title={`Fiches d'accès (${slips.filter((s) => !s.error).length})`} fold={false} subtitle="À découper et remettre en main propre">
           {slips.some((s) => s.error) && <ul className="mb-3 rounded-lg bg-red-50 p-2 text-xs text-red-800">{slips.filter((s) => s.error).map((s) => <li key={s.name}>{s.name} : {s.error}</li>)}</ul>}
-          <div className="student-slips grid gap-2 sm:grid-cols-2" style={{ fontFamily: 'Poppins, sans-serif' }}>
+          {/* fiches compactes : 3 par ligne (environ 30 par page A4), l'essentiel seulement */}
+          <div className="student-slips"><div style={{ fontFamily: 'Poppins, sans-serif', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0 }}>
             {slips.filter((s) => !s.error).map((s) => (
-              <div key={s.login} style={{ border: '1px dashed #000', padding: '10px', fontSize: '11px', breakInside: 'avoid', color: '#000' }}>
-                <p style={{ fontWeight: 700 }}>ENT Chateaubriand — portail élève</p>
-                <p style={{ marginTop: 4 }}>{s.name} · {s.cls}</p>
-                <p style={{ marginTop: 4 }}>Adresse : <strong>{url}</strong></p>
-                <p>Identifiant : <strong style={{ fontFamily: 'monospace', fontSize: 14 }}>{s.login}</strong></p>
-                <p>Code provisoire : <strong style={{ fontFamily: 'monospace', fontSize: 14 }}>{s.code}</strong></p>
-                <p style={{ marginTop: 4, fontSize: 9.5 }}>À la première connexion, choisis ton propre code (8 caractères, lettres et chiffres). Code faux 3 fois : attends 1 minute avant de réessayer. Au 5e essai raté, le compte se bloque : demande un nouveau code à la Direction.</p>
+              <div key={s.login} style={{ border: '1px dashed #000', margin: '-0.5px', padding: '5px 7px', fontSize: '9.5px', lineHeight: 1.35, breakInside: 'avoid', color: '#000' }}>
+                <p style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={s.name}>{s.name}</p>
+                <p>{s.cls} · {url.replace(/^https?:\/\//, '')}</p>
+                <p>Identifiant <strong style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{s.login}</strong> · Code <strong style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{s.code}</strong></p>
+                <p style={{ fontSize: 8 }}>Choisis ton code à la 1re connexion. Bloqué : demande un nouveau code à la Direction.</p>
               </div>
             ))}
-          </div>
+          </div></div>
           <div className="mt-3 flex gap-2">
             <Button onClick={() => printOnly('.student-slips', 'size: A4 portrait; margin: 10mm;', 'Accès ENT — élèves')}>Imprimer les fiches</Button>
             <Button variant="secondary" onClick={() => setSlips(null)}>Terminé</Button>
