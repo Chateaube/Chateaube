@@ -84,6 +84,8 @@ export function combineTeachers(parts = []) {
     teachers: shown.map((p) => p.teacher),
     average,
     appreciation: withText.map((p) => (withText.length > 1 ? `${p.teacher} : ${p.appreciation.trim()}` : p.appreciation.trim())).join('\n'),
-    competencies: [...new Set(parts.flatMap((p) => p.competencies ?? []))],
+    // deux professeurs (Enseignement scientifique…) : une compétence de chacun à tour de rôle, pour que le bulletin
+    // (6 au plus) montre les deux ; les doublons ne comptent qu'une fois
+    competencies: [...new Set(Array.from({ length: Math.max(0, ...parts.map((p) => (p.competencies ?? []).length)) }, (_, i) => parts.map((p) => p.competencies?.[i])).flat().filter(Boolean))],
   };
 }

@@ -3028,3 +3028,9 @@ test('projection au bac : notes en classe rangées sous les épreuves, résumé 
   assert.equal(s.blancAverage, 8); assert.ok(s.classAverage > 12); assert.equal(s.acquiredAverage, 11);
   assert.ok(s.parts.find((p) => p.label === 'Philosophie').classe === 11);
 });
+
+test('deux professeurs : les compétences alternent (le bulletin en garde 6, de chacun)', async () => {
+  const { combineTeachers } = await import('../src/rules/bulletin.js');
+  const c = combineTeachers([{ teacher: 'A', average: 12, competencies: ['a1', 'a2', 'a3', 'a4', 'a5'] }, { teacher: 'B', average: 14, competencies: ['b1', 'b2', 'b3', 'a1'] }]);
+  assert.deepEqual(c.competencies.slice(0, 6), ['a1', 'b1', 'a2', 'b2', 'a3', 'b3']);
+});
