@@ -200,7 +200,11 @@ export const LIGHT_SUBJECTS = /^(emc|enseignement moral et civique|education mor
 export const EPS_SUBJECT = /^(eps|education physique( et sportive)?)$/i;
 // Mandarin (2 h par semaine) : 3 notes minimum, comme l'EPS (choix de la Direction, novembre 2026)
 export const THREE_SUBJECTS = /^(mandarin|chinois)/i;
+// Parcours d'ouverture, vie de classe : pas de note (appréciation seulement)
+export const NO_GRADE_SUBJECT = /parcours d.?ouverture|vie de classe/i;
+export const isUngraded = (service) => service?.mode === 'APPRECIATION_SEULE' || NO_GRADE_SUBJECT.test(String(service?.subject ?? service ?? ''));
 export function minEvaluationsFor(service, defaultMin = 4) {
+  if (isUngraded(service)) return 0;
   const label = String(service?.subject ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   if (service?.shared || LIGHT_SUBJECTS.test(label)) return Math.min(2, defaultMin);
   if (EPS_SUBJECT.test(label) || THREE_SUBJECTS.test(label)) return Math.min(3, defaultMin);

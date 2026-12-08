@@ -21,6 +21,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [cls, setCls] = useState(classes[0] ?? '');
   const [who, setWho] = useState('');
+  const [onlyValidated, setOnlyValidated] = useState(true); // par défaut : seulement les matières dont le professeur a validé les notes
   const load = () => Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('ELEVE'), fetchDocs('ORIENTATION').catch(() => [])])
     .then(([carnets, roster, docs, orient]) => (orient.forEach((d) => d.value?.student && setSheetOwner(d.value.student, d.owner, d.value.sheet)), setSrc({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)])), roster: roster?.value ?? null, docs })))
     .catch((e) => setErr(`Lecture impossible (${e.message}).`));
@@ -28,8 +29,8 @@ export default function StudentNotesPublish({ students, classes, settings }) {
 
   const notesOf = useMemo(() => {
     const cache = {};
-    return (c) => (cache[c] ??= src?.roster ? buildClassNotes({ cls: c, students, roster: src.roster, carnets: src.carnets, termLabel: term.label }) : {});
-  }, [src, students.length]);
+    return (c) => (cache[c] ??= src?.roster ? buildClassNotes({ cls: c, students, roster: src.roster, carnets: src.carnets, termLabel: term.label, onlyValidated }) : {});
+  }, [src, students.length, onlyValidated]);
   const published = (src?.docs ?? []).filter((d) => d.value?.notes);
   const lastAt = published.map((d) => d.value.notes.publishedAt).sort().pop();
   const inClass = students.filter((s) => s.cls === cls).sort((a, b) => studentName(a).localeCompare(studentName(b), 'fr'));
@@ -53,7 +54,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
     setMsg(fill ? `Notes du ${term.label} ouvertes pour ${n} élève(s) : ils les voient à leur prochaine connexion.` : `Notes retirées pour ${n} élève(s).`);
     load();
   };
-  const publish = async () => { if (await askConfirm(`Ouvrir aux élèves leurs notes du ${term.label} (toutes les classes, telles qu'elles sont maintenant) ? Une nouvelle publication les remplacera.`)) write(true); };
+  const publish = async () => { if (await askConfirm(`Ouvrir aux élèves leurs notes du ${term.label} (toutes les classes, ${onlyValidated ? 'matières validées seulement' : 'toutes les matières'}, telles qu'elles sont maintenant) ? Une nouvelle publication les remplacera.`)) write(true); };
   const unpublish = async () => { if (await askConfirm('Retirer les notes du portail de tous les élèves ?')) write(false); };
 
   return (
@@ -61,6 +62,8 @@ export default function StudentNotesPublish({ students, classes, settings }) {
       {err && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
       <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? `, publiées le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
+      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={onlyValidated} onChange={(e) => setOnlyValidated(e.target.checked)} />
+        <span>Seulement les matières dont le professeur a <strong>validé</strong> les notes. Les autres matières s'ajouteront à la prochaine publication, une fois validées ; la moyenne générale n'apparaît que lorsque toutes les matières sont ouvertes.</span></label>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Republier (notes d\'aujourd\'hui)' : `Ouvrir les notes du ${term.label}`}</Button>
         {published.length > 0 && <Button variant="secondary" disabled={busy} onClick={unpublish}>Retirer les notes</Button>}

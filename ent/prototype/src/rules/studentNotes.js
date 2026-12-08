@@ -3,7 +3,7 @@
 // sa moyenne et celle de la classe ; puis sa moyenne générale et celle de la classe. Ni appréciation ni compétence
 // (elles arrivent avec le bulletin). Les moyennes sont celles du bulletin (buildClassBulletins).
 import { normalizeGrade } from './gradeInput.js';
-import { cellValue, classStats } from './grading.js';
+import { cellValue, classStats, isUngraded } from './grading.js';
 import { servicesFor } from '../online/roster.js';
 import { buildClassBulletins } from './onlineBulletins.js';
 
@@ -21,14 +21,18 @@ export function markText(raw, scale) {
  * Notes d'une classe : { [nom de l'élève]: { term, subjects: [...], general, classGeneral } }.
  * carnets : { compte: carnet déjà réduit au trimestre (carnetForTerm) } ; roster : liste envoyée aux professeurs.
  */
-export function buildClassNotes({ cls, students = [], roster, carnets = {}, termLabel = '1er trimestre' }) {
+export function buildClassNotes({ cls, students = [], roster, carnets = {}, termLabel = '1er trimestre', onlyValidated = false }) {
   const bulletins = buildClassBulletins({ cls, students, roster, carnets, term: termLabel });
   const services = Object.keys(roster?.services ?? {}).flatMap((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).map((s) => ({ tid, s })));
   const out = {};
   for (const b of bulletins) {
     const name = b.student;
-    const subjects = b.rows.map((row) => {
-      const evals = services.filter(({ s }) => s.subject === row.label && s.students.includes(name)).flatMap(({ tid, s }) => {
+    const graded = b.rows.filter((row) => !isUngraded(row.label)); // Parcours d'ouverture : pas noté
+    const subjects = graded.map((row) => {
+      const mine = services.filter(({ s }) => s.subject === row.label && s.students.includes(name));
+      // « validées seulement » : la matière n'est ouverte que si chacun de ses professeurs a validé ses notes
+      if (onlyValidated && !mine.every(({ tid, s }) => carnets[tid]?.validated?.[s.id])) return null;
+      const evals = mine.flatMap(({ tid, s }) => {
         const c = carnets[tid] ?? {};
         return (c.evaluations?.[s.id] ?? []).filter((e) => !e.fromMockExam).map((e) => {
           const mark = markText(c.grades?.[s.id]?.[name]?.[e.id], e.scale);
@@ -38,8 +42,10 @@ export function buildClassNotes({ cls, students = [], roster, carnets = {}, term
         });
       }).filter((e) => e.mark !== null).sort((a, b) => a.date.localeCompare(b.date));
       return { subject: row.label, teacher: row.teacher, avg: row.avg, classAvg: row.classAvg ?? null, evals };
-    }).filter((x) => x.evals.length || x.avg != null);
-    out[name] = { term: termLabel, subjects, general: b.general ?? null, classGeneral: b.classGeneral ?? null };
+    }).filter((x) => x && (x.evals.length || x.avg != null));
+    // moyenne générale : seulement quand toutes les matières de l'élève sont ouvertes
+    const all = subjects.length === graded.length;
+    out[name] = { term: termLabel, subjects, general: all ? b.general ?? null : null, classGeneral: all ? b.classGeneral ?? null : null, partial: !all };
   }
   return out;
 }

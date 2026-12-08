@@ -2967,3 +2967,25 @@ test('notes des élèves : devoirs, moyennes de l\'élève et de la classe, pas 
   assert.equal(JSON.stringify(ana).includes('Bien.'), false);
   assert.equal(markText('12.5', 20), '12,5'); assert.equal(markText('', 20), null);
 });
+
+test('notes des élèves : seulement les matières validées, sans moyenne générale tant que tout n\'est pas ouvert', async () => {
+  const { buildClassNotes } = await import('../src/rules/studentNotes.js');
+  const students = [{ cls: '6e', lastName: 'ALPHA', firstName: 'Ana' }];
+  const roster = { names: { m: 'M. Maths', f: 'Mme Fr' }, students, services: { m: [{ subject: 'Mathématiques', classes: ['6e'] }], f: [{ subject: 'Français', classes: ['6e'] }] } };
+  const ev = (k) => ({ evaluations: { [k]: [{ id: 'e', title: 'DS', date: '2026-10-01', scale: 20, coef: 1 }] }, grades: { [k]: { 'ALPHA Ana': { e: '12' } } } });
+  const carnets = { m: { ...ev('6e|Mathématiques'), validated: { '6e|Mathématiques': true } }, f: ev('6e|Français') };
+  const part = buildClassNotes({ cls: '6e', students, roster, carnets, onlyValidated: true })['ALPHA Ana'];
+  assert.deepEqual(part.subjects.map((x) => x.subject), ['Mathématiques']);
+  assert.equal(part.general, null); assert.equal(part.partial, true);
+  const all = buildClassNotes({ cls: '6e', students, roster, carnets })['ALPHA Ana'];
+  assert.equal(all.subjects.length, 2); assert.equal(all.general, 12); assert.equal(all.partial, false);
+});
+
+test('Parcours d\'ouverture : pas noté (aucun devoir exigé, pas de compétence)', async () => {
+  const { minEvaluationsFor } = await import('../src/rules/grading.js');
+  const { gradebookTodo } = await import('../src/rules/teacherTodo.js');
+  const sv = { id: 'x', cls: '1re G', subject: "Parcours d'ouverture", students: ['A B'] };
+  assert.equal(minEvaluationsFor(sv, 4), 0);
+  const todo = gradebookTodo([sv], { comments: { 'x:A B': { text: 'Bien.', validated: true } } }, (s) => minEvaluationsFor(s, 4));
+  assert.equal(todo.length, 0);
+});

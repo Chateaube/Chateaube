@@ -188,7 +188,8 @@ export function StudentNotes({ notes }) {
   return (
     <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
-        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>
+        {notes.partial ? <p className="text-sm text-slate-600">Les autres matières s'afficheront dès que leurs notes seront validées.</p> :
+        <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>}
         {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">Notes arrêtées le {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
       <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
@@ -258,7 +259,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
             {me.notes?.subjects?.length ? (
               <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{me.notes.term} · moyenne générale {fmt(me.notes.general)}</span></span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{me.notes.term}{me.notes.partial ? '' : ` · moyenne générale ${fmt(me.notes.general)}`}</span></span><span aria-hidden="true">›</span>
               </button>
             ) : <StudentNotes notes={null} />}
           </>)}
