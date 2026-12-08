@@ -207,7 +207,7 @@ export function BacProjection({ bac }) {
 }
 
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
-export function StudentNotes({ notes, live = false }) {
+export function StudentNotes({ notes, live = false, fresh = [] }) {
   const [open, setOpen] = useState(null);
   if (!notes?.subjects?.length) return <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
   return (
@@ -220,7 +220,7 @@ export function StudentNotes({ notes, live = false }) {
         {notes.subjects.map((x) => (
           <div key={x.subject}>
             <button type="button" aria-expanded={open === x.subject} onClick={() => setOpen(open === x.subject ? null : x.subject)} className="flex w-full items-baseline justify-between gap-2 px-4 py-2.5 text-left">
-              <span className="min-w-0 text-sm font-medium text-navy-900">{x.subject}</span>
+              <span className="min-w-0 text-sm font-medium text-navy-900">{x.subject}{fresh.includes(x.subject) && <span className="ml-2 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Nouveau</span>}</span>
               <span className="whitespace-nowrap text-sm"><strong className="text-navy-900">{fmt(x.avg)}</strong><span className="text-xs text-slate-500"> · classe {fmt(x.classAvg)}</span> <span aria-hidden="true" className="text-slate-400">{open === x.subject ? '▾' : '›'}</span></span>
             </button>
             {open === x.subject && (
@@ -240,6 +240,22 @@ export function StudentNotes({ notes, live = false }) {
   );
 }
 
+// Nouvelles notes : comparées, sur le téléphone de l'élève, à celles qu'il a déjà vues (aucune donnée en plus).
+const evKeys = (n) => (n?.subjects ?? []).flatMap((x) => (x.evals ?? []).map((e) => [x.subject, `${n.term}|${x.subject}|${e.title}|${e.date}|${e.mark}`]));
+const seenKey = (id) => `ent-notes-vues:${id}`;
+function useNewNotes(me, enabled) {
+  const all = enabled ? [...evKeys(me?.notesLive ? liveNotesView(me.notesLive) : null), ...evKeys(me?.notes)] : [];
+  const [state] = useState(() => {
+    if (!enabled) return { subjects: [], count: 0 };
+    let seen = null; try { seen = JSON.parse(localStorage.getItem(seenKey(me.id))); } catch { /* stockage indisponible */ }
+    if (!Array.isArray(seen)) { try { localStorage.setItem(seenKey(me.id), JSON.stringify(all.map(([, k]) => k))); } catch { /* */ } return { subjects: [], count: 0 }; } // première fois : rien de « nouveau »
+    const fresh = all.filter(([, k]) => !seen.includes(k));
+    return { subjects: [...new Set(fresh.map(([sub]) => sub))], count: fresh.length };
+  });
+  const markSeen = () => { if (enabled) try { localStorage.setItem(seenKey(me.id), JSON.stringify(all.map(([, k]) => k))); } catch { /* */ } };
+  return { ...state, markSeen };
+}
+
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
@@ -247,11 +263,13 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
   const latest = live ?? me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
   const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');
+  const news = useNewNotes(me, Boolean(me?.id) && !preview);
+  const [badge, setBadge] = useState(news.count);
   const st = { ...(settings ?? DEFAULT_SETTINGS), ...(school?.calendar ? { calendar: school.calendar } : {}) };
   if (!me) return (
     <div className="mx-auto max-w-md p-4"><Box title="Compte pas encore relié à une classe"><p className="text-sm text-slate-700">Ton compte existe, mais ta classe n'est pas encore indiquée. Préviens la Direction.</p></Box></div>
   );
-  const go = (v) => { setView(v); window.scrollTo(0, 0); };
+  const go = (v) => { setView(v); window.scrollTo(0, 0); if (v === 'notes' && badge) { news.markSeen(); setBadge(0); } };
   const first = me.usualName?.trim() || (me.firstName ?? '').split(/\s+/)[0];
   const isTab = TABS.some(([id]) => id === view);
   return (
@@ -285,13 +303,13 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
             {latest?.subjects?.length ? (
               <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}{latest.partial ? '' : ` · moyenne générale ${fmt(latest.general)}`}</span></span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}{latest.partial ? '' : ` · moyenne générale ${fmt(latest.general)}`}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
               </button>
             ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
           {view === 'notes' && me.bac && <div className="mb-4"><BacProjection bac={me.bac} /></div>}
-          {view === 'notes' && (live ? <div className="space-y-4"><StudentNotes notes={live} live />{me.notes?.subjects?.length > 0 && me.notes.term !== live.term && <StudentNotes notes={me.notes} />}</div> : <StudentNotes notes={me.notes} />)}
+          {view === 'notes' && (live ? <div className="space-y-4"><StudentNotes notes={live} live fresh={news.subjects} />{me.notes?.subjects?.length > 0 && me.notes.term !== live.term && <StudentNotes notes={me.notes} fresh={news.subjects} />}</div> : <StudentNotes notes={me.notes} fresh={news.subjects} />)}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
@@ -314,7 +332,8 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
       <nav className={`${preview ? 'sticky w-full' : 'fixed inset-x-0'} bottom-0 z-30 mx-auto flex max-w-md justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]`} aria-label="Portail élève">
         {TABS.map(([id, label, icon]) => (
           <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? 'page' : undefined}
-            className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${view === id ? 'text-navy-700' : 'text-slate-500'}`}><Icon name={icon} />{label}</button>
+            className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${view === id ? 'text-navy-700' : 'text-slate-500'}`}><Icon name={icon} />{label}
+            {id === 'notes' && badge > 0 && <span className="absolute right-[22%] top-1.5 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] leading-[18px] text-white" aria-label={`${badge} nouvelle(s) note(s)`}>{badge}</span>}</button>
         ))}
       </nav>
     </div>
