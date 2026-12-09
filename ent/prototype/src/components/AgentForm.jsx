@@ -28,7 +28,7 @@ export default function AgentForm({ value: d, onChange, withAccount = true, with
     <div className="space-y-4">
       <fieldset className="grid gap-3 sm:grid-cols-6">
         <legend className="mb-1 text-sm font-semibold text-navy-900">Identité et accès</legend>
-        <label className={`${label} sm:col-span-1`}>Civilité<select value={d.civility} onChange={(e) => set({ civility: e.target.value })} className={field}><option>Madame</option><option>Monsieur</option></select></label>
+        <label className={`${label} sm:col-span-1`}>Civilité<select value={d.civility ?? ''} onChange={(e) => set({ civility: e.target.value })} className={`${field} ${d.civility ? '' : 'border-red-400 bg-red-50 text-red-800'}`}><option value="">À choisir</option><option>Madame</option><option>Monsieur</option></select></label>
         <label className={`${label} sm:col-span-2`}>Prénom(s) *<input value={d.first} onChange={(e) => set({ first: e.target.value })} className={field} /></label>
         <label className={`${label} sm:col-span-3`}>Nom *<input value={d.last} onChange={(e) => set({ last: e.target.value })} className={field} /></label>
         <label className={`${label} sm:col-span-3`}>Prénom d'usage (s'il n'est pas le premier : sert à l'identifiant et au bulletin)<input value={d.usual ?? ''} onChange={(e) => set({ usual: e.target.value })} className={field} /></label>

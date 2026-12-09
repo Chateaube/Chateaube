@@ -113,7 +113,8 @@ export default function AccountsModule({ embedded = false, settings }) {
   useEffect(() => { load(); }, []);
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); await load(); } catch (x) { setErr(x.message); } setBusy(false); };
   const ok = d && d.first.trim() && d.last.trim();
-  const ficheOf = (u) => ({ ...EMPTY_AGENT, first: u.first_name, last: u.last_name, title: u.user_role?.[0]?.title ?? '', role: u.user_role?.[0]?.role ?? 'PROFESSEUR', ...(fiches[u.id] ?? {}) });
+  // civilité : seulement celle enregistrée (sinon « À choisir », jamais « Madame » par défaut)
+  const ficheOf = (u) => ({ ...EMPTY_AGENT, civility: '', first: u.first_name, last: u.last_name, title: u.user_role?.[0]?.title ?? '', role: u.user_role?.[0]?.role ?? 'PROFESSEUR', ...(fiches[u.id] ?? {}) });
   const number = (u) => `${schoolYearOf(today())}/${String(list.findIndex((x) => x.id === u.id) + 1).padStart(3, '0')}`;
   const create = () => run(async () => {
     const r = await call({ action: 'create', first: d.first, last: d.last, usual: d.usual, role: d.role, title: tana ? TANA_TITLE[d.role] : d.title, email: d.email, site: tana ? 'TANA' : 'TMV' });
@@ -263,6 +264,7 @@ export default function AccountsModule({ embedded = false, settings }) {
                       </>)}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {u.is_active && !fiches[u.id]?.civility && <Badge tone="red">civilité à choisir (Fiche)</Badge>}
                       {u.must_change_code && u.is_active && <Badge tone="amber">code provisoire</Badge>}
                       {locked.includes(String(u.login ?? '').toLowerCase()) && <Badge tone="red">bloqué : 5 codes faux · donner un nouveau code</Badge>}
                       {!u.is_active && <Badge tone="slate">désactivé</Badge>}
