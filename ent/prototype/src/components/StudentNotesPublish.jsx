@@ -21,7 +21,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [cls, setCls] = useState(classes[0] ?? '');
   const [who, setWho] = useState('');
-  const [onlyValidated, setOnlyValidated] = useState(true); // par défaut : seulement les matières dont le professeur a validé les notes
+  const onlyValidated = true; // seulement les matières validées par le professeur
   const load = () => Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('ELEVE'), fetchDocs('ORIENTATION').catch(() => [])])
     .then(([carnets, roster, docs, orient]) => (orient.forEach((d) => d.value?.student && setSheetOwner(d.value.student, d.owner, d.value.sheet)), setSrc({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)])), roster: roster?.value ?? null, docs })))
     .catch((e) => setErr(`Lecture impossible (${e.message}).`));
@@ -54,21 +54,20 @@ export default function StudentNotesPublish({ students, classes, settings }) {
     setMsg(fill ? `Notes du ${term.label} ouvertes pour ${n} élève(s) : ils les voient à leur prochaine connexion.` : `Notes retirées pour ${n} élève(s).`);
     load();
   };
-  const publish = async () => { if (await askConfirm(`Ouvrir aux élèves leurs notes du ${term.label} (toutes les classes, ${onlyValidated ? 'matières validées seulement' : 'toutes les matières'}, telles qu'elles sont maintenant) ? Une nouvelle publication les remplacera.`)) write(true); };
+  const publish = async () => { if (await askConfirm(`Ouvrir aux élèves leurs notes du ${term.label} (matières validées) ?`)) write(true); };
   const unpublish = async () => { if (await askConfirm('Retirer les notes du portail de tous les élèves ?')) write(false); };
 
   return (
-    <Card title="3. Notes des élèves" subtitle={`${term.label} : moyennes et devoirs de chaque matière, sans appréciation ni compétence (elles restent pour le bulletin)`}>
+    <Card title="3. Notes des élèves" subtitle={`${term.label} : moyennes et devoirs (pas d'appréciation)`}>
       {err && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
-      <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? `, publiées le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
-      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={onlyValidated} onChange={(e) => setOnlyValidated(e.target.checked)} />
-        <span>Seulement les matières dont le professeur a <strong>validé</strong> les notes. Une fois les notes ouvertes, chaque matière validée s'ajoute <strong>toute seule</strong> (quand un compte de la Direction est ouvert, toutes les 10 minutes) ; la moyenne générale apparaît quand toutes les matières sont validées.</span></label>
+      <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>✅ Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? ` · mises à jour le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
+      <p className="mt-2 text-sm text-slate-700">Automatique : dès qu'un professeur valide, sa matière apparaît chez les élèves.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Republier maintenant' : `Ouvrir les notes du ${term.label}`}</Button>
+        <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Mettre à jour maintenant' : `Ouvrir les notes du ${term.label}`}</Button>
         {published.length > 0 && <Button variant="secondary" disabled={busy} onClick={unpublish}>Retirer les notes</Button>}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient. À partir du 2e trimestre, c'est automatique : chaque devoir validé par un professeur part sur le compte des élèves (dès sa validation, même si les autres matières ne sont pas encore validées ; mise à jour 170 du serveur).</p>
+      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient.</p>
 
       <div className="mt-5 border-t border-slate-100 pt-4">
         <p className="text-sm font-semibold text-navy-900">Aperçu d'un profil élève</p>
