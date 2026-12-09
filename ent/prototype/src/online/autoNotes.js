@@ -4,10 +4,10 @@
 // que sa matière, dans ses classes. Seuls les devoirs validés partent ; une matière part même si les autres
 // professeurs n'ont pas encore validé.
 import { supabase } from './client.js';
-import { fetchDocs } from './docs.js';
+import { fetchDoc, fetchDocs } from './docs.js';
 import { currentRoster, servicesFor } from './roster.js';
-import { TERMS, termById, termOfDate, carnetForTerm } from '../rules/terms.js';
-import { buildClassNotes, sameStudent } from '../rules/studentNotes.js';
+import { TERMS, termById, termOfDate, carnetForTerm, bulletinTermAt } from '../rules/terms.js';
+import { buildClassNotes, sameStudent, studentName } from '../rules/studentNotes.js';
 import { isUngraded } from '../rules/grading.js';
 
 const sent = {}; // service → ce qui a déjà été envoyé (on n'envoie que ce qui change)
@@ -53,4 +53,35 @@ export function queueLiveNotes(accountId, carnet, today = new Date().toISOString
 export function liveNotesView(nl) {
   const subjects = Object.values(nl?.bySubject ?? {}).filter((x) => x && (x.evals?.length || x.avg != null)).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));
   return subjects.length ? { term: nl.term, subjects, partial: true, general: null, classGeneral: null, publishedAt: nl.publishedAt } : null;
+}
+
+/*
+ * Notes du trimestre des bulletins (1er trimestre…) : republiées toutes seules par l'appareil de la Direction,
+ * à l'ouverture de l'ENT puis toutes les 10 minutes, dès qu'un professeur valide une matière. Seulement si la
+ * Direction a déjà ouvert les notes (bouton « Ouvrir les notes ») : « Retirer les notes » arrête tout.
+ * Matières validées seulement ; seules les fiches qui changent sont réécrites.
+ */
+const sameNotes = (a, b) => JSON.stringify({ ...(a ?? {}), publishedAt: 0 }) === JSON.stringify({ ...(b ?? {}), publishedAt: 0 });
+export async function republishTermNotes(today = new Date().toISOString().slice(0, 10)) {
+  const term = bulletinTermAt(today);
+  const [carnets, rosterDoc, docs] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster'), fetchDocs('ELEVE')]);
+  if (!docs.some((d) => d.value?.notes)) return 0; // notes pas encore ouvertes (ou retirées) : rien
+  const roster = rosterDoc?.value; if (!roster) return 0;
+  const byOwner = Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)]));
+  const students = roster.students ?? []; const cache = {};
+  let n = 0;
+  for (const d of docs) {
+    const st = students.find((x) => sameStudent(d.value, x)); if (!st) continue;
+    const notes = (cache[st.cls] ??= buildClassNotes({ cls: st.cls, students, roster, carnets: byOwner, termLabel: term.label, onlyValidated: true }))[studentName(st)] ?? null;
+    if (!notes?.subjects?.length || sameNotes(d.value?.notes, notes)) continue;
+    const { error } = await supabase.from('ent_doc').update({ value: { ...d.value, notes: { ...notes, publishedAt: new Date().toISOString() } } }).eq('key', d.key);
+    if (!error) n += 1;
+  }
+  return n;
+}
+let termTimer = null;
+export function startTermNotes() {
+  if (termTimer) return;
+  const run = () => republishTermNotes().catch(() => {}); // hors ligne : nouvel essai au tour suivant
+  run(); termTimer = setInterval(run, 10 * 60 * 1000);
 }

@@ -63,12 +63,12 @@ export default function StudentNotesPublish({ students, classes, settings }) {
       {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
       <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? `, publiées le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
       <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={onlyValidated} onChange={(e) => setOnlyValidated(e.target.checked)} />
-        <span>Seulement les matières dont le professeur a <strong>validé</strong> les notes. Les autres matières s'ajouteront à la prochaine publication, une fois validées ; la moyenne générale n'apparaît que lorsque toutes les matières sont ouvertes.</span></label>
+        <span>Seulement les matières dont le professeur a <strong>validé</strong> les notes. Une fois les notes ouvertes, chaque matière validée s'ajoute <strong>toute seule</strong> (quand un compte de la Direction est ouvert, toutes les 10 minutes) ; la moyenne générale apparaît quand toutes les matières sont validées.</span></label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Republier (notes d\'aujourd\'hui)' : `Ouvrir les notes du ${term.label}`}</Button>
+        <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Republier maintenant' : `Ouvrir les notes du ${term.label}`}</Button>
         {published.length > 0 && <Button variant="secondary" disabled={busy} onClick={unpublish}>Retirer les notes</Button>}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient. Les notes saisies ensuite par les professeurs n'apparaissent qu'à la prochaine publication. À partir du 2e trimestre, c'est automatique : chaque devoir validé par un professeur part sur le compte des élèves (dès sa validation, même si les autres matières ne sont pas encore validées ; mise à jour 170 du serveur).</p>
+      <p className="mt-2 text-xs text-slate-500">Seuls les élèves qui ont un compte les voient. À partir du 2e trimestre, c'est automatique : chaque devoir validé par un professeur part sur le compte des élèves (dès sa validation, même si les autres matières ne sont pas encore validées ; mise à jour 170 du serveur).</p>
 
       <div className="mt-5 border-t border-slate-100 pt-4">
         <p className="text-sm font-semibold text-navy-900">Aperçu d'un profil élève</p>
