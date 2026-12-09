@@ -16,6 +16,7 @@ import { saveFile } from '../download.js';
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
 import { correctionKey, finalText, compCorrectionKey, finalComps } from '../rules/onlineBulletins.js';
 import { termCarnets } from '../termView.js';
+import { isRealChange } from '../rules/textChange.js';
 
 export default function AppreciationsReview() {
   const [data, setData] = useState(null); const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
@@ -56,6 +57,9 @@ export default function AppreciationsReview() {
   const issuesOf = (r) => { if (r.comp) return 0; const t = valueOf(r); return t.trim() ? checkAppreciation(t, { tutoiement: true }).errors.length : 0; };
   const shown = rows.filter((r) => (!subject || r.subject === subject) && (!onlyIssues || !valueOf(r).trim() || issuesOf(r) > 0 || r.stale));
   const changed = Object.keys(edits).length;
+  // point jaune : texte vraiment modifié par la Direction (pas seulement ponctuation, accents, fautes de frappe)
+  const realChange = (r) => { const v = valueOf(r); if (r.comp) return v.split('\n').filter((x) => x.trim()).length !== r.list.length || isRealChange(r.original, v); return isRealChange(r.original, v); };
+  const nReal = rows.filter(realChange).length;
 
   const fixAll = () => {
     const next = { ...edits };
@@ -122,7 +126,7 @@ export default function AppreciationsReview() {
           </span>
         </div>
       </Card>
-      <Card title={`${theClass} — ${shown.length} appréciation(s)`}>
+      <Card title={`${theClass} — ${shown.length} appréciation(s)`} subtitle={nReal ? `${nReal} modifiée(s) par vous (point jaune). Les professeurs ne sont pas prévenus.` : 'Les professeurs ne sont pas prévenus de vos corrections.'}>
         {shown.length === 0 ? <p className="text-sm text-slate-600">Rien à afficher.</p> : (
           <ul className="divide-y divide-slate-100">{shown.map((r, i) => {
             const v = valueOf(r); const n = issuesOf(r); const first = i === 0 || shown[i - 1].student !== r.student || shown[i - 1].comp !== r.comp;
@@ -131,7 +135,8 @@ export default function AppreciationsReview() {
                 {first && <p className="mb-1 font-semibold text-navy-900" title={r.student}>{r.comp ? 'Compétences du bulletin (une par ligne)' : shortName(r.student)}</p>}
                 <div className="grid gap-2 sm:grid-cols-[11rem_1fr]">
                   <p className="text-xs text-slate-600">{r.subject}<span className="block text-slate-400">{r.teacher}</span>
-                    {!v.trim() ? <Badge tone="slate">vide</Badge> : n ? <Badge tone="amber">{n} point(s) à revoir</Badge> : r.corr && !r.stale ? <Badge tone="violet">corrigée</Badge> : null}
+                    {!v.trim() ? <Badge tone="slate">vide</Badge> : n ? <Badge tone="amber">{n} point(s) à revoir</Badge> : null}
+                    {realChange(r) && <span className="ml-1 inline-flex items-center gap-1 text-amber-700" title="Texte modifié par la Direction"><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />modifiée</span>}
                     {r.stale && <Badge tone="amber">modifiée par le prof après votre correction</Badge>}</p>
                   <textarea spellCheck lang="fr" rows={r.comp ? Math.max(2, v.split('\n').length) : 2} value={v} onChange={(e) => setEdits({ ...edits, [r.key]: e.target.value })} aria-label={r.comp ? `Compétences — ${r.subject}` : `Appréciation — ${r.student} — ${r.subject}`}
                     className={`w-full resize-y rounded-lg border px-2 py-1.5 text-sm ${edits[r.key] !== undefined ? 'border-violet-300 bg-violet-50/40' : 'border-slate-200'}`} />
