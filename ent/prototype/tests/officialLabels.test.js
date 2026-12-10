@@ -35,3 +35,15 @@ test('Droit et économie : compétences de droit ET d\'économie', () => {
   assert.equal(c, 'Droit : Analyser un document'); assert.equal(compPart(c), 'DROIT');
   assert.equal(missingCompParts({ subject: 'Anglais', cls: '1re STMG' }, []).length, 0);
 });
+
+test('relevé : absences reliées aux cours de la classe', async () => {
+  const { coursesAt, releveLife } = await import('../src/rules/studentLife.js');
+  const { releveEntries } = await import('../src/rules/absenceReleve.js');
+  const tt = [{ cls: '4e', subject: 'Maths', weekday: 1, start: '07:00', end: '09:00' }, { cls: '4e', subject: 'SVT', weekday: 1, start: '13:30', end: '15:30' }];
+  assert.deepEqual(coursesAt(tt, '4e', '2026-10-12', { part: 'Matin' }), ['Maths 7h–9h']); // lundi
+  assert.deepEqual(coursesAt(tt, '4e', '2026-10-12', { hours: [['14:00', '15:00']] }), ['SVT 13h30–15h30']);
+  const [e] = releveEntries([{ who: 'X', type: 'Absence', part: 'Après-midi', source: 'Ticket BVS', remark: 'Élève Y 13h30-15h30', from: 46307, to: 46307, counted: true }]);
+  assert.equal(e.date, '2026-10-12'); assert.equal(e.justified, true); assert.deepEqual(e.hours, [['13:30', '15:30']]); assert.equal('remark' in e, false);
+  const [l] = releveLife('A', { releve: { A: [{ ...e, cls: '4e' }] }, timetable: tt });
+  assert.equal(l.slot, 'Après-midi · SVT 13h30–15h30');
+});

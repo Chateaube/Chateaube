@@ -5,11 +5,33 @@ import { MEASURES } from './discipline.js';
 
 const MEASURE = Object.fromEntries(MEASURES.map((m) => [m.id, m]));
 const isLate = (a) => /RETARD|LATE/i.test(a.kind ?? '');
+const hm = (t) => String(t).replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
+const FR_DAY = (iso) => String(iso).slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+/** Cours d'une classe un jour donné (emploi du temps), pour une demi-journée ou des heures précises : « Maths 7h–9h ». */
+export function coursesAt(timetable = [], cls, iso, { part = '', hours = [] } = {}) {
+  if (!iso || !cls) return [];
+  const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  const day = timetable.filter((c) => c.cls === cls && Number(c.weekday) === wd);
+  const keep = hours.length ? day.filter((c) => hours.some(([a, b]) => c.start < b && c.end > a))
+    : /matin/i.test(part) ? day.filter((c) => c.start < '12:00') : /apr/i.test(part) ? day.filter((c) => c.start >= '12:00') : day;
+  const seen = new Set();
+  return keep.sort((a, b) => a.start.localeCompare(b.start)).map((c) => `${c.subject} ${hm(c.start)}–${hm(c.end)}`).filter((x) => !seen.has(x) && seen.add(x));
+}
+/** Relevé du 1er trimestre (papier) et absences aux évaluations : lignes du dossier de l'élève, reliées aux cours. */
+export function releveLife(name, { releve = {}, timetable = [] } = {}) {
+  return (releve[name] ?? []).map((e) => {
+    const cours = coursesAt(timetable, e.cls, e.date, e);
+    const when = e.hours?.length && !cours.length ? e.hours.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(', ') : '';
+    const slot = [e.to ? `jusqu'au ${FR_DAY(e.to)}` : '', e.eval ? `devoir${e.eval === true ? '' : ` « ${e.eval} »`}` : '', e.part, when, cours.join(', ')].filter(Boolean).join(' · ');
+    return { date: e.date || '', slot, late: Boolean(e.late), justified: Boolean(e.justified), reason: '', releve: true };
+  });
+}
 
 /** data : { attendance, passport: { forgets, colles }, sanctions, objects } (listes brutes de l'équipe) */
-export function lifeOf(name, { attendance = [], passport = {}, sanctions = [], objects = [] } = {}) {
+export function lifeOf(name, { attendance = [], passport = {}, sanctions = [], objects = [], releve = {}, timetable = [] } = {}) {
   const mine = (x) => x?.student === name;
-  const abs = attendance.filter(mine).map((a) => ({ date: a.date, slot: a.slot ?? '', late: isLate(a), justified: Boolean(a.justified), reason: a.justified ? a.reason ?? '' : '' }));
+  const abs = [...attendance.filter(mine).map((a) => ({ date: a.date, slot: a.slot ?? '', late: isLate(a), justified: Boolean(a.justified), reason: a.justified ? a.reason ?? '' : '' })),
+    ...releveLife(name, { releve, timetable })];
   return {
     absences: abs.filter((a) => !a.late).sort((a, b) => b.date.localeCompare(a.date)),
     retards: abs.filter((a) => a.late).sort((a, b) => b.date.localeCompare(a.date)),

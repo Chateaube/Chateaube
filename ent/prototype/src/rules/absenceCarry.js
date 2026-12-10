@@ -3,6 +3,8 @@
 import { readStored } from '../persist.js';
 
 export const CARRY_KEY = 'ent-s-reprise-absences';
+// détail du relevé (et absences aux évaluations sans justificatif), par élève : dossier de l'élève et son portail
+export const RELEVE_KEY = 'ent-s-releve-absences';
 /** { until: 'AAAA-MM-JJ', students: { 'NOM Prénom': { justified, unjustified, late } } } */
 export const loadCarry = () => readStored(CARRY_KEY) ?? { until: '', students: {} };
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);

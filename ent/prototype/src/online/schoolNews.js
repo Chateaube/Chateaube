@@ -6,6 +6,8 @@ import { fetchDoc, fetchDocs } from './docs.js';
 import { labelsFor, loadEngagements, loadCatalogue } from '../engagementsStore.js';
 import { currentStudents } from '../importStore.js';
 import { lifeOf } from '../rules/studentLife.js';
+import { loadTimetable } from '../timetableStore.js';
+import { RELEVE_KEY } from '../rules/absenceCarry.js';
 import { isPublic } from '../rules/publication.js';
 import { receives } from '../rules/announcements.js';
 
@@ -41,7 +43,7 @@ export async function publishNews() {
  * (absences, retards, oublis, punitions, colles, objets), mis à jour quand ils changent.
  */
 const rawList = (k) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? null; } catch { return null; } };
-const lifeData = () => ({ attendance: rawList('ent-absences-eleves-v1') ?? [], passport: rawList('ent-passeport-v3') ?? {}, sanctions: rawList('ent-s-sanctions') ?? [], objects: rawList('ent-objets-v1') ?? [] });
+const lifeData = () => ({ attendance: rawList('ent-absences-eleves-v1') ?? [], passport: rawList('ent-passeport-v3') ?? {}, sanctions: rawList('ent-s-sanctions') ?? [], objects: rawList('ent-objets-v1') ?? [], releve: rawList(RELEVE_KEY)?.students ?? {}, timetable: loadTimetable() ?? [] });
 let lastEng = null;
 export async function publishEngagements() {
   const life = lifeData();

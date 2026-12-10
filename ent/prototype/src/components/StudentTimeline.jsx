@@ -2,6 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { CLASSES, classOf, MEASURES_LOG } from '../data/schoollife.js';
 import { loadAttendance } from '../attendanceStore.js';
+import { releveLife } from '../rules/studentLife.js';
+import { RELEVE_KEY } from '../rules/absenceCarry.js';
+import { readStored } from '../persist.js';
+import { loadTimetable } from '../timetableStore.js';
 import { loadObjects } from '../objectsStore.js';
 import { loadVisits } from '../careStore.js';
 import { loadPassport } from './PassportTab.jsx';
@@ -23,13 +27,14 @@ import { studentLabel as sn } from '../studentNames.js';
 const NOW = nowIso('11:00');
 const MEASURE = Object.fromEntries(MEASURES.map((m) => [m.id, m]));
 const KIND = { ABSENCE: ['red', 'Absence'], RETARD: ['amber', 'Retard'], MESURE: ['violet', 'Punition / sanction'], OBJET: ['slate', 'Objet'], COLLE: ['amber', 'Colle'], SOIN: ['green', 'Soins'], JOURNAL: ['navy', 'Journal'], ENCOURAGEMENT: ['green', 'Encouragement'] };
-const fmt = (at) => `${formatDateFr(at.slice(0, 10)).replace(/ \d{4}$/, '')}${at.length > 10 ? ` · ${at.slice(11, 16).replace(':', 'h')}` : ''}`;
+const fmt = (at) => (!at || at.startsWith('0000') ? 'date non notée' : `${formatDateFr(at.slice(0, 10)).replace(/ \d{4}$/, '')}${at.length > 10 ? ` · ${at.slice(11, 16).replace(':', 'h')}` : ''}`);
 
 /** Événements d'un élève, du plus récent au plus ancien ; health=false retire les soins et le journal. */
 export function studentEvents(name, { health = true } = {}) {
   const st = { JUSTIFIEE: 'justifiée', EN_ATTENTE: 'justification envoyée par la famille', A_JUSTIFIER: 'à justifier', NON_JUSTIFIEE: 'non justifiée' };
   const list = [
     ...loadAttendance().filter((a) => a.student === name).map((a) => ({ id: a.id, at: a.date, kind: a.kind, text: `${a.slot} · ${st[justificationState(a, NOW).status]}${a.reason ? ` (${a.reason})` : ''}`, by: a.by })),
+    ...releveLife(name, { releve: readStored(RELEVE_KEY)?.students ?? {}, timetable: loadTimetable() ?? [] }).map((a, i) => ({ id: `rel-${i}`, at: a.date || '0000-00-00', kind: a.late ? 'RETARD' : 'ABSENCE', text: `${a.slot ? `${a.slot} · ` : ''}${a.justified ? 'justifié' : 'non justifié'}${a.late ? '' : 'e'} (relevé du 1er trimestre)`, by: '' })),
     ...MEASURES_LOG.filter((m) => m.student === name).map((m) => ({ id: m.id, at: m.date, kind: 'MESURE', text: `${MEASURE[m.measure].label} — ${m.reason}`, by: m.author })),
     ...loadObjects().filter((p) => p.student === name).map((p) => ({ id: p.id, at: p.at, kind: 'OBJET', text: p.action === 'AVERTISSEMENT' ? `Avertissement : ${objectOf(p).toLowerCase()}` : `${objectOf(p)} confisqué — ${p.reason}${p.returned ? ' (rendu)' : ''}`, by: p.confiscatedBy })),
     ...loadPassport().colles.filter((c) => c.student === name).map((c) => ({ id: c.id, at: c.when ?? c.date, kind: 'COLLE', text: `${c.kind === 'TIG' ? 'TIG' : `Colle de ${c.hours} h`} — ${c.reason}`, by: c.by })),

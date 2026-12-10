@@ -2,14 +2,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Button } from './ui.jsx';
 import { askConfirm, tell } from './Dialogs.jsx';
 import { readXlsx } from '../xlsxRead.js';
-import { releveTotals, evaluationAbsences, evaluationGaps } from '../rules/absenceReleve.js';
+import { releveTotals, evaluationAbsences, evaluationGaps, releveEntries } from '../rules/absenceReleve.js';
 import { ONLINE } from '../online/client.js';
 import { fetchDocs } from '../online/docs.js';
 import { Card } from './ui.jsx';
 import { TERMS } from '../rules/terms.js';
 import { usePersistent } from '../persist.js';
 import { loadProfiles } from '../profilesStore.js';
-import { CARRY_KEY } from '../rules/absenceCarry.js';
+import { CARRY_KEY, RELEVE_KEY } from '../rules/absenceCarry.js';
 
 // Reprise du 1er trimestre : pour chaque élève, les totaux relevés sur papier avant l'ENT
 // (demi-journées justifiées / non justifiées, retards). Ils s'ajoutent à l'ENT sur le bulletin.
@@ -18,6 +18,7 @@ const COLS = [['justified', 'Absences justifiées (1/2 j)'], ['unjustified', 'Ab
 
 export default function AbsenceCarryTab({ readOnly = false }) {
   const [carry, setCarry] = usePersistent(CARRY_KEY, { until: '', students: {} });
+  const [, setReleve] = usePersistent(RELEVE_KEY, { students: {} });
   const profiles = useMemo(() => loadProfiles(), []);
   const classes = ORDER.filter((c) => profiles.some((p) => p.cls === c));
   const [cls, setCls] = useState(classes[0] ?? '');
@@ -59,7 +60,13 @@ export default function AbsenceCarryTab({ readOnly = false }) {
       const fr = (iso) => iso.split('-').reverse().join('/');
       if (!(await askConfirm(`${lines} ligne${lines > 1 ? 's' : ''} lue${lines > 1 ? 's' : ''}${skipped ? ` (${skipped} non comptée${skipped > 1 ? 's' : ''} : déjà sur un ticket ou écartée${skipped > 1 ? 's' : ''})` : ''}. ${gaps.length ? `${gaps.length} absence${gaps.length > 1 ? 's' : ''} à une évaluation sans ticket ni mention (non justifiée${gaps.length > 1 ? 's' : ''}) : ${gaps.slice(0, 12).map((g) => `${g.student} le ${fr(g.date)}`).join(', ')}${gaps.length > 12 ? '…' : ''}. ` : ''}Reprendre les totaux de ${Object.keys(merged).length} élève${Object.keys(merged).length > 1 ? 's' : ''} : ${sum('justified')} demi-journée${sum('justified') > 1 ? 's' : ''} justifiée${sum('justified') > 1 ? 's' : ''}, ${sum('unjustified')} non justifiée${sum('unjustified') > 1 ? 's' : ''}, ${sum('late')} retard${sum('late') > 1 ? 's' : ''} ? Leurs chiffres actuels sont remplacés ; les autres élèves ne changent pas.${unknown.length ? ` Introuvable${unknown.length > 1 ? 's' : ''} dans la liste (non repris) : ${unknown.join(', ')}.` : ''}`))) return;
       setCarry((prev) => ({ ...prev, students: { ...prev.students, ...merged } }));
-      tell(`Relevé repris pour ${ok.length} élève${ok.length > 1 ? 's' : ''}. Le détail reste dans votre classeur.`);
+      // détail ligne à ligne pour le dossier de l'élève (et son portail) : relevé + absences aux évaluations non couvertes
+      const clsOf = Object.fromEntries(profiles.map((p) => [keyOf(p), p.cls]));
+      const detail = {};
+      releveEntries(details).forEach(({ who, ...e }) => { const k = target(who); if (k) (detail[k] ??= []).push({ ...e, cls: clsOf[k] }); });
+      gaps.forEach((g) => (detail[g.student] ??= []).push({ date: g.date, part: '', hours: [], late: false, justified: false, eval: g.title || true, cls: clsOf[g.student] }));
+      setReleve((prev) => ({ ...prev, students: { ...(prev?.students ?? {}), ...detail } }));
+      tell(`Relevé repris pour ${ok.length} élève${ok.length > 1 ? 's' : ''} : totaux du bulletin, et chaque absence ou retard dans le dossier de l'élève (avec les cours de ce moment-là).`);
     } catch (e) { tell(`Classeur illisible (${e.message}). Enregistrez-le au format Excel (.xlsx), puis réessayez.`); }
     finally { if (fileRef.current) fileRef.current.value = ''; }
   };
