@@ -1,6 +1,14 @@
 import { fetchRoster } from '../online/roster.js';
 import { termGrades, subjectAverage } from '../termGrades.js';
 import { absenceTotals } from '../rules/absenceCarry.js';
+import { countedFor } from '../rules/absenceTicket.js';
+import { loadAttendance } from '../attendanceStore.js';
+import { bulletinTermAt } from '../rules/terms.js';
+// absences du bulletin : 1er trimestre = reprise du relevé papier ; ensuite = ce qui est saisi dans l'ENT ce trimestre-là
+const termAbsences = (name) => {
+  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  return t.id === 'T1' ? absenceTotals(name) : absenceTotals(name, countedFor(name, loadAttendance(), t), { students: {} });
+};
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, StudentSelect } from './ui.jsx';
 import { BulletinSheet } from './Bulletin.jsx';
@@ -340,7 +348,7 @@ function OnlineBulletins(props) {
   const students = currentStudents();
   if (!students.length || !data.roster) return <Card title="Bulletins"><p className="text-sm text-slate-700">{!students.length ? 'Aucun élève importé sur cet ordinateur : importez d\'abord le modèle Excel.' : 'Les classes n\'ont pas encore été envoyées aux professeurs (Notes reçues › Envoyer les classes).'}</p></Card>;
   const classes = [...new Set(students.map((s) => s.cls).filter(Boolean))].sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99))
-    .map((c) => [c, () => buildClassBulletins({ cls: c, students: currentStudents(), roster: data.roster, carnets: data.carnets, corrections: data.corrections, absences: absenceTotals })]);
+    .map((c) => [c, () => buildClassBulletins({ cls: c, students: currentStudents(), roster: data.roster, carnets: data.carnets, corrections: data.corrections, absences: termAbsences })]);
   return <BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} />;
 }
 

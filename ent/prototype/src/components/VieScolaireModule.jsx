@@ -1,4 +1,5 @@
 import AbsenceCarryTab from './AbsenceCarryTab.jsx';
+import AbsenceTicketForm from './AbsenceTicketForm.jsx';
 import { siteName } from '../site.js';
 import React, { useState } from 'react';
 import { Badge, Button, Card, Icon, Stat } from './ui.jsx';
@@ -64,7 +65,13 @@ const Ack = ({ at }) => (at
 function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const [filter, setFilter] = useState(() => initialFilter ?? (rows.some((r) => justification(r, NOW).status === 'EN_ATTENTE') ? 'REQUESTS' : 'ALL'));
   const [justifying, setJustifying] = useState(null);
+  const [ticket, setTicket] = useState(null); // 'ABSENCE' | 'RETARD' | 'CONSTAT' : billet du carnet ou retard constaté
   const actor = ACTOR[role] ?? ACTOR.VIE_SCOLAIRE;
+  const addTicket = (row) => {
+    setRows([row, ...rows]); setTicket(null);
+    toast(`${row.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${sn(row.student)} enregistré${row.kind === 'ABSENCE' ? 'e' : ''}.`);
+    logActivity({ who: actor, role, kind: 'JUSTIF', student: row.student, text: `${row.source === 'CONSTAT' ? 'Retard constaté' : `Billet ${row.kind === 'ABSENCE' ? 'd\'absence' : 'de retard'}${row.ticket ? ` n° ${row.ticket}` : ''}`} : ${row.slot}` });
+  };
   const update = (ids, patch, msg, log) => {
     setRows(rows.map((r) => (ids.includes(r.id) ? { ...r, ...patch } : r))); toast(msg);
     if (log) rows.filter((r) => ids.includes(r.id)).forEach((r) => logActivity({ who: actor, role, kind: log.kind, student: r.student, text: log.text(r) }));
@@ -78,8 +85,14 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const shown = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? late : rows;
   const [refusing, setRefusing] = useState({});
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
-  return (
-    <Card title="Absences et retards" subtitle="Issus de l'appel des enseignants. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement"
+  return (<>
+    <div className="mb-3 flex flex-wrap gap-2">
+      <Button onClick={() => setTicket('ABSENCE')}>＋ Billet d'absence</Button>
+      <Button onClick={() => setTicket('RETARD')}>＋ Billet de retard</Button>
+      <Button variant="secondary" onClick={() => setTicket('CONSTAT')}>＋ Retard constaté (sans carnet)</Button>
+    </div>
+    {ticket && <AbsenceTicketForm key={ticket} kind={ticket} by={meLabel(role)} onSave={addTicket} onCancel={() => setTicket(null)} />}
+    <Card title="Absences et retards" subtitle="Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement"
       action={notInformed.length > 0 && <Button onClick={() => update(notInformed.map((r) => r.id), { notified: true }, `${notInformed.length} famille${notInformed.length > 1 ? 's' : ''} prévenue${notInformed.length > 1 ? 's' : ''}${ONLINE ? ' (marqué ; appel ou message de votre part)' : ' (e-mail + application)'}.`, notifyLog)}><Icon name="bell" />Prévenir les {notInformed.length} parent{notInformed.length > 1 ? 's' : ''}</Button>}>
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map(([k, l, n]) => (
@@ -98,7 +111,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
           <tbody>
             {shown.map((r) => (
               <tr key={r.id} className="border-b border-slate-100">
-                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{classOf(r.student)} · appel de {r.by}</p></td>
+                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{classOf(r.student)} · {r.source === 'BILLET' ? `billet${r.ticket ? ` n° ${r.ticket}` : ''} saisi par ${r.by}` : r.source === 'CONSTAT' ? `retard constaté par ${r.by}` : `appel de ${r.by}`}{r.reserves ? ' · avec réserves' : ''}</p></td>
                 <td className="px-2">{r.kind === 'ABSENCE' ? <Badge tone="navy">Absence</Badge> : lateMinutes(r) > LATE_LIMIT ? <span><Badge tone="navy">Absence (1 h)</Badge><span className="block text-[11px] text-slate-600">retard de {lateMinutes(r)} min</span></span> : <Badge tone="slate">Retard</Badge>}</td>
                 <td className="px-2 text-slate-600">{formatDateFr(r.date).replace(/ \d{4}$/, '')}<br /><span className="text-xs">{r.slot}</span></td>
                 <td className="px-2">
@@ -132,7 +145,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
         </table>
       </div>
     </Card>
-  );
+  </>);
 }
 
 /* ---------- Punitions & sanctions ---------- */
