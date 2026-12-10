@@ -277,11 +277,9 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   };
   // classe commune : le minimum se compte sur les devoirs des deux professeurs
   const other = service.common ? (service.otherCount ?? 0) : 0;
-  // Direction (Notes reçues) : validation autorisée avec moins de notes (matière commencée en cours de trimestre)
-  const fewOk = ONLINE && (currentRoster()?.fewNotes?.[termDef.id ?? TERMS[0].id] ?? []).includes(`${service.cls}|${service.subject}`);
-  const check = termValidation(evaluations, service.students, grades, fewOk ? Math.min(Math.max(0, min - other), Math.max(1, evaluations.length)) : Math.max(0, min - other));
+  const check = termValidation(evaluations, service.students, grades, Math.max(0, min - other));
   // Droit et économie (Tle STMG) : 4 devoirs de chaque partie ; anglais STMG : au moins une note d'ETLV (obligatoire à partir du 2e trimestre)
-  const partsMiss = missingParts(service, evaluations); const compMiss = missingCompParts(service, competencies); const partsBlock = !fewOk && (partsMiss.length > 0 || compMiss.length > 0) && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
+  const partsMiss = missingParts(service, evaluations); const compMiss = missingCompParts(service, competencies); const partsBlock = (partsMiss.length > 0 || compMiss.length > 0) && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
   // DISP hors EPS : à remplacer par ABS ou NN avant de valider
   const dispOutsideEps = isEps(service) ? 0 : service.students.reduce((n, st) => n + evaluations.filter((ev) => /^\s*(disp|inap|d)\s*$/i.test(grades[st]?.[ev.id] ?? '')).length, 0);
   const maxAdj = settings.grading.maxAdjustment ?? 2;
@@ -492,7 +490,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
           );
           return (
             <ul className="space-y-2 text-sm">
-              <Item done={!check.missing}>{evaluations.length + other} / {min} évaluations{other ? ` (dont ${other} chez ${service.coTeachers.join(', ')})` : ''}{fewOk && evaluations.length + other < min ? ' · moins de notes autorisé par la Direction' : ''}</Item>
+              <Item done={!check.missing}>{evaluations.length + other} / {min} évaluations{other ? ` (dont ${other} chez ${service.coTeachers.join(', ')})` : ''}</Item>
               {partsFor(service).map((p) => { const m = partsMiss.find((x) => x.id === p.id); return <Item key={p.id} done={!m}>{p.optional ? `Au moins ${p.min} note d'${p.label}` : `${p.label} : ${m ? m.have : evaluations.filter((e) => e.part === p.id).length} / ${p.min} devoirs`}{m && (termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>; })}
               {compMiss.length > 0 && <Item>Compétences : il manque au moins une compétence de {compMiss.map((p) => p.label.toLowerCase()).join(' et une de ').replace(/de é/g, 'd\'é')}{(termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>}
               {check.pending.length > 0 && <Item warn>{check.pending.length} saisie(s) à corriger</Item>}
@@ -514,6 +512,12 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         ) : evaluations.length > 0 && (
           <>
             <Button className="mt-4 w-full" disabled={!check.ok || partsBlock || adjErrors.length > 0 || !competencies.length || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
+            {/* Direction (carnet ouvert depuis Notes reçues) : valider malgré un nombre de notes insuffisant
+                (matière commencée en cours de trimestre, par exemple) ; le conseil voit le nombre de notes */}
+            {!teacherView && (check.missing > 0 || partsBlock) && !check.pending.length && !check.empty.length && !adjErrors.length && !dispOutsideEps && (
+              <Button variant="secondary" className="mt-2 w-full" onClick={async () => { if (await askConfirm(`Valider avec ${evaluations.length + other} note(s) au lieu de ${min} ? Le conseil de classe verra le nombre de notes.`, { okLabel: 'Valider quand même' })) setValidated(true); }}>
+                Valider quand même (Direction) — moins de notes que le minimum</Button>
+            )}
           </>
         )}
         <p className="mt-3 text-xs text-slate-600">Arrêt des notes du {termDef.label} : <strong>{termDef.stopText ?? 'vendredi 27 novembre'}</strong> (même date pour toutes les classes).</p>

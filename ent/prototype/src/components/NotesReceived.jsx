@@ -152,7 +152,7 @@ export default function NotesReceived({ settings, go }) {
     const withArrival = students.map((st) => ({ ...st, arrivedOn: arrivals.get(st.id) ?? (st.enteredOn > '2026-09-05' ? st.enteredOn : '') }));
     // emploi du temps complet : chaque professeur voit celui des classes qu'il a en cours (rattrapages)
     const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject: subjectForClass(subject, cls), ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
-    const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: data?.roster?.owners ?? {}, writers: data?.roster?.writers ?? {}, reopen: data?.roster?.reopen ?? {}, fewNotes: data?.roster?.fewNotes ?? {} };
+    const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: data?.roster?.owners ?? {}, writers: data?.roster?.writers ?? {}, reopen: data?.roster?.reopen ?? {} };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;
     setBusy(true); setMsg(''); setErr('');
     const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: roster });
@@ -193,16 +193,6 @@ export default function NotesReceived({ settings, go }) {
     setMsg(`${g.cls} · ${g.subject} : confiée à ${t.name}.`);
     load();
   };
-  // matière commencée en cours de trimestre : la Direction autorise la validation avec moins de notes que le minimum
-  const setFewNotes = async (termId, list, text) => {
-    setBusy(true); setErr('');
-    const latest = (await fetchDoc('roster'))?.value ?? roster;
-    const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: { ...latest, fewNotes: { ...(latest.fewNotes ?? {}), [termId]: list } } });
-    setBusy(false);
-    if (error) { setErr(`Enregistrement impossible : ${error.message}`); return; }
-    setMsg(`${text} Le professeur le voit en rechargeant la page.`);
-    load();
-  };
   // saisie d'un trimestre fermée : la Direction la rouvre pour un professeur (ou pour tous), puis la referme
   const setReopen = async (termId, list, text) => {
     setBusy(true); setErr('');
@@ -239,7 +229,6 @@ export default function NotesReceived({ settings, go }) {
       </div>
       {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{err}</p>}
       {NOUVEAU && roster && <TermClosing roster={roster} teachers={teachers} busy={busy} onChange={setReopen} />}
-      {roster && <FewNotes roster={roster} busy={busy} onChange={setFewNotes} />}
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
       {NOUVEAU && data && roster && <MissingWork rows={rows} settings={settings} open={actFor} />}
 
@@ -352,28 +341,6 @@ function MissingWork({ rows, settings, open }) {
           ))}
         </ul>
       )}
-    </Card>
-  );
-}
-
-/** Validation avec moins de notes que le minimum (matière commencée en cours de trimestre), autorisée par la Direction. */
-function FewNotes({ roster, busy, onChange }) {
-  const [pick, setPick] = useState('');
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
-  const list = roster.fewNotes?.[t.id] ?? [];
-  const services = [...new Map(Object.keys(roster.services ?? {}).flatMap((tid) => servicesFor(roster, tid)).map((s) => [s.id, s])).values()]
-    .sort((a, b) => a.cls.localeCompare(b.cls, 'fr') || a.subject.localeCompare(b.subject, 'fr'));
-  const label = (id) => { const s = services.find((x) => x.id === id); return s ? `${s.cls} · ${sl(s.subject, s.cls)}` : id.replace('|', ' · '); };
-  return (
-    <Card title="Valider avec moins de notes" subtitle={`${t.label} : pour une matière commencée en cours de trimestre, le professeur peut valider même s'il n'a pas le minimum de notes. Le conseil voit le nombre de notes.`}>
-      {list.length > 0 && <ul className="mb-2 flex flex-wrap gap-1.5 text-sm">{list.map((id) => <li key={id}><Badge tone="amber">{label(id)}</Badge> <Button variant="ghost" className="!px-1 !py-0 text-xs" disabled={busy} onClick={() => onChange(t.id, list.filter((x) => x !== id), `${label(id)} : minimum de notes de nouveau exigé.`)}>Retirer</Button></li>)}</ul>}
-      <div className="flex flex-wrap items-center gap-2">
-        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Classe et matière" className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
-          <option value="">Choisir une classe et une matière…</option>
-          {services.filter((s) => !list.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.cls} · {sl(s.subject, s.cls)}</option>)}
-        </select>
-        <Button variant="secondary" disabled={busy || !pick} onClick={() => { onChange(t.id, [...list, pick], `${label(pick)} : validation possible avec moins de notes.`); setPick(''); }}>Autoriser</Button>
-      </div>
     </Card>
   );
 }
