@@ -7,6 +7,9 @@ import { sectorsOf } from '../rules/orientationSectors.js';
 import { shortLabel } from '../rules/onlineCouncil.js';
 import { termAbsences } from '../absencesNow.js';
 import { readStored } from '../persist.js';
+import { loadEngagements, loadCatalogue } from '../engagementsStore.js';
+import { engagementLabels } from '../rules/engagements.js';
+import { loadProfiles, profileKey } from '../profilesStore.js';
 import { MEASURES } from '../rules/discipline.js';
 import { bulletinTermAt } from '../rules/terms.js';
 import { sheetKind } from '../rules/orientationSheet.js';
@@ -33,6 +36,12 @@ const diff = (now, before) => (now == null || before == null ? '' : `${now - bef
 const evoColor = (now, before) => (now == null || before == null ? '#475569' : now - before >= 0.5 ? GREEN[0] : now - before <= -0.5 ? RED[0] : '#475569');
 const td = { border: `1px solid ${LINE}`, padding: '2px 3px', textAlign: 'center' };
 // mise en page sobre (livret, grille de la classe) : encre, gris, un seul rouge
+// engagements de l'année (délégués, BDE, clubs…), saisis dans Engagements : libellés accordés
+const sexOfStudent = (name) => { const x = loadProfiles().find((p) => profileKey(p) === name)?.sex ?? ''; return /^f/i.test(x) ? 'F' : /^(m|g|h)/i.test(x) ? 'M' : ''; };
+const engagementsOf = (name) => engagementLabels(loadEngagements()[name] ?? [], sexOfStudent(name), loadCatalogue());
+/** « délégué(e) » / « suppléant(e) » pour la grille des professeurs, sinon ''. */
+const delegateOf = (name) => { const ids = loadEngagements()[name] ?? []; const x = sexOfStudent(name); const e = x === 'F' ? 'e' : x === 'M' ? '' : '(e)';
+  return ids.includes('DELEGUE') ? `délégué${e}` : ids.includes('SUPPLEANT') ? `suppléant${e}` : ''; };
 const INK = '#1a1a1a'; const MUTED = '#666'; const HAIR = '#d9dee6'; const ALERT = '#b3261e'; const ACCENT = '#1e3a5f'; const TINT = '#eef2f7'; const GOOD = '#1f6b3a';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const cell = { borderBottom: `1px solid ${HAIR}`, padding: '2px 3px', textAlign: 'center' };
@@ -240,6 +249,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
           <span style={{ fontSize: 9, color: MUTED }}>{termLabel}{t.council ? ` · conseil du ${t.council}` : ''}</span>
         </div>
         <p style={{ marginTop: 5, fontSize: 10, background: TINT, padding: '4px 8px', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>{facts.map(([v, l, st], i) => <span key={l}>{i > 0 && <span style={{ color: HAIR, margin: '0 8px' }}>|</span>}<b style={st}>{v}</b> <span style={{ color: MUTED }}>{l}</span></span>)}</p>
+        {(() => { const d = rows.map((r) => [r.name, delegateOf(r.name)]).filter(([, x]) => x); return d.length > 0 && <p style={{ marginTop: 3, fontSize: 9.5 }}><span style={{ color: MUTED }}>Délégués :</span> {d.map(([n, x]) => `${printName(n)} (${x})`).join(', ')}</p>; })()}
         <H2>La classe</H2>
         <ClassGrid cls={cls} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} entries={entries} printName={printName} life={life} />
         <p style={{ fontSize: 7.5, color: MUTED, marginTop: 2 }}>{LEGEND}</p>
@@ -274,6 +284,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
               {kind && <p><span style={label}>Orientation :</span> {!sheets[r.name] ? <i style={label}>fiche pas encore remplie</i> : kind === '2DE' ? orientationSummary(kind, sheets[r.name]) : sectorsOf(sheets[r.name].intentions) || <i style={label}>vœux pas encore envoyés</i>}</p>}
               {byFlag.map(([id, who]) => <p key={id}><span style={FLAG[id]?.tone === 'red' ? { color: ALERT, fontWeight: 700 } : label}>{FLAG[id]?.label ?? id} :</span> {who.join(', ')}</p>)}
               {notes.length > 0 && <p><span style={label}>Remarques :</span> {notes.map((f) => `${shortLabel(f.subject)} : ${f.note}`).join(' / ')}</p>}
+              {engagementsOf(r.name).length > 0 && <p><span style={label}>Engagements :</span> {engagementsOf(r.name).join(', ')}</p>}
               <p><span style={label}>Vie scolaire :</span> {lifeBits.map(([x, alert], i) => <span key={x}>{i > 0 && ', '}<span style={alert ? { color: ALERT, fontWeight: 700 } : {}}>{x}</span></span>)}</p>
             </div>
             <p style={{ marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '0 14px', fontSize: 8.5 }}>
@@ -327,7 +338,7 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
             return (
               <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? RED[1] : i % 2 ? '#f8fafc' : '#fff', height: 20 }}>
                 <td style={td}>{i + 1}</td>
-                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}</td>
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#475569' }}> · {delegateOf(r.name)}</span>}</td>
                 {counted.map((s) => <td key={s} style={{ ...td, ...shade(r.avgs[s]) }}>{r.avgs[s] === undefined ? '' : fmtAvg(r.avgs[s])}</td>)}
                 <td style={{ ...td, fontWeight: 700, ...shade(r.general) }}>{fmtAvg(r.general)}</td>
                 {prev && <td style={{ ...td, color: evoColor(r.general, p?.general), fontWeight: 700 }}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</td>}
