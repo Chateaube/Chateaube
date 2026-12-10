@@ -1,4 +1,4 @@
-import { fetchRoster, shortName } from '../online/roster.js';
+import { fetchRoster, shortName, servicesFor } from '../online/roster.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
@@ -14,7 +14,7 @@ import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import CouncilOrientation from './CouncilOrientation.jsx';
-import CouncilBooklet, { ClassOnePage, BookletCover, TeacherGrid } from './CouncilBooklet.jsx';
+import CouncilBooklet, { ClassOnePage, BookletCover, TeacherGrid, TeacherAttendance } from './CouncilBooklet.jsx';
 import { TERMS, carnetForTerm } from '../rules/terms.js';
 import { setSheetOwner } from './OrientationSheet.jsx';
 import { studentLabel as sn } from '../studentNames.js';
@@ -267,6 +267,8 @@ export default function OnlineCouncil({ settings, role, go }) {
             {all.map(({ c, co, pc, ga, dec, pn }) => <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
               decisionOf={dec} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} printName={pn}
               specs={Object.fromEntries((data.roster.students ?? []).filter((s) => s.cls === c).map((s) => [nameOf(s), s.specialties ?? []]))} />)}
+            <TeacherAttendance termLabel={TERM.label} teachers={Object.keys(data.roster.services ?? {}).map((tid) => ({ name: data.roster.names?.[tid] ?? '', classes: [...new Set(servicesFor(data.roster, tid).map((x) => x.cls))].sort((a, b) => rosterClasses(data.roster).indexOf(a) - rosterClasses(data.roster).indexOf(b)) }))
+              .filter((t) => t.name && t.classes.length).sort((a, b) => a.name.localeCompare(b.name, 'fr'))} />
           </div>
         );
       })()}
