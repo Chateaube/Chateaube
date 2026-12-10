@@ -16,7 +16,7 @@ import { takeIntent } from '../navIntent.js';
 const lateMinutes = (r) => Number(/\+(\d+) min/.exec(r.slot ?? '')?.[1] ?? 0);
 import { logActivity, ACTOR } from '../activityStore.js';
 import { formatDateFr } from '../rules/calendar.js';
-import PassportTab, { loadPassport, savePassport, ColleSessionsCard } from './PassportTab.jsx';
+import PassportTab, { loadPassport, savePassport, ColleSessionsCard, CollesToGiveCard } from './PassportTab.jsx';
 import { useDraft } from '../draftStore.js';
 import { usePersistent, readStored } from '../persist.js';
 import { RELEVE_KEY } from '../rules/absenceCarry.js';
@@ -186,6 +186,8 @@ function MeasuresTab({ log, setLog, role, toast }) {
   const retenue = draft.measureId === 'RETENUE';
   const errors = [...validateMeasure({ ...draft, authorRole }), ...(retenue && draft.student ? colleErrors({ kind: 'COLLE', hours: draft.hours ?? 1, when: draft.when, student: draft.student, colles }) : [])];
   return (
+    <>
+    {authorRole !== 'PROFESSEUR' && <div className="mb-5"><CollesToGiveCard role={role} toast={toast} /></div>}
     <div className="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
       <Card title="Punitions et sanctions" subtitle="Chaque mesure a un motif ; le parent confirme en avoir pris connaissance">
         <ul className="divide-y divide-slate-100">
@@ -285,6 +287,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
         </div>
       </Card>
     </div>
+    </>
   );
 }
 

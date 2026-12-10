@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
-import { NEW_STUDENTS } from '../data/schoollife.js';
+import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
 import { loadAttendance } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel } from '../rules/discipline.js';
@@ -206,6 +206,49 @@ export function ColleSessionsCard({ role }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/**
+ * Colles à donner pour toute l'école (3 retards du trimestre, carnet oublié, colle demandée par un professeur) :
+ * affichées en haut de « Punitions & sanctions » pour ne pas devoir ouvrir le passeport de chaque élève.
+ */
+export function CollesToGiveCard({ role, toast = () => {} }) {
+  const by = role === 'DIRECTION' ? me('DIRECTION') : meLabel(role === 'BUREAU' ? 'BUREAU' : 'VIE_SCOLAIRE');
+  const [data, setData] = useState(loadPassport);
+  const [giving, setGiving] = useState(null); // { key, hours, when }
+  const [err, setErr] = useState([]);
+  const TODAY_ = today();
+  const attendance = loadAttendance();
+  const names = [...new Set([...attendance.filter((a) => a.kind === 'RETARD').map((a) => a.student), ...data.forgets.map((f) => f.student)])].filter(Boolean);
+  const list = names.flatMap((student) => passport(student, { attendance, ...data }, { isNew: isNewStudent(student), today: TODAY_ }).toGive.map((g, i) => ({ ...g, student, key: `${student}|${i}` })))
+    .sort((a, b) => a.student.localeCompare(b.student, 'fr'));
+  if (!list.length) return null;
+  const give = (g) => {
+    const entry = { kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours: giving.hours, when: giving.when };
+    const e = colleErrors({ ...entry, student: g.student, colles: data.colles });
+    setErr(e); if (e.length) return;
+    const next = { ...data, colles: [...data.colles, { id: `c${Date.now()}`, student: g.student, date: TODAY_, status: 'A_FAIRE', by, ...entry }] };
+    setData(next); save(next);
+    logActivity({ who: by, role, kind: 'COLLE', student: g.student, text: `Colle de ${entry.hours} h : ${entry.reason}` });
+    setGiving(null);
+    toast(`Colle de ${entry.hours} h pour ${sn(g.student)} ; ${familiesTold()}.`);
+  };
+  return (
+    <Card title={`Colles à donner (${list.length})`} subtitle={`${LATES_PER_COLLE} retards dans le trimestre, carnet oublié ou colle demandée · ${colleSlotsLabel()}`}>
+      {err.length > 0 && <ul className="mb-2 rounded-md bg-red-50 p-2 text-xs text-red-800">{err.map((e) => <li key={e}>· {e}</li>)}</ul>}
+      <ul className="divide-y divide-slate-100 text-sm">{list.map((g) => (
+        <li key={g.key} className="flex flex-wrap items-center gap-2 py-2">
+          <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(g.student)}</span> <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
+          {giving?.key === g.key ? (<>
+            {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
+            <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />
+            <Button className="!py-1 text-xs" onClick={() => give(g)}>Donner</Button>
+            <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving(null); setErr([]); }}>Annuler</Button>
+          </>) : <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving({ key: g.key, hours: g.hours, when: nextColleSlot(g.student, data.colles, g.hours, TODAY_) ?? '' }); setErr([]); }}>Donner la colle</Button>}
+        </li>
+      ))}</ul>
     </Card>
   );
 }
