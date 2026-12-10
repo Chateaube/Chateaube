@@ -17,7 +17,7 @@ const GESTION = ['ent-s-hors-comptes', 'ent-s-depenses', 'ent-k-tarifs', 'ent-s-
   'ent-s-salaires-payes', 'ent-s-paie', 'ent-s-paie-validee', 'ent-s-personnel', 'ent-s-fiches-agents', 'ent-s-pieces-demandees', 'ent-s-pieces-a-recevoir',
   'ent-s-documents-recus', 'ent-s-documents-envoyes', 'ent-campagne-v1', 'ent-remise-v1', 'ent-bulletin-dispo-v1', 'ent-k-tarifs-reels-v1', 'ent-k-message-acces'];
 const EQUIPE = ['ent-eleves-verrou-v1', 'ent-import-v1', 'ent-profiles-v2', 'ent-fiche-v1', 'ent-chateaubriand-settings-v3', 'ent-s-autorisations', 'ent-sorties-v1',
-  'ent-appel-v1', 'ent-passages-v1', 'ent-suivis-v1', 'ent-absences-prof-v1', 'ent-retards-prof-v1', 'ent-remplacements-v1', 'ent-changements-edt-v1', 'ent-s-reprise-absences', 'ent-demandes-v1',
+  'ent-appel-v1', 'ent-passages-v1', 'ent-suivis-v1', 'ent-absences-prof-v1', 'ent-retards-prof-v1', 'ent-remplacements-v1', 'ent-changements-edt-v1', 'ent-s-reprise-absences', 'ent-s-releve-absences', 'ent-demandes-v1',
   'ent-signatures-v1', 'ent-taches-v1', 'ent-s-evenements', 'ent-evenements-proposes-v1', 'ent-engagements-v1',
   'ent-engagements-valides-v1', 'ent-fratries-v1', 'ent-engagements-catalogue-v1', 'ent-fiches-orientation-v1', 'ent-manuels-v2', 'ent-inventaire-v2', 'ent-cdi-v1',
   'ent-s-cdi-rappels', 'ent-s-reservations', 'ent-k-reprise-vie-scolaire', 'ent-journal-v1', 'ent-suggestions-v1',
