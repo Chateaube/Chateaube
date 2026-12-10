@@ -284,9 +284,9 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {!isTab && <button type="button" onClick={() => go('more')} className="text-sm font-medium text-navy-600">‹ Autres</button>}
           {view === 'home' && (<>
             <Today me={me} settings={st} />
-            {keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 14 }).length > 0 && (
+            {keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).length > 0 && (
               <Box title="À ne pas manquer">
-                <ul className="space-y-2">{keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 14 }).map((k) => (
+                <ul className="space-y-2">{keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).map((k) => (
                   <li key={k.id}><button type="button" onClick={() => go('orientation')} className={`w-full rounded-xl px-3 py-2 text-left text-sm ${k.ongoing ? 'bg-amber-50 text-amber-900' : 'bg-navy-50 text-navy-900'}`}>{k.text}</button></li>
                 ))}</ul>
               </Box>
