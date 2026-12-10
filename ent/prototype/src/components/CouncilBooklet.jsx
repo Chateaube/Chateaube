@@ -13,7 +13,7 @@ import { sheetKind } from '../rules/orientationSheet.js';
 import { loadSheets } from './OrientationSheet.jsx';
 import { summary as orientationSummary } from './CouncilOrientation.jsx';
 import { loadMockExams } from '../mockExamStore.js';
-import { EXAMS, isBac, examResult, partMark, blancPartsFor, situationOf, bacKindOf, dispensedOf } from '../rules/mockExam.js';
+import { EXAMS, isBac, examResult, partMark, blancPartsFor, situationOf, bacKindOf, dispensedOf, bacCoefFor } from '../rules/mockExam.js';
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 // Livret de bord du conseil de classe (pour la cheffe d'établissement), imprimé en A4 portrait, en couleurs :
@@ -118,13 +118,25 @@ function BacBlancGrid({ cls, rows, specs = {}, printName = (n) => n }) {
   );
 }
 
+/** Ligne « Coef. bac » sous les matières (1re et Terminale) : repère, la moyenne générale reste non pondérée. */
+function CoefRow({ coefs, fontSize, tail, lead = 0 }) {
+  return (
+    <tr style={{ background: '#fff7ed', color: '#9a3412', fontSize: fontSize - 1, fontWeight: 700 }}>
+      {Array.from({ length: lead }, (_, i) => <td key={`l${i}`} style={td} />)}
+      <td style={{ ...td, textAlign: 'left' }}>Coef. bac</td>{coefs.map((c, i) => <td key={i} style={td}>{c ?? ''}</td>)}<td style={td} />{Array.from({ length: tail }, (_, i) => <td key={i} style={td} />)}
+    </tr>
+  );
+}
+
 /** Grille de la classe en couleurs (synthèse du livret, et « la classe sur une page »). */
-function ClassGrid({ rows, subjects, classAvg, generalStats, prev, entries = [], printName = (n) => n, life, fontSize = 8 }) {
+function ClassGrid({ cls, rows, subjects, classAvg, generalStats, prev, entries = [], printName = (n) => n, life, fontSize = 8 }) {
   const evals = (s) => entries.filter((e) => e.subject === s).map((e) => e.count);
+  const coefs = subjects.map((s) => bacCoefFor(cls, s));
   return (
     <table style={{ borderCollapse: 'collapse', width: '100%', fontSize }}>
       <thead>
         <tr style={{ background: NAVY, color: '#fff' }}>{['Élève', ...subjects.map((s) => `${shortLabel(s)}${inGeneral(s) ? '' : '*'}`), 'Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr>
+        {coefs.some((c) => c != null) && <CoefRow coefs={coefs} fontSize={fontSize} tail={2 + (prev ? 1 : 0)} />}
         {entries.length > 0 && <tr style={{ background: SOFT, color: '#475569', fontSize: fontSize - 1 }}><td style={{ ...td, textAlign: 'left' }}>Évaluations</td>{subjects.map((s) => <td key={s} style={td}>{evals(s).join('+')}</td>)}<td style={td} />{prev && <td style={td} />}<td style={td} /><td style={td} /></tr>}
       </thead>
       <tbody>
@@ -193,7 +205,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
           {BANDS.map(([l, f, c]) => { const n = gen.filter(f).length; return n ? <div key={l} style={{ flex: n, background: c?.[1] ?? SOFT, color: c?.[0] ?? NAVY, padding: '3px 4px', textAlign: 'center', fontWeight: 700 }}>{l} : {n}</div> : null; })}
         </div>
         <H2>La classe en un coup d'œil</H2>
-        <ClassGrid rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} entries={entries} printName={printName} life={life} />
+        <ClassGrid cls={cls} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} entries={entries} printName={printName} life={life} />
         <p style={{ fontSize: 7.5, color: '#475569', marginTop: 2 }}>Rouge : sous 10 · vert : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale (arts plastiques, musique, LV3, vie de classe, parcours d'ouverture) · Abs. : demi-journées d'absence (en rouge : 4 non justifiées ou plus).</p>
         <FirstResultsGrid cls={cls} rows={rows} printName={printName} />
         <BacBlancGrid cls={cls} rows={rows} specs={specs} printName={printName} />
@@ -258,7 +270,7 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
       <div style={{ background: NAVY, color: '#fff', padding: '5px 10px', borderRadius: 5, marginBottom: 5, display: 'flex', justifyContent: 'space-between' }}>
         <b style={{ fontSize: 15 }}>{cls}</b><span>{termLabel} · moyenne de la classe {fmtAvg(generalStats.avg)} · {rows.length} élèves</span>
       </div>
-      <ClassGrid rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} life={life} fontSize={9} />
+      <ClassGrid cls={cls} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} life={life} fontSize={9} />
       <p style={{ marginTop: 4, fontSize: 8, color: '#475569' }}>Rouge : sous 10 · vert : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale.</p>
     </div></div>
   );
@@ -270,13 +282,17 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
 export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalStats, prev = null, printName = (n) => n }) {
   const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   const counted = subjects.filter(inGeneral);
+  const coefs = counted.map((s) => bacCoefFor(cls, s));
   return (
     <div className="council-print hidden"><div style={{ ...PRINT, fontSize: 9 }}>
       <div style={{ background: NAVY, color: '#fff', padding: '5px 10px', borderRadius: 5, marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <b style={{ fontSize: 15 }}>Conseil de classe · {cls}</b><span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe {fmtAvg(generalStats.avg)}</span>
       </div>
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr style={{ background: NAVY, color: '#fff' }}>{['N°', 'Élève', ...counted.map(shortLabel), 'Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.', 'Décision du conseil'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr></thead>
+        <thead>
+          <tr style={{ background: NAVY, color: '#fff' }}>{['N°', 'Élève', ...counted.map(shortLabel), 'Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.', 'Décision du conseil'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr>
+          {coefs.some((c) => c != null) && <CoefRow coefs={coefs} fontSize={9} lead={1} tail={3 + (prev ? 1 : 0)} />}
+        </thead>
         <tbody>
           {rows.map((r, i) => {
             const a = life(r.name); const p = prev?.[r.name];

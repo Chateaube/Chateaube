@@ -391,6 +391,14 @@ export default function App() {
   const staffProfile = !['PARENT', 'ELEVE', 'VISITEUR'].includes(profile);
   const notes = staffProfile ? notificationsFor(profile, { account }) : { urgent: [], todo: [], info: [] };
   const counts = countsByScreen(notes.todo);
+  // pastille de la cloche : seulement ce qui n'a pas encore été vu (les « à faire » restent dans la liste tant
+  // qu'ils ne sont pas faits, mais ne rallument la pastille que s'ils changent : nouveau nombre, nouvel élément)
+  const SEEN_KEY = `ent-cloche-vue-${profile}`;
+  const seenKey = (n) => `${n.id}:${n.count ?? ''}`;
+  const seen = (() => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')); } catch { return new Set(); } })();
+  const unseen = [...notes.urgent, ...notes.todo].filter((n) => !seen.has(seenKey(n)));
+  const unseenUrgent = notes.urgent.filter((n) => !seen.has(seenKey(n))).length;
+  const markSeen = () => { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...notes.urgent, ...notes.todo].map(seenKey))); } catch { /* rien */ } setTick((t) => t + 1); };
   const bellCount = notes.urgent.length + notes.todo.length;
   const { ambiance, animations } = useAmbiance(settings); // classe de palette posée sur <html>
   const currentItem = NAV.flatMap((g) => g.items).find((i) => i.id === screen);
@@ -537,10 +545,10 @@ export default function App() {
             )}
             {staffProfile && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>
-                <button ref={bellRef} onClick={() => { setBellOpen(!bellOpen); setQuickOpen(false); }} aria-expanded={bellOpen} aria-label={`Notifications : ${notes.urgent.length} urgentes, ${notes.todo.length} à faire`}
+                <button ref={bellRef} onClick={() => { if (!bellOpen) markSeen(); setBellOpen(!bellOpen); setQuickOpen(false); }} aria-expanded={bellOpen} aria-label={`Notifications : ${notes.urgent.length} urgentes, ${notes.todo.length} à faire`}
                   className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25">
                   <Icon name="bell" className="h-[18px] w-[18px]" />
-                  {bellCount > 0 && <span className={`absolute -right-1 -top-1 rounded-full px-1.5 text-[10px] font-bold ${notes.urgent.length ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-900'}`}>{bellCount}</span>}
+                  {unseen.length > 0 && <span className={`absolute -right-1 -top-1 rounded-full px-1.5 text-[10px] font-bold ${unseenUrgent ? 'bg-red-600 text-white' : 'bg-amber-400 text-slate-900'}`}>{unseen.length}</span>}
                 </button>
                 {bellOpen && (
                   <div className="absolute right-0 top-full z-40 mt-2 w-[22rem] rounded-2xl bg-white p-3 text-sm text-slate-800 shadow-2xl ring-1 ring-slate-200">
