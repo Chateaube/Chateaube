@@ -34,7 +34,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
         <h1 style={{ fontSize: 16, fontWeight: 700 }}>Livret de bord du conseil de classe — {cls}</h1>
         <p>{termLabel}{t.council ? ` · conseil du ${t.council}` : ''} · {rows.length} élèves · imprimé le {new Date().toLocaleDateString('fr-FR')}</p>
         <h2 style={{ fontSize: 12, fontWeight: 700, marginTop: 10 }}>La classe</h2>
-        <p>Moyenne générale de la classe : <b>{fmtAvg(generalStats.avg)}</b> (de {fmtAvg(generalStats.min)} à {fmtAvg(generalStats.max)}) — hors arts plastiques, musique, vie de classe et parcours d'ouverture.</p>
+        <p>Moyenne générale de la classe : <b>{fmtAvg(generalStats.avg)}</b> (de {fmtAvg(generalStats.min)} à {fmtAvg(generalStats.max)}) — hors arts plastiques, musique, LV3, vie de classe et parcours d'ouverture.</p>
         <table style={{ borderCollapse: 'collapse', marginTop: 4, fontSize: 10 }}><tbody><tr>{BANDS.map(([l]) => <td key={l} style={cell}>{l}</td>)}</tr>
           <tr>{BANDS.map(([l, f]) => <td key={l} style={{ ...cell, fontWeight: 700 }}>{gen.filter(f).length}</td>)}</tr></tbody></table>
         <h2 style={{ fontSize: 12, fontWeight: 700, marginTop: 10 }}>Moyennes de la classe par matière</h2>
