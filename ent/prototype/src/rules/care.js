@@ -42,11 +42,32 @@ export function frequentVisitors(visits, month, min = FREQUENT_VISITS) {
   return Object.entries(n).filter(([, c]) => c >= min).map(([student, count]) => ({ student, count })).sort((a, b) => b.count - a.count);
 }
 
-/** Message envoyé aux parents dans l'application, pour qu'ils prennent des nouvelles le soir. */
-export function parentNotice(v, firstName) {
-  const h = v.at.slice(11, 16).replace(':', 'h');
+const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/** « à 10h15 » le jour même, « hier à 10h15 », sinon « le mardi 9 décembre à 10h15 ». */
+function whenText(at, today) {
+  const h = at.slice(11, 16).replace(':', 'h');
+  const day = at.slice(0, 10);
+  if (!today || day === today) return `à ${h}`;
+  const d = new Date(`${day}T12:00:00Z`);
+  const gap = Math.round((new Date(`${today}T12:00:00Z`) - d) / 864e5);
+  if (gap === 1) return `hier à ${h}`;
+  return `le ${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} à ${h}`;
+}
+
+/**
+ * Message envoyé aux parents dans l'application, pour qu'ils prennent des nouvelles.
+ * `sex` ('F' / 'M') accorde le message ; `today` (AAAA-MM-JJ) permet de saisir un passage d'un jour précédent.
+ */
+export function parentNotice(v, firstName, { sex = '', today = '' } = {}) {
+  const f = /^f/i.test(sex); const m = /^[mg]/i.test(sex);
+  const e = f ? 'e' : m ? '' : '·e';
+  const il = f ? 'elle' : m ? 'il' : 'il ou elle';
+  const when = whenText(v.at, today);
+  const during = v.lesson?.trim() ? `, pendant le cours de ${v.lesson.trim()}` : '';
   const what = v.reason === 'Autre' ? v.detail : v.reason.toLowerCase();
-  if (!v.outcome) return `${firstName} a été envoyé·e au secrétariat à ${h} : ${what}. Il ou elle est pris·e en charge ; vous aurez des nouvelles ici.`;
+  if (!v.outcome) return `${firstName} a été envoyé${e} au secrétariat ${when}${during} : ${what}. ${il[0].toUpperCase()}${il.slice(1)} est pris${e} en charge ; vous aurez des nouvelles ici.`;
   const med = v.paracetamol ? ` Un Doliprane lui a été donné (${v.dose}).` : ' Aucun médicament ne lui a été donné.';
-  return `${firstName} est passé·e au secrétariat à ${h} : ${what}.${med} Suite : ${CARE_OUTCOMES[v.outcome].toLowerCase()}. Pensez à lui demander ce soir comment il ou elle se sent.`;
+  const ask = today && v.at.slice(0, 10) !== today ? `Pensez à lui demander comment ${il} se sent.` : `Pensez à lui demander ce soir comment ${il} se sent.`;
+  return `${firstName} est passé${e} au secrétariat ${when}${during} : ${what}.${med} Suite : ${CARE_OUTCOMES[v.outcome].toLowerCase()}. ${ask}`;
 }

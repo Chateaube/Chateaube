@@ -1131,6 +1131,9 @@ test('soins : élèves passés 3 fois dans le mois, message aux parents', () => 
   assert.deepEqual(frequentVisitors(visits.slice(1), '2026-10'), []);
   const m = parentNotice({ at: '2026-10-13T10:15', reason: 'Mal de tête', paracetamol: true, dose: '1 comprimé 500 mg', outcome: 'REPOS' }, 'Aina');
   assert.match(m, /Aina .* 10h15 : mal de tête\. Un Doliprane lui a été donné \(1 comprimé 500 mg\)/);
+  const y = parentNotice({ at: '2026-12-09T14:30', reason: 'Autre', detail: 'yeux qui piquent', lesson: 'chinois', outcome: 'REPOS' }, 'Mialy', { sex: 'F', today: '2026-12-10' });
+  assert.equal(y, 'Mialy est passée au secrétariat hier à 14h30, pendant le cours de chinois : yeux qui piquent. Aucun médicament ne lui a été donné. Suite : repos puis retour en classe. Pensez à lui demander comment elle se sent.');
+  assert.match(parentNotice({ at: '2026-12-07T09:00', reason: 'Fièvre', outcome: 'CLASSE' }, 'Aina', { sex: 'M', today: '2026-12-10' }), /^Aina est passé au secrétariat le lundi 7 décembre à 09h00 : fièvre\..* comment il se sent\.$/);
 });
 
 test('inventaire : casse, réparation, achat avec facture, stock et péremption', () => {

@@ -29,6 +29,9 @@ export function allergiesOf(student) {
   return loadProfiles().find((p) => profileKey(p) === student)?.health?.allergies ?? '';
 }
 const firstNameOf = (student) => loadProfiles().find((p) => profileKey(p) === student)?.firstName ?? student.split(' ').slice(1).join(' ');
+const sexOf = (student) => loadProfiles().find((p) => profileKey(p) === student)?.sex ?? '';
+/** Message aux parents, accordé et daté (un passage saisi le lendemain dit « hier »). */
+const noticeFor = (v) => parentNotice(v, firstNameOf(v.student), { sex: sexOf(v.student), today: nowIso().slice(0, 10) });
 
 export default function CareModule({ role = 'BUREAU' }) {
   // l'élève souffrant est accueilli par la vie scolaire ou par le secrétariat (les deux) ; le Doliprane,
@@ -37,7 +40,7 @@ export default function CareModule({ role = 'BUREAU' }) {
   const canMedicate = ['BUREAU', 'DIRECTION'].includes(role);
   const [visits, setVisits] = useState(loadVisits);
   const [inv, setInv] = useState(loadInventory);
-  const blank = { student: '', reason: '', detail: '', paracetamol: false, dose: '1 comprimé 500 mg', outcome: '', at: NOW, products: {} };
+  const blank = { student: '', reason: '', detail: '', paracetamol: false, dose: '1 comprimé 500 mg', outcome: '', at: nowIso().slice(0, 16), lesson: '', products: {} };
   const who = role === 'DIRECTION' ? me('DIRECTION') : role === 'VIE_SCOLAIRE' ? meLabel('VIE_SCOLAIRE') : me('BUREAU');
   const kit = inv.filter((i) => i.cat === 'Trousse de secours' && !i.paracetamol);
   const [d, setD] = useState(blank);
@@ -58,7 +61,7 @@ export default function CareModule({ role = 'BUREAU' }) {
     if (errors.length) return;
     const used = Object.entries(d.products ?? {}).filter(([, n]) => n > 0);
     for (const [id, n] of used) { const it = inv.find((i) => i.id === id); if (n > usable(it)) { setMsg(`Plus assez de « ${it.name} » dans la trousse (${usable(it)} restant).`); return; } }
-    const v = { ...d, id: `c${Date.now()}`, by: who, products: used.map(([id, n]) => ({ name: inv.find((i) => i.id === id).name, n })), notice: parentNotice(d, firstNameOf(d.student)) };
+    const v = { ...d, id: `c${Date.now()}`, by: who, products: used.map(([id, n]) => ({ name: inv.find((i) => i.id === id).name, n })), notice: noticeFor(d) };
     const next = [v, ...visits.filter((x) => x.id !== pending)]; setVisits(next); saveVisits(next); setPending(null);
     const note = `${sn(d.student)} (${d.reason === 'Autre' ? d.detail : d.reason.toLowerCase()})`;
     const nextInv = inv.map((i) => {
@@ -123,6 +126,11 @@ export default function CareModule({ role = 'BUREAU' }) {
             <div className="space-y-2 text-sm">
               <ClassStudentPicker value={d.student} onChange={(student) => setD({ ...d, student, paracetamol: false })} />
               {d.student && <p className={`rounded-md px-2 py-1.5 text-xs ${allergies && !/^aucune$/i.test(allergies.trim()) ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600'}`}>Allergies (fiche signalétique) : {allergies || 'non renseignées'}</p>}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-xs text-slate-600">Jour<input type="date" max={nowIso().slice(0, 10)} value={d.at.slice(0, 10)} onChange={(e) => e.target.value && setD({ ...d, at: `${e.target.value}T${d.at.slice(11, 16)}` })} className={`mt-1 w-full ${inputCls}`} /></label>
+                <label className="block text-xs text-slate-600">Heure<input type="time" value={d.at.slice(11, 16)} onChange={(e) => e.target.value && setD({ ...d, at: `${d.at.slice(0, 10)}T${e.target.value}` })} className={`mt-1 w-full ${inputCls}`} /></label>
+              </div>
+              <label className="block text-xs text-slate-600">Pendant le cours de (facultatif)<input value={d.lesson ?? ''} onChange={(e) => setD({ ...d, lesson: e.target.value })} placeholder="ex. chinois" className={`mt-1 w-full ${inputCls}`} /></label>
               <label className="block text-xs text-slate-600">Motif
                 <select value={d.reason} onChange={(e) => setD({ ...d, reason: e.target.value })} className={`mt-1 w-full ${inputCls}`}><option value="">Choisir…</option>{CARE_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
               </label>
@@ -141,7 +149,7 @@ export default function CareModule({ role = 'BUREAU' }) {
                 <select value={d.outcome} onChange={(e) => setD({ ...d, outcome: e.target.value })} className={`mt-1 w-full ${inputCls}`}><option value="">Choisir…</option>{Object.entries(CARE_OUTCOMES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
               </label>
               {d.outcome === 'SORTIE' && <p className="text-[11px] text-slate-500">Enregistrez aussi la sortie dans Vie scolaire → Sorties anticipées (un mineur ne part qu'avec un adulte).</p>}
-              {d.student && d.reason && d.outcome && <p className="rounded-md bg-navy-50 p-2 text-xs text-navy-900">Message aux parents : {parentNotice(d, firstNameOf(d.student))}</p>}
+              {d.student && d.reason && d.outcome && <p className="rounded-md bg-navy-50 p-2 text-xs text-navy-900">Message aux parents : {noticeFor(d)}</p>}
               {tried && errors.length > 0 && <ul className="rounded-md bg-red-50 p-2 text-xs text-red-800">{errors.map((e) => <li key={e}>· {e}</li>)}</ul>}
               <Button className="w-full" onClick={save}>Enregistrer et prévenir les parents</Button>
             </div>
