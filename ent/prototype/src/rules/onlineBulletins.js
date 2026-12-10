@@ -3,7 +3,7 @@ import { officialLabel } from './officialLabels.js';
 // matières de ses professeurs (spécialités comprises), avec moyenne (bonus / malus des devoirs compris),
 // moyenne de la classe, appréciation, compétences du bulletin. L'Enseignement scientifique, partagé entre deux
 // professeurs, fait une seule ligne (moyenne 50/50). Moyenne générale : moyenne simple des matières.
-import { studentAverage, generalAverage, classStats, BONUS_ENABLED } from './grading.js';
+import { studentAverage, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
 import { combineTeachers, classLine } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { formatDateFr } from './calendar.js';
@@ -67,7 +67,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   const perStudent = inClass.map((st) => ({ st, rows: subjects.map((sub) => rowFor(sub, nameOf(st))).filter(Boolean) }));
   // moyennes de la classe par matière
   const classAvg = Object.fromEntries(subjects.map((sub) => [sub, classStats(perStudent.map((p) => p.rows.find((r) => r.label === sub)?.avg).filter((v) => v != null)).avg ?? null]));
-  const generals = perStudent.map((p) => generalAverage(p.rows.map((r) => ({ inAverage: true, coef: 1, avg: r.avg }))));
+  const generals = perStudent.map((p) => generalAverage(p.rows.map((r) => ({ inAverage: inGeneral(r.label), coef: 1, avg: r.avg }))));
   const classGeneral = classStats(generals.filter((g) => g != null)).avg ?? null;
   return perStudent.map(({ st, rows }, i) => ({
     // élève : nom complet (nom juridique) ; professeurs : prénom seulement

@@ -1,14 +1,7 @@
 import { fetchRoster } from '../online/roster.js';
 import { termGrades, subjectAverage } from '../termGrades.js';
 import { absenceTotals } from '../rules/absenceCarry.js';
-import { countedFor } from '../rules/absenceTicket.js';
-import { loadAttendance } from '../attendanceStore.js';
-import { bulletinTermAt } from '../rules/terms.js';
-// absences du bulletin : 1er trimestre = reprise du relevé papier ; ensuite = ce qui est saisi dans l'ENT ce trimestre-là
-const termAbsences = (name) => {
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
-  return t.id === 'T1' ? absenceTotals(name) : absenceTotals(name, countedFor(name, loadAttendance(), t), { students: {} });
-};
+import { termAbsences } from '../absencesNow.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, StudentSelect } from './ui.jsx';
 import { BulletinSheet } from './Bulletin.jsx';

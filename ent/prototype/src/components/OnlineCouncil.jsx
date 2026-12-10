@@ -14,6 +14,7 @@ import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import CouncilOrientation from './CouncilOrientation.jsx';
+import CouncilBooklet from './CouncilBooklet.jsx';
 import { setSheetOwner } from './OrientationSheet.jsx';
 import { studentLabel as sn } from '../studentNames.js';
 import { termCarnets } from '../termView.js';
@@ -101,6 +102,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
+          <Button onClick={() => printOnly('.council-booklet', 'size: A4 portrait; margin: 10mm;', `Livret de bord — ${cls} — ${TERM.label}`)}>Imprimer le livret de bord</Button>
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
         </div>
       </div>
@@ -233,6 +235,7 @@ export default function OnlineCouncil({ settings, role, go }) {
 
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
+      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} />
       <div className="council-print hidden">
         <h2 style={{ fontWeight: 700, marginBottom: 6 }}>Conseil de classe — {cls} — {TERM.label}</h2>
         <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9 }}>

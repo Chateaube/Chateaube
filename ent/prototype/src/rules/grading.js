@@ -62,6 +62,11 @@ export function termValidation(evaluations, students, grades, min) {
   return { ok: missing === 0 && pending.length === 0 && empty.length === 0, missing, pending, empty, below };
 }
 
+// Hors moyenne générale (choix de l'école, comme les Paramètres : AP, MUS, VDC) : arts plastiques, musique,
+// vie de classe, et le parcours d'ouverture (appréciation seulement).
+export const NOT_IN_GENERAL = /arts? plastiques?|musique|vie de classe|parcours d.?ouverture/i;
+export const inGeneral = (label) => !NOT_IN_GENERAL.test(String(label ?? ''));
+
 /** Statistiques de classe sur une liste de moyennes. */
 export function classStats(values) {
   const v = values.filter((x) => x !== null && x !== undefined);
