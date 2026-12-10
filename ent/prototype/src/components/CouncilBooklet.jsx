@@ -13,7 +13,7 @@ import { sheetKind } from '../rules/orientationSheet.js';
 import { loadSheets } from './OrientationSheet.jsx';
 import { summary as orientationSummary } from './CouncilOrientation.jsx';
 import { loadMockExams } from '../mockExamStore.js';
-import { EXAMS, isBac, examResult, partMark, blancPartsFor, situationOf } from '../rules/mockExam.js';
+import { EXAMS, isBac, examResult, partMark, blancPartsFor, situationOf, bacKindOf, dispensedOf } from '../rules/mockExam.js';
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 // Livret de bord du conseil de classe (pour la cheffe d'établissement), imprimé en A4 portrait, en couleurs :
@@ -52,11 +52,40 @@ function lifeOf() {
 }
 
 const BAC_SHORT = { PHI: 'Philo', SPE1: 'Spé 1', SPE2: 'Spé 2', GO: 'Grand oral', LVA: 'LVA', LVB: 'LVB', MSGN: 'MSGN', DE: 'Droit-éco', MA: 'Math' };
+const FIRST_SHORT = { FR_E: 'Fra écrit', FR_O: 'Fra oral', MA_EA: 'Math anticipées', SPE_AB: 'Spé abandonnée', SGN: 'SGN', MA: 'Math', HG: 'H-G', EMC: 'EMC', ES: 'ES', LVA: 'LVA', LVB: 'LVB' };
 const SPE_NAMES = { MATHS: 'Math', PC: 'PC', SVT: 'SVT', SES: 'SES' };
+/** Terminale : relevé officiel des épreuves de 1re (épreuves anticipées et de fin de 1re), saisi dans Examens blancs. */
+function FirstResultsGrid({ cls, rows, printName = (n) => n }) {
+  if (!/^(Terminale|Tle)/i.test(cls)) return null;
+  const data = loadMockExams(); const kind = bacKindOf(cls); const first = EXAMS[EXAMS[kind].first];
+  const keyOf = (name) => Object.keys(data.official ?? {}).find((k) => fold(k) === fold(name));
+  return (
+    <>
+      <H2>Relevé des notes du bac de 1re</H2>
+      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 8 }}>
+        <thead><tr style={{ background: NAVY, color: '#fff' }}>{['Élève', ...first.parts.map((p) => `${FIRST_SHORT[p.id] ?? shortLabel(p.label)} (${p.coef})`), 'Moyenne'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => {
+          const k = keyOf(r.name); const m = k ? data.official[k] : null;
+          const out = dispensedOf(situationOf(data.situations, k));
+          const res = m ? examResult(first.parts.filter((p) => !out.includes(p.id)), m) : null;
+          return (
+            <tr key={r.name} style={{ background: i % 2 ? '#f8fafc' : '#fff' }}>
+              <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap' }}>{printName(r.name)}</td>
+              {first.parts.map((p) => { const v = m && !out.includes(p.id) ? partMark(p, m) : null; return <td key={p.id} style={{ ...td, ...shade(v == null ? null : Number(v)) }}>{out.includes(p.id) ? 'disp.' : v == null ? '' : fmtAvg(Number(v))}</td>; })}
+              <td style={{ ...td, fontWeight: 700, ...shade(res?.average) }}>{res?.average == null ? (m ? '' : 'non saisi') : fmtAvg(res.average)}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
+}
+
 /** Terminale : grille du dernier bac blanc de la classe (notes par épreuve, moyenne sur les coefficients). */
 function BacBlancGrid({ cls, rows, specs = {}, printName = (n) => n }) {
   const data = loadMockExams();
-  const s = (data.sessions ?? []).filter((x) => x.cls === cls && isBac(x.kind)).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
+  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const s = (data.sessions ?? []).filter((x) => x.cls === cls && isBac(x.kind) && (!x.date || (x.date >= t.start && x.date <= t.stop))).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
   if (!s) return null;
   // spécialités : une colonne par spécialité suivie dans la classe (Math, PC, SVT…) au lieu de « Spé 1 / Spé 2 »
   const speCodes = [...new Set(rows.flatMap((r) => (specs[r.name] ?? []).slice(0, 2)))].sort((a, b) => Object.keys(SPE_NAMES).indexOf(a) - Object.keys(SPE_NAMES).indexOf(b));
@@ -166,11 +195,12 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
         <H2>La classe en un coup d'œil</H2>
         <ClassGrid rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} entries={entries} printName={printName} life={life} />
         <p style={{ fontSize: 7.5, color: '#475569', marginTop: 2 }}>Rouge : sous 10 · vert : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale (arts plastiques, musique, LV3, vie de classe, parcours d'ouverture) · Abs. : demi-journées d'absence (en rouge : 4 non justifiées ou plus).</p>
+        <FirstResultsGrid cls={cls} rows={rows} printName={printName} />
         <BacBlancGrid cls={cls} rows={rows} specs={specs} printName={printName} />
         <div>
           <div style={{ flex: 1 }}>
             <H2>Bilan de la classe</H2>
-            <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, height: 70, background: 'repeating-linear-gradient(#fff 0 17px, #e2e8f0 17px 18px)' }} />
+            <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, height: 120, background: 'repeating-linear-gradient(#fff 0 23px, #cbd5e1 23px 24px)' }} />
           </div>
         </div>
       </section>
@@ -208,7 +238,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
                   {COUNCIL_DECISIONS.filter((x) => x.id).map((x) => <div key={x.id} style={{ color: decTone(x.id)[0] }}>{g.decision === x.id ? '☒' : '☐'} {x.label}</div>)}
                 </div>
               </div>
-              <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, minHeight: 84, padding: '2px 4px', marginTop: 3, background: g.status === 'VALIDEE' ? '#fff' : 'repeating-linear-gradient(#fff 0 16px, #e2e8f0 16px 17px)' }}>
+              <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, minHeight: g.status === 'VALIDEE' ? 40 : 120, padding: '2px 4px', marginTop: 3, background: g.status === 'VALIDEE' ? '#fff' : 'repeating-linear-gradient(#fff 0 23px, #cbd5e1 23px 24px)' }}>
                 <span style={{ fontSize: 7.5, color: '#64748b' }}>Appréciation générale</span>
                 {g.status === 'VALIDEE' ? <p style={{ fontSize: 9.5 }}>{g.text}</p> : g.text ? <p style={{ color: '#64748b' }}>(brouillon) {g.text}</p> : null}
               </div>
