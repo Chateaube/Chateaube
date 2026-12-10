@@ -2,7 +2,8 @@ import { siteName } from '../site.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat } from './ui.jsx';
-import { TIMETABLE } from '../data/timetable.js';
+import { loadTimetable } from '../timetableStore.js';
+const TIMETABLE_ = () => loadTimetable() ?? [];
 import { STAFF } from '../data/people.js';
 import { WORK_KINDS, teacherHours, absenceErrors, sessionsToSupervise, slotHours, grantNoWork, latenessBalance } from '../rules/teachingHours.js';
 import { loadTeacherAbsences, saveTeacherAbsences, loadLateness, saveLateness } from '../absencesStore.js';
@@ -26,7 +27,10 @@ const PERIODS = Object.fromEntries([
 const inputCls = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
 const h = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} h`;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const teachersInTimetable = [...new Set(TIMETABLE.map((s) => s.teacherId))].map((id) => STAFF.find((x) => x.id === id)).filter(Boolean);
+// professeurs de l'emploi du temps : fiche du personnel (par identifiant ou par nom) ; l'emploi du temps importé
+// donne directement le nom du professeur
+const teachersInTimetable = () => [...new Set(TIMETABLE_().map((s) => s.teacherId))].filter((id) => id && !/^à désigner$/i.test(id))
+  .map((id) => STAFF.find((x) => x.id === id || x.name === id) ?? { id, name: id }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 const nameOf = (id) => STAFF.find((x) => x.id === id)?.name ?? id;
 const WORK_TONE = { DEVOIR: 'green', ACTIVITE: 'green', NON_REQUIS: 'slate', AUCUN: 'red' };
 
@@ -34,12 +38,12 @@ function AbsenceForm({ teacherId: fixed, onSave, declaredBy, role }) {
   const [a, setA] = useState({ teacherId: fixed ?? '', date: TODAY, slotIds: [], reason: '', work: 'DEVOIR', workText: '', file: null });
   const [tried, setTried] = useState(false);
   const wd = new Date(`${a.date}T12:00:00Z`).getUTCDay() || 7;
-  const slots = TIMETABLE.filter((s) => s.teacherId === a.teacherId && s.weekday === wd);
+  const slots = TIMETABLE_().filter((s) => s.teacherId === a.teacherId && s.weekday === wd);
   const errors = absenceErrors({ ...a, declaredRole: role });
   return (
     <Card title="Déclarer une absence" subtitle="Le professeur laisse un devoir ou une activité pour chaque séance : la vie scolaire surveille et distribue le travail">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {!fixed && <label className="text-xs text-slate-600">Professeur<select value={a.teacherId} onChange={(e) => setA({ ...a, teacherId: e.target.value, slotIds: [] })} className={`mt-1 w-full ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+        {!fixed && <label className="text-xs text-slate-600">Professeur<select value={a.teacherId} onChange={(e) => setA({ ...a, teacherId: e.target.value, slotIds: [] })} className={`mt-1 w-full ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
         <label className="text-xs text-slate-600">Date<input type="date" value={a.date} onChange={(e) => setA({ ...a, date: e.target.value, slotIds: [] })} className={`mt-1 w-full ${inputCls}`} /></label>
         <label className="text-xs text-slate-600">Motif<input value={a.reason} onChange={(e) => setA({ ...a, reason: e.target.value })} placeholder="ex. rendez-vous médical" className={`mt-1 w-full ${inputCls}`} /></label>
       </div>
@@ -82,7 +86,7 @@ function AbsenceList({ absences, title, subtitle, role, onGrant }) {
       {absences.length === 0 && <p className="text-sm text-slate-500">Aucune.</p>}
       <ul className="divide-y divide-slate-100 text-sm">
         {absences.map((a) => {
-          const slots = a.slotIds.map((id) => TIMETABLE.find((s) => s.id === id)).filter(Boolean);
+          const slots = a.slotIds.map((id) => TIMETABLE_().find((s) => s.id === id)).filter(Boolean);
           return (
             <li key={a.id} className="py-2.5">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -119,9 +123,9 @@ export default function TeachingHours({ role, settings }) {
   const [pointage, setPointage] = useState({ teacherId: '', date: TODAY, minutes: 5 });
   const [makeup, setMakeup] = useState({ teacherId: '', date: TODAY, note: '' });
   const canPoint = ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'].includes(role);
-  const rows = useMemo(() => teachersInTimetable.filter((t) => !isTeacher || t.id === ME)
-    .map((t) => ({ t, ...teacherHours(t.id, TIMETABLE, absences, { from, to, today: TODAY, settings }) })), [absences, from, to, isTeacher, settings]);
-  const toSupervise = sessionsToSupervise(absences, TIMETABLE, TODAY);
+  const rows = useMemo(() => teachersInTimetable().filter((t) => !isTeacher || t.id === ME)
+    .map((t) => ({ t, ...teacherHours(t.id, TIMETABLE_(), absences, { from, to, today: TODAY, settings }) })), [absences, from, to, isTeacher, settings]);
+  const toSupervise = sessionsToSupervise(absences, TIMETABLE_(), TODAY);
   const declaredBy = isTeacher ? nameOf(ME) : { DIRECTION: 'Direction', BUREAU: 'Secrétariat', VIE_SCOLAIRE: 'CPE' }[role];
 
   return (
@@ -189,8 +193,8 @@ export default function TeachingHours({ role, settings }) {
             </table>
           </div>
           {isTeacher
-            ? <p className="mt-2 text-xs text-slate-600">« Fait » vient de vos appels validés. Par semaine : {h(TIMETABLE.filter((s) => s.teacherId === ME).reduce((x, s) => x + slotHours(s), 0))}.</p>
-            : <p className="mt-2 text-xs text-slate-600">« Fait » vient des appels validés ; les heures faites servent à la paie des vacataires (Caisse › Salaires). Par semaine : {teachersInTimetable.map((t) => `${t.name.split(' ')[0]} ${h(TIMETABLE.filter((s) => s.teacherId === t.id).reduce((x, s) => x + slotHours(s), 0))}`).join(' · ')}.</p>}
+            ? <p className="mt-2 text-xs text-slate-600">« Fait » vient de vos appels validés. Par semaine : {h(TIMETABLE_().filter((s) => s.teacherId === ME).reduce((x, s) => x + slotHours(s), 0))}.</p>
+            : <p className="mt-2 text-xs text-slate-600">« Fait » vient des appels validés ; les heures faites servent à la paie des vacataires (Caisse › Salaires). Par semaine : {teachersInTimetable().map((t) => `${t.name.split(' ')[0]} ${h(TIMETABLE_().filter((s) => s.teacherId === t.id).reduce((x, s) => x + slotHours(s), 0))}`).join(' · ')}.</p>}
         </Card>
       )}
 
@@ -198,13 +202,13 @@ export default function TeachingHours({ role, settings }) {
         <Card title="Retards des professeurs" subtitle="Pointage par la vie scolaire ou le secrétariat ; à partir d'une heure de retard cumulée (5, 10, 15 minutes…), l'heure est à rattraper">
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="flex flex-wrap items-end gap-2">
-              <label className="text-xs text-slate-600">Professeur<select value={pointage.teacherId} onChange={(e) => setPointage({ ...pointage, teacherId: e.target.value })} className={`mt-1 block ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <label className="text-xs text-slate-600">Professeur<select value={pointage.teacherId} onChange={(e) => setPointage({ ...pointage, teacherId: e.target.value })} className={`mt-1 block ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
               <label className="text-xs text-slate-600">Date<input type="date" value={pointage.date} onChange={(e) => setPointage({ ...pointage, date: e.target.value })} className={`mt-1 block ${inputCls}`} /></label>
               <label className="text-xs text-slate-600">Retard<select value={pointage.minutes} onChange={(e) => setPointage({ ...pointage, minutes: Number(e.target.value) })} className={`mt-1 block ${inputCls}`}>{[5, 10, 15, 20, 25, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
               <Button disabled={!pointage.teacherId} onClick={() => setLate({ ...late, lateness: [...late.lateness, { id: `l${Date.now()}`, ...pointage, by: declaredBy }] })}>Noter le retard</Button>
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <label className="text-xs text-slate-600">Heure rattrapée par<select value={makeup.teacherId} onChange={(e) => setMakeup({ ...makeup, teacherId: e.target.value })} className={`mt-1 block ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable.filter((t) => latenessBalance(t.id, late.lateness, late.makeups).toMakeUp > 0).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <label className="text-xs text-slate-600">Heure rattrapée par<select value={makeup.teacherId} onChange={(e) => setMakeup({ ...makeup, teacherId: e.target.value })} className={`mt-1 block ${inputCls}`}><option value="">Choisir…</option>{teachersInTimetable().filter((t) => latenessBalance(t.id, late.lateness, late.makeups).toMakeUp > 0).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
               <label className="text-xs text-slate-600">Le<input type="date" value={makeup.date} onChange={(e) => setMakeup({ ...makeup, date: e.target.value })} className={`mt-1 block ${inputCls}`} /></label>
               <Button variant="secondary" disabled={!makeup.teacherId} onClick={() => { setLate({ ...late, makeups: [...late.makeups, { id: `m${Date.now()}`, ...makeup, hours: 1 }] }); setMakeup({ ...makeup, teacherId: '' }); }}>Enregistrer 1 h rattrapée</Button>
             </div>

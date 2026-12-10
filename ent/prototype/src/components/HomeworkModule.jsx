@@ -6,7 +6,8 @@ import { SERVICES } from '../data/grades.js';
 import { formatDateFr } from '../rules/calendar.js';
 import { takeIntent } from '../navIntent.js';
 import { useDraft } from '../draftStore.js';
-import { TIMETABLE } from '../data/timetable.js';
+import { loadTimetable } from '../timetableStore.js';
+const TIMETABLE_ = () => loadTimetable() ?? [];
 import { DocumentInput, DocumentThumb } from './PhotoInput.jsx';
 import { usePersistent } from '../persist.js';
 import { today } from '../clock.js';
@@ -22,7 +23,7 @@ const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 const short = (iso) => cap(formatDateFr(iso).replace(/ \d{4}$/, ''));
 /** Séances de la classe dans cette matière (emploi du temps), dans une fenêtre de jours autour d'une date. */
 export function sessionDates(cls, subject, from, days) {
-  const slots = TIMETABLE.filter((s) => s.cls === cls && s.subject === subject);
+  const slots = TIMETABLE_().filter((s) => s.cls === cls && s.subject === subject);
   const out = [];
   for (let k = 0; Math.abs(k) <= Math.abs(days); k += Math.sign(days) || 1) {
     const d = shift(from, k);

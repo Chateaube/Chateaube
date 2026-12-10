@@ -8,7 +8,7 @@ import { loadRequests } from '../requestsStore.js';
 import { loadPassport } from './PassportTab.jsx';
 import { MEASURES_LOG } from '../data/schoollife.js';
 import { SCHOOL_EVENTS } from '../data/events.js';
-import { TEACHER_ABSENCES } from '../data/timetable.js';
+import { loadTeacherAbsences } from '../absencesStore.js';
 import { STAFF } from '../data/people.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { closuresAsEvents } from '../rules/agenda.js';
@@ -82,7 +82,7 @@ export function UpcomingCard({ settings = DEFAULT_SETTINGS, go, max = 5 }) {
     ...SCHOOL_EVENTS.map((e) => ({ ...e, tone: 'navy' })),
     ...closuresAsEvents(settings.calendar).map((e) => ({ ...e, tone: 'amber' })),
     ...upcomingColleSessions(loadPassport().colles, TODAY, 21).map((c) => ({ id: `colle-${c.day}`, date: c.day, start: c.from, title: `Colles : ${c.students} élève${c.students > 1 ? 's' : ''}`, tone: 'violet', to: 'vs' })),
-    ...TEACHER_ABSENCES.map((a) => ({ id: `abs-${a.id}`, date: a.date, allDay: true, title: `Absence de ${teacher(a.teacherId)}`, tone: 'red', to: 'hours' })),
+    ...loadTeacherAbsences().map((a) => ({ id: `abs-${a.id}`, date: a.date, allDay: true, title: `Absence de ${teacher(a.teacherId)}`, tone: 'red', to: 'hours' })),
   ];
   const all = upcoming(events, TODAY, 21);
   const list = all.slice(0, max); // court : le reste est dans l'agenda

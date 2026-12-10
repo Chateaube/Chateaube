@@ -10,7 +10,8 @@ import QuickEntry from './QuickEntry.jsx';
 import { loadObjects } from '../objectsStore.js';
 import { loadTeacherAbsences } from '../absencesStore.js';
 import { sessionsToSupervise } from '../rules/teachingHours.js';
-import { TIMETABLE } from '../data/timetable.js';
+import { loadTimetable } from '../timetableStore.js';
+const TIMETABLE_ = () => loadTimetable() ?? [];
 import { STAFF } from '../data/people.js';
 import { setIntent } from '../navIntent.js';
 import { me } from '../identity.js';
@@ -21,7 +22,7 @@ import { studentLabel as sn } from '../studentNames.js';
 export default function CpeHome({ go, account }) {
   const notes = notificationsFor('VIE_SCOLAIRE', { account });
   const day = [...notes.urgent.map((n) => ({ ...n, urgent: true })), ...notes.todo.filter((n) => n.id !== 'tasks')];
-  const toSupervise = sessionsToSupervise(loadTeacherAbsences(), TIMETABLE, TODAY).filter((x) => x.date === TODAY);
+  const toSupervise = sessionsToSupervise(loadTeacherAbsences(), TIMETABLE_(), TODAY).filter((x) => x.date === TODAY);
   const objects = loadObjects().filter((p) => p.action !== 'AVERTISSEMENT' && !p.returned);
   const teacher = (id) => STAFF.find((s) => s.id === id)?.name ?? id;
   const open = (to, intent) => { if (intent) setIntent(to, intent); go?.(to); };

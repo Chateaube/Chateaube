@@ -1,4 +1,4 @@
-import { liveArray, demoOr } from '../demoData.js';
+import { liveArray, demoOr, storedArray } from '../demoData.js';
 // Données de démonstration — personnel et portails (noms FICTIFS).
 
 export const POSTES = [
@@ -86,4 +86,5 @@ export const PARENT = {
   ],
 };
 
-export const STAFF = liveArray(() => demoOr(DEMO_STAFF, [])); // exemples ; vide en ligne ou avec les vraies données
+// personnel enregistré (Personnel, partagé avec l'équipe), sinon les exemples
+export const STAFF = storedArray('ent-s-personnel', () => demoOr(DEMO_STAFF, []));
