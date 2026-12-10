@@ -19,7 +19,6 @@ const COLS = [['justified', 'Absences justifiées (1/2 j)'], ['unjustified', 'Ab
 export default function AbsenceCarryTab({ readOnly = false }) {
   const [carry, setCarry] = usePersistent(CARRY_KEY, { until: '', students: {} });
   const [releve, setReleve] = usePersistent(RELEVE_KEY, { students: {} });
-  const [open, setOpen] = useState(null); // élève dont on affiche le détail du relevé
   const profiles = useMemo(() => loadProfiles(), []);
   const classes = ORDER.filter((c) => profiles.some((p) => p.cls === c));
   const [cls, setCls] = useState(classes[0] ?? '');
@@ -92,12 +91,12 @@ export default function AbsenceCarryTab({ readOnly = false }) {
         <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           <p className="font-medium">{releve.unmatched.length} nom{releve.unmatched.length > 1 ? 's' : ''} du relevé non retrouvé{releve.unmatched.length > 1 ? 's' : ''} dans la liste des élèves : leurs absences et retards ne sont pas comptés.</p>
           <p className="mt-1">{releve.unmatched.join(' · ')}</p>
-          <p className="mt-1 text-xs">Corrigez l'orthographe dans le relevé Excel (nom et prénom comme dans l'ENT), puis réimportez-le.</p>
+          <p className="mt-1 text-xs">Corrigez l'orthographe dans le relevé Excel (nom et prénom comme dans l'ENT), puis réimportez-le. Le détail ligne par ligne est dans « Absences &amp; retards ».</p>
         </div>
       )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
-          <thead><tr className="border-b text-left text-xs text-slate-500"><th className="py-2 pr-2">Élève</th>{COLS.map(([k, l]) => <th key={k} className="px-2 text-center">{l}</th>)}<th className="px-2 text-center">Relevé</th></tr></thead>
+          <thead><tr className="border-b text-left text-xs text-slate-500"><th className="py-2 pr-2">Élève</th>{COLS.map(([k, l]) => <th key={k} className="px-2 text-center">{l}</th>)}</tr></thead>
           <tbody>
             {list.map((p) => {
               const name = `${p.lastName} ${p.firstName}`;
@@ -111,17 +110,7 @@ export default function AbsenceCarryTab({ readOnly = false }) {
                         className="w-16 rounded-md border border-slate-300 px-2 py-1 text-center tabular-nums" />
                     </td>
                   ))}
-                  <td className="px-2 text-center">{(releve?.students?.[name] ?? []).length
-                    ? <button type="button" onClick={() => setOpen(open === name ? null : name)} className="text-xs font-medium text-navy-700 underline">{(releve.students[name]).length} ligne{releve.students[name].length > 1 ? 's' : ''}</button>
-                    : <span className="text-xs text-slate-400">aucune</span>}</td>
                 </tr>
-                {open === name && (
-                  <tr className="bg-slate-50"><td colSpan={COLS.length + 2} className="px-3 py-2">
-                    <ul className="space-y-0.5 text-xs text-slate-700">{[...releve.students[name]].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((e, i) => (
-                      <li key={i}>{e.date ? e.date.split('-').reverse().join('/') : 'date non notée'}{e.to ? ` au ${e.to.split('-').reverse().join('/')}` : ''} · {e.eval ? `absent(e) à une évaluation${typeof e.eval === 'string' ? ` (${e.eval})` : ''}` : e.late ? 'retard' : 'absence'}{e.part ? ` · ${e.part}` : ''}{e.hours?.length ? ` · ${e.hours.map(([a, b]) => `${a}–${b}`).join(', ')}` : ''} · <span className={e.justified ? 'text-emerald-700' : 'text-red-700'}>{e.justified ? 'justifié' : 'non justifié'}</span></li>
-                    ))}</ul>
-                  </td></tr>
-                )}
                 </React.Fragment>
               );
             })}
