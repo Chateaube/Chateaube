@@ -1,7 +1,13 @@
 import { termGrades, subjectAverage } from '../termGrades.js';
 import { todayFr } from '../clock.js';
 import { takeIntent } from '../navIntent.js';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ONLINE } from '../online/client.js';
+import { fetchDocs } from '../online/docs.js';
+import { fetchRoster, servicesFor } from '../online/roster.js';
+import { termCarnets } from '../termView.js';
+import { buildCouncil, rosterClasses, shortLabel } from '../rules/onlineCouncil.js';
+import { inGeneral } from '../rules/grading.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { TERM, GRADES, CLASS_SUBJECTS, OTHER_AVERAGES } from '../data/grades.js';
 import { myServices } from '../gradebookStore.js';
@@ -141,7 +147,99 @@ export function DetailSheet({ cls, service, sheet }) {
 
 const CLASSES = ['1re STMG', 'Terminale Générale', 'Terminale STMG', '1re Générale'];
 
-export default function GradeSheets({ settings, role }) {
+export default function GradeSheets(props) {
+  // Direction et secrétariat en ligne : grilles tirées des carnets des professeurs (les vraies notes)
+  if (ONLINE && props.role !== 'ENSEIGNANT') return <OnlineGradeSheets {...props} />;
+  return <DemoGradeSheets {...props} />;
+}
+
+/** Grilles de toutes les classes à partir des carnets envoyés par les professeurs (comme le conseil de classe). */
+function OnlineGradeSheets({ settings }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const [cls, setCls] = useState(null);
+  const [view, setView] = useState('AVG');
+  const [hidden, setHidden] = useState([]);
+  const load = () => {
+    setErr('');
+    Promise.all([fetchDocs('CARNET'), fetchRoster()]).then(([carnets, roster]) => {
+      const r = roster?.value ?? null;
+      setData({ carnets: Object.fromEntries(termCarnets(carnets).map((c) => [c.owner, c.value])), roster: r });
+      setCls((c) => c ?? rosterClasses(r)[0] ?? null);
+    }, (e) => setErr(e.message));
+  };
+  useEffect(load, []);
+  const council = useMemo(() => (data && cls ? buildCouncil({ cls, roster: data.roster, carnets: data.carnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null), [data, cls, settings]);
+  if (err) return <Card title="Grilles de notes"><p className="text-sm text-red-800">Les notes n'ont pas pu être lues ({err}). Vérifiez la connexion.</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
+  if (!data) return <Card title="Grilles de notes"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
+  if (!data.roster || !cls) return <Card title="Grilles de notes"><p className="text-sm text-slate-700">Les classes n'ont pas encore été envoyées aux professeurs (Notes reçues › Envoyer les classes).</p></Card>;
+  const classes = rosterClasses(data.roster);
+  const subjects = council.subjects.map((label) => ({ id: label, label, short: shortLabel(label), inAverage: inGeneral(label), coef: 1 }));
+  const sheetAll = averagesSheet({ subjects, rows: council.rows.map((r) => ({ name: r.name, avgs: r.avgs })) });
+  // détail : une grille par professeur et par matière de la classe, avec ses devoirs
+  const details = Object.keys(data.roster.services ?? {}).flatMap((tid) => servicesFor(data.roster, tid).filter((sv) => sv.cls === cls).map((sv) => {
+    const c = data.carnets[tid] ?? {};
+    return { key: `${tid}|${sv.id}`, subject: sv.subject, teacher: data.roster.names?.[tid] ?? '', service: sv, evaluations: c.evaluations?.[sv.id] ?? [], grades: c.grades?.[sv.id] ?? {} };
+  })).filter((d) => d.evaluations.length).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));
+  const views = [['AVG', 'Moyennes de toutes les matières'], ...details.map((d) => [d.key, `${d.subject}${details.filter((x) => x.subject === d.subject).length > 1 ? ` (${d.teacher})` : ''} — détail des évaluations`])];
+  const current = views.some(([v]) => v === view) ? view : 'AVG';
+  const detail = details.find((d) => d.key === current);
+  const sheetDetail = detail ? detailSheet({ evaluations: detail.evaluations, students: detail.service.students ?? [], grades: detail.grades }) : null;
+  const shownSubjects = subjects.filter((s) => !hidden.includes(s.id));
+  const showRank = isFinalTerm(TERM);
+  const docTitle = detail ? `Grille de notes — ${detail.subject} — ${cls} — ${TERM.label}` : `Grille des moyennes — ${cls} — ${TERM.label}`;
+  const slug = `${cls}-${detail ? detail.subject : 'moyennes'}`.replace(/\s+/g, '-');
+  const exportExcel = () => {
+    const info = [`${cls} · ${TERM.label} · édité le ${EDITED}`];
+    const sheet = detail
+      ? { name: detail.subject.slice(0, 31), ...detailRows({ title: `Grille de notes — ${detail.subject} — ${cls}`, info, sheet: sheetDetail }) }
+      : { name: 'Moyennes', ...averagesRows({ title: `Grille des moyennes — ${cls}`, info, subjects: shownSubjects, sheet: sheetAll }) };
+    saveFile(`grille-${slug}.xlsx`, buildXlsx([sheet]));
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-navy-500">{TERM.label} · notes envoyées par les professeurs</p>
+          <h1 className="text-2xl font-semibold text-navy-900">Grilles de notes</h1>
+          <p className="text-sm text-slate-500">Choisissez la classe et les matières, puis imprimez (seulement le tableau, A4 paysage) ou exportez vers Excel. Les matières en italique ne comptent pas dans la moyenne générale.</p>
+        </div>
+        <span className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={load}>Actualiser</Button>
+          <Button variant="secondary" onClick={exportExcel}>Exporter (Excel)</Button>
+          <Button onClick={() => printOnly('.grade-sheet-print', 'size: A4 landscape;', docTitle)}>Imprimer</Button>
+        </span>
+      </div>
+      <Card>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-medium text-slate-600">Classe
+            <select value={cls} onChange={(e) => { setCls(e.target.value); setView('AVG'); setHidden([]); }} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm">{classes.map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+          <label className="text-xs font-medium text-slate-600">Grille
+            <select value={current} onChange={(e) => setView(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm">{views.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          </label>
+          {!council.rows.length && <Badge tone="amber">Aucun élève dans cette classe</Badge>}
+        </div>
+        {!detail && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+            <span className="font-semibold">Matières :</span>
+            {subjects.map((s) => (
+              <button key={s.id} type="button" aria-pressed={!hidden.includes(s.id)} title={s.label} onClick={() => setHidden(hidden.includes(s.id) ? hidden.filter((x) => x !== s.id) : [...hidden, s.id])}
+                className={`rounded-full px-2.5 py-0.5 font-medium ring-1 ${hidden.includes(s.id) ? 'bg-white ring-slate-300' : 'bg-navy-500 text-white ring-navy-500'}`}>{s.short}</button>
+            ))}
+          </div>
+        )}
+      </Card>
+      <div className="overflow-x-auto rounded-2xl bg-slate-100 p-4">
+        <div className="grade-sheet-print min-w-[900px] shadow-soft">
+          {detail ? <DetailSheet cls={cls} service={detail.service} sheet={sheetDetail} /> : <AveragesSheet cls={cls} subjects={shownSubjects} sheet={sheetAll} showRank={showRank} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DemoGradeSheets({ settings, role }) {
   // un enseignant ne voit que les grilles de ses propres matières (détail des évaluations)
   const isTeacher = role === 'ENSEIGNANT';
   // classes et devoirs du professeur (en ligne : ses classes et son carnet sur le serveur)
