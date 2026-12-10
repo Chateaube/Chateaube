@@ -1,3 +1,4 @@
+import { sl } from '../rules/officialLabels.js';
 import React, { useState } from 'react';
 import { Icon } from './ui.jsx';
 import AgendaModule from './AgendaModule.jsx';
@@ -220,7 +221,7 @@ export function StudentNotes({ notes, live = false, fresh = [] }) {
         {notes.subjects.map((x) => (
           <div key={x.subject}>
             <button type="button" aria-expanded={open === x.subject} onClick={() => setOpen(open === x.subject ? null : x.subject)} className="flex w-full items-baseline justify-between gap-2 px-4 py-2.5 text-left">
-              <span className="min-w-0 text-sm font-medium text-navy-900">{x.subject}{fresh.includes(x.subject) && <span className="ml-2 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Nouveau</span>}</span>
+              <span className="min-w-0 text-sm font-medium text-navy-900">{sl(x.subject, x.cls)}{fresh.includes(x.subject) && <span className="ml-2 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Nouveau</span>}</span>
               <span className="whitespace-nowrap text-sm"><strong className="text-navy-900">{fmt(x.avg)}</strong><span className="text-xs text-slate-500"> · classe {fmt(x.classAvg)}</span> <span aria-hidden="true" className="text-slate-400">{open === x.subject ? '▾' : '›'}</span></span>
             </button>
             {open === x.subject && (

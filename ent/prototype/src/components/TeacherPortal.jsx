@@ -1,5 +1,6 @@
 import { featureVisible } from '../features.js';
 import { ONLINE } from '../online/client.js';
+import { sl } from '../rules/officialLabels.js';
 import React from 'react';
 import { Badge, Button, Card, Icon } from './ui.jsx';
 import { TEACHER } from '../data/people.js';
@@ -49,7 +50,7 @@ function MyWeek({ slots, go }) {
             return (
               <div key={c} className="rounded-xl bg-slate-50 p-2">
                 <p className="mb-1 flex justify-between text-xs font-semibold text-navy-900"><span>{c}</span><span className="font-normal text-slate-500">{String(hours(list)).replace('.', ',')} h / semaine</span></p>
-                <ul className="space-y-1">{list.map((s) => <li key={s.id ?? `${s.weekday}${s.start}`} className="rounded-lg bg-white px-2 py-1 text-xs shadow-sm"><span className="font-semibold">{DAYS[s.weekday]}</span> · <span className="tabular-nums">{h(s.start)}–{h(s.end)}</span><span className="block text-slate-700">{s.subject}{s.room ? ` · ${s.room}` : ''}</span></li>)}</ul>
+                <ul className="space-y-1">{list.map((s) => <li key={s.id ?? `${s.weekday}${s.start}`} className="rounded-lg bg-white px-2 py-1 text-xs shadow-sm"><span className="font-semibold">{DAYS[s.weekday]}</span> · <span className="tabular-nums">{h(s.start)}–{h(s.end)}</span><span className="block text-slate-700">{sl(s.subject, s.cls)}{s.room ? ` · ${s.room}` : ''}</span></li>)}</ul>
               </div>
             );
           })}
@@ -61,7 +62,7 @@ function MyWeek({ slots, go }) {
               <p className="mb-1 text-xs font-semibold text-navy-900">{DAYS[d]}{d === todayWd && <span className="ml-1 rounded-full bg-navy-500 px-2 py-0.5 text-[10px] font-semibold text-white">Aujourd'hui</span>}</p>
               <ul className="space-y-1">
                 {slots.filter((s) => s.weekday === d).sort((a, b) => a.start.localeCompare(b.start)).map((s) => (
-                  <li key={s.id ?? `${d}${s.start}${s.cls}`} className="rounded-lg bg-white px-2 py-1 text-xs shadow-sm"><span className="font-semibold tabular-nums">{h(s.start)}–{h(s.end)}</span><span className="block text-slate-700">{s.cls} · {s.subject}{s.room ? ` · ${s.room}` : ''}</span></li>
+                  <li key={s.id ?? `${d}${s.start}${s.cls}`} className="rounded-lg bg-white px-2 py-1 text-xs shadow-sm"><span className="font-semibold tabular-nums">{h(s.start)}–{h(s.end)}</span><span className="block text-slate-700">{s.cls} · {sl(s.subject, s.cls)}{s.room ? ` · ${s.room}` : ''}</span></li>
                 ))}
                 {!slots.some((s) => s.weekday === d) && <li className="text-xs text-slate-400">—</li>}
               </ul>
@@ -110,13 +111,13 @@ export default function TeacherPortal({ go, settings, as = null }) {
 
       {appel && current && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy-900 p-5 text-white shadow-soft">
-          <div><p className="text-xs uppercase tracking-wide text-navy-200">Cours en cours</p><p className="font-display text-lg font-semibold">{current.cls} · {current.subject}</p><p className="text-sm text-navy-100">{h(current.start)}–{h(current.end)} · {current.room}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-navy-200">Cours en cours</p><p className="font-display text-lg font-semibold">{current.cls} · {sl(current.subject, current.cls)}</p><p className="text-sm text-navy-100">{h(current.start)}–{h(current.end)} · {current.room}</p></div>
           <button type="button" onClick={() => call(current)} className="min-h-[44px] rounded-xl bg-white px-5 py-3 text-base font-semibold text-navy-900 shadow hover:bg-navy-50">Faire l'appel</button>
         </div>
       )}
       {appel && forgotten.map((s) => (
         <div key={s.id} className="flex flex-col gap-2 rounded-2xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between">
-          <span><strong>Appel oublié</strong> · {s.cls} · {s.subject}, {s.date === NOW.date ? 'aujourd\'hui' : `le ${s.date.slice(8, 10)}/${s.date.slice(5, 7)}`} {h(s.start)}–{h(s.end)}</span>
+          <span><strong>Appel oublié</strong> · {s.cls} · {sl(s.subject, s.cls)}, {s.date === NOW.date ? 'aujourd\'hui' : `le ${s.date.slice(8, 10)}/${s.date.slice(5, 7)}`} {h(s.start)}–{h(s.end)}</span>
           <span className="text-xs">Appel fermé après 15 minutes : voyez la vie scolaire.</span>
         </div>
       ))}
@@ -141,7 +142,7 @@ export default function TeacherPortal({ go, settings, as = null }) {
               <li key={r.id} className="flex items-start gap-3">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                 <button type="button" onClick={() => open(r)} className="text-left text-sm text-slate-800 hover:underline">
-                  <strong>{r.cls} · {r.subject}</strong> ({t.label}) :{' '}
+                  <strong>{r.cls} · {sl(r.subject, r.cls)}</strong> ({t.label}) :{' '}
                   {[r.missingEvals && `${r.missingEvals} devoir${r.missingEvals > 1 ? 's' : ''} manquant${r.missingEvals > 1 ? 's' : ''} (${r.evals}/${r.min})`,
                     r.toWrite && `${r.toWrite} appréciation${r.toWrite > 1 ? 's' : ''} à écrire`,
                     r.toValidate && `${r.toValidate} à valider`, r.noComps && 'compétences du bulletin à renseigner'].filter(Boolean).join(' · ')}
@@ -188,7 +189,7 @@ export default function TeacherPortal({ go, settings, as = null }) {
                 <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-3">
                   <div className="w-28 shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-navy-900">{h(s.start)}–{h(s.end)}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-slate-900">{s.cls} · {s.subject}</p>
+                    <p className="font-medium text-slate-900">{s.cls} · {sl(s.subject, s.cls)}</p>
                     <p className="text-xs text-slate-600">{s.room}{booking(s) && ` · ${booking(s)} réservé`}</p>
                   </div>
                   {!ONLINE && <Badge tone={STATE_UI[st][0]}>{STATE_UI[st][1]}</Badge>}

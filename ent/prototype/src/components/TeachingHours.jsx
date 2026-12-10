@@ -1,4 +1,5 @@
 import { siteName } from '../site.js';
+import { sl } from '../rules/officialLabels.js';
 import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { TIMETABLE } from '../data/timetable.js';
@@ -49,7 +50,7 @@ function AbsenceForm({ teacherId: fixed, onSave, declaredBy, role }) {
           {slots.map((s) => {
             const on = a.slotIds.includes(s.id);
             return <button key={s.id} type="button" aria-pressed={on} onClick={() => setA({ ...a, slotIds: on ? a.slotIds.filter((x) => x !== s.id) : [...a.slotIds, s.id] })}
-              className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${on ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-600 ring-slate-300'}`}>{s.start.replace(':', 'h')}–{s.end.replace(':', 'h')} · {s.cls} · {s.subject}</button>;
+              className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${on ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-600 ring-slate-300'}`}>{s.start.replace(':', 'h')}–{s.end.replace(':', 'h')} · {s.cls} · {sl(s.subject, s.cls)}</button>;
           })}
         </div>
       </div>

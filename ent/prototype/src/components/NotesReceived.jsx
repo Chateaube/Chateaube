@@ -1,3 +1,4 @@
+import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
@@ -242,7 +243,7 @@ export default function NotesReceived({ settings, go }) {
         <Card title="Classes communes (deux professeurs, même matière)" subtitle="Chacun saisit ses évaluations ; une seule moyenne sur toutes les évaluations, et le minimum se compte à deux. Vous pouvez aussi confier la classe à un seul professeur.">
           <ul className="space-y-2 text-sm text-amber-900">{conflicts.map((g) => (
             <li key={g.key} className="rounded-lg bg-amber-50 px-3 py-2">
-              <p>⚠ <strong>{g.cls} · {g.subject}</strong> : {g.teachers.map((t) => t.name).join(' et ')}</p>
+              <p>⚠ <strong>{g.cls} · {sl(g.subject, g.cls)}</strong> : {g.teachers.map((t) => t.name).join(' et ')}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="text-xs">Confier à un seul professeur (facultatif) :</span>
                 {g.teachers.map((t) => {
@@ -262,7 +263,7 @@ export default function NotesReceived({ settings, go }) {
             const w = writerOf(roster, g.key);
             return (
               <li key={g.key} className="rounded-lg bg-violet-50 px-3 py-2 text-violet-950">
-                <p><strong>{g.cls} · {g.subject}</strong> : {g.teachers.map((t) => t.name).join(' et ')}{w ? <> — appréciation : <strong>{g.teachers.find((t) => t.id === w)?.name ?? '?'}</strong></> : <span className="text-amber-800"> — à choisir</span>}</p>
+                <p><strong>{g.cls} · {sl(g.subject, g.cls)}</strong> : {g.teachers.map((t) => t.name).join(' et ')}{w ? <> — appréciation : <strong>{g.teachers.find((t) => t.id === w)?.name ?? '?'}</strong></> : <span className="text-amber-800"> — à choisir</span>}</p>
                 <div className="mt-1.5 flex flex-wrap gap-2">{g.teachers.map((t) => {
                   const asked = Boolean(roster?.claims?.[t.id]?.[`app:${g.key}`]);
                   return <Button key={t.id} variant={w === t.id || asked ? undefined : 'secondary'} className="!px-2 !py-1 text-xs" disabled={busy || w === t.id} onClick={() => chooseWriter(g, t)}>{t.name}{w === t.id ? ' ✓' : asked ? ' (a commencé)' : ''}</Button>;
@@ -288,7 +289,7 @@ export default function NotesReceived({ settings, go }) {
                       const x = serviceSummary(r.carnet, s);
                       return (
                         <li key={s.id} className="flex flex-wrap items-center gap-2 py-1.5">
-                          <span className="min-w-[12rem] flex-1 text-slate-800">{s.cls} · {s.subject} <span className="text-xs text-slate-500">({s.students.length} élèves)</span>{s.shared && <span className="ml-1"><Badge tone="violet">partagée avec {s.coTeachers.join(', ')} · 50/50 · 2 notes min.</Badge></span>}{s.conflict && <span className="ml-1"><Badge tone="amber">aussi chez {s.conflict.join(', ')} : à corriger</Badge></span>}</span>
+                          <span className="min-w-[12rem] flex-1 text-slate-800">{s.cls} · {sl(s.subject, s.cls)} <span className="text-xs text-slate-500">({s.students.length} élèves)</span>{s.shared && <span className="ml-1"><Badge tone="violet">partagée avec {s.coTeachers.join(', ')} · 50/50 · 2 notes min.</Badge></span>}{s.conflict && <span className="ml-1"><Badge tone="amber">aussi chez {s.conflict.join(', ')} : à corriger</Badge></span>}</span>
                           {s.mode === 'APPRECIATION_SEULE' ? (
                             <span className="text-xs text-slate-600">appréciation seule (sans note) · {s.students.filter((st) => String(r.carnet?.comments?.[`${s.id}:${st}`]?.text ?? '').trim()).length}/{s.students.length} rédigées</span>
                           ) : (<>
@@ -334,7 +335,7 @@ function MissingWork({ rows, settings, open }) {
               <p className="flex flex-wrap items-center justify-between gap-2"><strong className="text-slate-900">{r.name}</strong>
                 <Button variant="secondary" className="!py-0.5 text-xs" onClick={() => open(r)}>Ouvrir son carnet</Button></p>
               <ul className="mt-1 space-y-0.5">
-                {todo.map((x) => <li key={x.id} className="text-slate-700"><span className="font-medium">{x.cls} · {x.subject}</span> : <span className="text-amber-800">{line(x)}</span></li>)}
+                {todo.map((x) => <li key={x.id} className="text-slate-700"><span className="font-medium">{x.cls} · {sl(x.subject, x.cls)}</span> : <span className="text-amber-800">{line(x)}</span></li>)}
               </ul>
             </li>
           ))}

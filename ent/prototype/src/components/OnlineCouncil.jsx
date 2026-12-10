@@ -1,4 +1,5 @@
 import { fetchRoster, shortName } from '../online/roster.js';
+import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
 import { RulePanel } from './gradeUi.jsx';
@@ -116,7 +117,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           <ul className="flex flex-wrap gap-2 text-xs">
             {entries.map((e) => (
               <li key={`${e.subject}|${e.teacher}`} className={`rounded-lg px-2.5 py-1.5 ring-1 ${e.validated ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : e.count < e.min ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-white text-slate-700 ring-slate-200'}`}>
-                <strong>{e.subject}</strong> · {e.teacher} · {e.count} note{e.count > 1 ? 's' : ''}{e.count < e.min ? ` (min. ${e.min})` : ''} · {e.validated ? 'validé' : e.opened ? 'en cours' : 'carnet pas encore ouvert'}
+                <strong>{sl(e.subject, e.cls)}</strong> · {e.teacher} · {e.count} note{e.count > 1 ? 's' : ''}{e.count < e.min ? ` (min. ${e.min})` : ''} · {e.validated ? 'validé' : e.opened ? 'en cours' : 'carnet pas encore ouvert'}
               </li>
             ))}
           </ul>

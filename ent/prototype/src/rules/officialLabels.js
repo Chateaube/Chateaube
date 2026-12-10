@@ -12,6 +12,8 @@ export const isDroitEco = (subject, cls) => isTleStmg(cls) && /^(economie|droit 
 
 export function officialLabel(subject, cls) {
   const s = fold(subject);
+  // classe inconnue : seulement les noms qui ne dépendent pas de la classe
+  if (!cls && /^(anglais|espagnol|economie|msgn|management, sciences de gestion et numerique)$/.test(s)) return subject;
   if (isDroitEco(subject, cls)) return 'Droit et économie';
   if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais';
   if (s === 'mandarin' || s === 'chinois') return 'LV3 Mandarin';
@@ -50,3 +52,6 @@ export const withCompPart = (c, part) => `${part ? COMP_PREFIX[part] : ''}${comp
 export function missingCompParts(service, comps = []) {
   return partsFor(service).filter((p) => !p.optional && !comps.some((c) => compPart(c) === p.id));
 }
+
+/** Nom affiché d'une matière dans l'ENT (même intitulé que le bulletin). */
+export const sl = (subject, cls) => (subject ? officialLabel(subject, cls) : subject);

@@ -1,3 +1,4 @@
+import { sl } from '../rules/officialLabels.js';
 import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { HOMEWORK } from '../data/homework.js';
@@ -51,10 +52,10 @@ export default function HomeworkModule() {
       </div>
       <div className="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
         <Card
-          title={`${service.cls} · ${service.subject}`}
+          title={`${service.cls} · ${sl(service.subject, service.cls)}`}
           action={
             <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} aria-label="Classe et matière" className={inputCls}>
-              {services.map((s) => <option key={s.id} value={s.id}>{s.cls} · {s.subject}</option>)}
+              {services.map((s) => <option key={s.id} value={s.id}>{s.cls} · {sl(s.subject, s.cls)}</option>)}
             </select>
           }
         >

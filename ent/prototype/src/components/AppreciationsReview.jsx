@@ -1,4 +1,5 @@
 import { fetchRoster } from '../online/roster.js';
+import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
@@ -134,7 +135,7 @@ export default function AppreciationsReview() {
               <li key={r.key} className="py-2">
                 {first && <p className="mb-1 font-semibold text-navy-900" title={r.student}>{r.comp ? 'Compétences du bulletin (une par ligne)' : shortName(r.student)}</p>}
                 <div className="grid gap-2 sm:grid-cols-[11rem_1fr]">
-                  <p className="text-xs text-slate-600">{r.subject}<span className="block text-slate-400">{r.teacher}</span>
+                  <p className="text-xs text-slate-600">{sl(r.subject, r.cls)}<span className="block text-slate-400">{r.teacher}</span>
                     {!v.trim() ? <Badge tone="slate">vide</Badge> : n ? <Badge tone="amber">{n} point(s) à revoir</Badge> : null}
                     {realChange(r) && <span className="ml-1 inline-flex items-center gap-1 text-amber-700" title="Texte modifié par la Direction"><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />modifiée</span>}
                     {r.stale && <Badge tone="amber">modifiée par le prof après votre correction</Badge>}</p>

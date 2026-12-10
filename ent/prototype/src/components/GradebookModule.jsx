@@ -1,4 +1,5 @@
 import { withMockExams } from '../termGrades.js';
+import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { loadCarnet, saveCarnet, carnetKey, remoteCarnetId } from '../gradebookStore.js';
 import { ONLINE, rememberPref } from '../online/client.js';
@@ -315,7 +316,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   return (
     <div className={`grid gap-5 xl:items-start ${app ? '' : 'xl:grid-cols-[1fr_300px]'}`}>
       <Card
-        title={`Notes — ${service.cls} · ${service.subject}`}
+        title={`Notes — ${service.cls} · ${sl(service.subject, service.cls)}`}
         subtitle={teacherView ? undefined : `${termDef.label} · ${evaluations.length} évaluation${evaluations.length > 1 ? 's' : ''} · moyennes sur 20, pondérées par les coefficients`}
         action={<span className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={validated} onClick={() => setDraft(blank)}><span aria-hidden>＋</span> Nouvelle évaluation</Button>
@@ -544,7 +545,7 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
           {other && <Button variant="secondary" className="!py-1 text-xs" onClick={() => setMine([...new Set([...mine, ...other.comps])])}>Reprendre les {other.comps.length} compétence{other.comps.length > 1 ? 's' : ''} de {other.cls}</Button>}
         </div>
       )}
-      <Card title={`Mes compétences — ${service.cls} · ${service.subject}`} subtitle="Ce qui a été travaillé ce trimestre, repris dans la colonne « Compétences » du bulletin (le détail reste dans le cahier de textes)">
+      <Card title={`Mes compétences — ${service.cls} · ${sl(service.subject, service.cls)}`} subtitle="Ce qui a été travaillé ce trimestre, repris dans la colonne « Compétences » du bulletin (le détail reste dans le cahier de textes)">
         {mine.length === 0 && <p className="mb-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Aucune compétence pour l'instant : reprenez les compétences de l'an dernier (à droite) ou écrivez les vôtres.</p>}
         <ol className="space-y-1.5">
           {mine.map((c, i) => {
@@ -694,7 +695,7 @@ function AppreciationsStep({ service, evaluations, grades, validated, settings, 
           suffix={(s) => ({ valid: '  ✓ validée', ready: '  · conforme', error: '  ⚠ à corriger', empty: '' }[statusOf(s)])}
         />
       </Card>
-      <Card title={<StudentName full={student} />} subtitle={service.subject}
+      <Card title={<StudentName full={student} />} subtitle={sl(service.subject, service.cls)}
         action={go && <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setIntent('messages', { to: `Parents de ${student} (${service.cls})` }); go('messages'); }}><Icon name="bell" />Écrire aux parents</Button>}>
         {appOnly ? (
           <div className="mb-3 space-y-2">
@@ -704,7 +705,7 @@ function AppreciationsStep({ service, evaluations, grades, validated, settings, 
         ) : (
           <div className="mb-3 grid gap-2 sm:grid-cols-2">
             <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Moyenne en {service.subject}</p>
+              <p className="text-xs text-slate-500">Moyenne en {sl(service.subject, service.cls)}</p>
               <div className="mt-1 flex items-baseline gap-3 tabular-nums">
                 <span className="text-xl font-semibold text-navy-900">{fmtAvg(avg)}</span>
                 <span className="text-xs text-slate-500">classe {fmtAvg(classAvg)}</span>
@@ -942,7 +943,7 @@ export default function GradebookModule({ settings, go, role }) {
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-medium text-slate-600">Classe et matière
             <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} className={`mt-1 block min-w-[260px] ${inputCls}`}>
-              {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.cls} — {s.subject}{tValidated[s.id] ? ' (validées)' : ''}</option>)}
+              {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.cls} — {sl(s.subject, s.cls)}{tValidated[s.id] ? ' (validées)' : ''}</option>)}
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">Ordre des élèves
@@ -964,7 +965,7 @@ export default function GradebookModule({ settings, go, role }) {
             <button key={s.id} onClick={() => setServiceId(s.id)}
               className={`nav-control shrink-0 rounded-lg border px-3 py-2 text-left text-sm ${s.id === serviceId ? 'border-navy-500 bg-navy-50 ring-1 ring-navy-500' : 'border-slate-200 bg-white hover:border-navy-200'}`}>
               <span className="block font-medium text-slate-900">{s.cls}</span>
-              <span className="block text-xs text-slate-500">{s.subject}{ok ? ' · notes validées' : ''}</span>
+              <span className="block text-xs text-slate-500">{sl(s.subject, s.cls)}{ok ? ' · notes validées' : ''}</span>
             </button>
           );
         })}
@@ -996,7 +997,7 @@ export default function GradebookModule({ settings, go, role }) {
       <fieldset disabled={locked} className="min-w-0 space-y-5">
       {taken.length > 0 && (
         <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          {taken.map((x) => <p key={`${x.cls}|${x.subject}`}>ℹ {x.cls} · {x.subject} : <strong>{x.byName}</strong> a commencé la saisie des notes. Cette classe ne figure plus dans votre carnet (un seul professeur par classe).</p>)}
+          {taken.map((x) => <p key={`${x.cls}|${x.subject}`}>ℹ {x.cls} · {sl(x.subject, x.cls)} : <strong>{x.byName}</strong> a commencé la saisie des notes. Cette classe ne figure plus dans votre carnet (un seul professeur par classe).</p>)}
         </div>
       )}
       {service.shared && (
