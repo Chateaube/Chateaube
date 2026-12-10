@@ -84,16 +84,17 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const toJustify = rows.filter((r) => st(r).status === 'A_JUSTIFIER');
   const late = rows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
   const requests = rows.filter((r) => st(r).status === 'EN_ATTENTE');
-  // relevé papier du 1er trimestre (importé dans « Reprise du 1er trimestre ») : lu ici, ligne par ligne
+  // relevé papier du 1er trimestre (importé dans « Reprise du 1er trimestre ») : ses lignes rejoignent le tableau, en lecture seule
   const releve = readStored(RELEVE_KEY) ?? { students: {} };
-  const releveRows = Object.entries(releve.students ?? {}).flatMap(([student, list]) => (list ?? []).map((e, i) => ({ ...e, student, key: `${student}|${i}` })))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.student.localeCompare(b.student, 'fr'));
-  const [releveFind, setReleveFind] = useState('');
-  const timetable = filter === 'RELEVE' ? loadTimetable() ?? [] : [];
-  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const releveShown = releveRows.filter((e) => !releveFind.trim() || fold(`${e.student} ${e.cls ?? classOf(e.student)}`).includes(fold(releveFind.trim())));
-  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length], ...(releveRows.length || (releve.unmatched ?? []).length ? [['RELEVE', 'Relevé du 1er trimestre (papier)', releveRows.length]] : [])];
-  const shown = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? late : rows;
+  const timetable = loadTimetable() ?? [];
+  const paper = Object.entries(releve.students ?? {}).flatMap(([student, list]) => (list ?? []).map((e, i) => {
+    const cls = e.cls ?? classOf(student);
+    const slot = [e.to ? `jusqu'au ${e.to.split('-').reverse().slice(0, 2).join('/')}` : '', e.eval ? `devoir${typeof e.eval === 'string' ? ` « ${e.eval} »` : ''}` : '', e.part, ...(e.hours ?? []).map(([x, y]) => `${x}–${y}`), coursesAt(timetable, cls, e.date, e).join(', ')].filter(Boolean).join(' · ');
+    return { id: `rel-${student}-${i}`, paper: true, student, cls, kind: e.late ? 'RETARD' : 'ABSENCE', eval: Boolean(e.eval), date: e.date || '', slot, justified: Boolean(e.justified) };
+  })).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
+  const paperLate = paper.filter((r) => !r.justified);
+  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length + paper.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
+  const shown = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...rows, ...paper];
   const [refusing, setRefusing] = useState({});
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
   return (<>
@@ -111,30 +112,13 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
             className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${filter === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} <span className={`ml-1 rounded-full px-1.5 ${filter === k ? 'bg-white/20' : k !== 'ALL' && n ? 'bg-amber-100 text-amber-900' : 'bg-slate-100'}`}>{n}</span></button>
         ))}
       </div>
-      {filter === 'RELEVE' ? (<>
-        {(releve.unmatched ?? []).length > 0 && (
-          <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-medium">{releve.unmatched.length} nom{releve.unmatched.length > 1 ? 's' : ''} du relevé non retrouvé{releve.unmatched.length > 1 ? 's' : ''} dans la liste des élèves : leurs absences et retards ne sont pas comptés.</p>
-            <p className="mt-1">{releve.unmatched.join(' · ')}</p>
-            <p className="mt-1 text-xs">Corrigez l'orthographe dans le relevé Excel (nom et prénom comme dans l'ENT), puis réimportez-le (onglet « Reprise du 1er trimestre »).</p>
-          </div>
-        )}
-        <input type="search" value={releveFind} onChange={(e) => setReleveFind(e.target.value)} placeholder="Chercher un élève ou une classe…" aria-label="Chercher dans le relevé" className="mb-2 w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
-        <div className="-mx-5 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="border-y border-slate-100 bg-slate-50 text-left text-xs text-slate-500"><th className="px-4 py-2 font-medium">Élève</th><th className="px-2 font-medium">Type</th><th className="px-2 font-medium">Date / heures</th><th className="px-4 font-medium">Justificatif</th></tr></thead>
-            <tbody>{releveShown.map((e) => (
-              <tr key={e.key} className="border-b border-slate-100">
-                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(e.student)}</p><p className="text-xs text-slate-500">{e.cls ?? classOf(e.student)} · relevé papier</p></td>
-                <td className="px-2"><Badge tone="navy">{e.eval ? 'Absence à une évaluation' : e.late ? 'Retard' : 'Absence'}</Badge>{typeof e.eval === 'string' && <span className="block text-[11px] text-slate-600">{e.eval}</span>}</td>
-                <td className="px-2 text-slate-600">{e.date ? formatDateFr(e.date).replace(/ \d{4}$/, '') : 'date non notée'}{e.to ? ` au ${formatDateFr(e.to).replace(/ \d{4}$/, '')}` : ''}<br /><span className="text-xs">{[e.part, ...(e.hours ?? []).map(([a, b]) => `${a}–${b}`)].filter(Boolean).join(' · ')}</span>{(() => { const c = coursesAt(timetable, e.cls ?? classOf(e.student), e.date, e); return c.length ? <span className="block text-xs text-slate-500">{c.join(', ')}</span> : null; })()}</td>
-                <td className="px-4">{e.justified ? <Badge tone="green">Justifié</Badge> : <Badge tone="red">Non justifié</Badge>}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-          {!releveShown.length && <p className="px-5 py-3 text-sm text-slate-600">Aucune ligne.</p>}
+      {(filter === 'ALL' || filter === 'LATE') && (releve.unmatched ?? []).length > 0 && (
+        <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-medium">Relevé du 1er trimestre : {releve.unmatched.length} nom{releve.unmatched.length > 1 ? 's' : ''} non retrouvé{releve.unmatched.length > 1 ? 's' : ''} dans la liste des élèves, donc absent{releve.unmatched.length > 1 ? 's' : ''} de ce tableau.</p>
+          <p className="mt-1">{releve.unmatched.join(' · ')}</p>
+          <p className="mt-1 text-xs">Corrigez l'orthographe dans le relevé Excel (nom et prénom comme dans l'ENT), puis réimportez-le (onglet « Reprise du 1er trimestre »).</p>
         </div>
-      </>) : (
+      )}
       <div className="-mx-5 overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
           <thead>
@@ -144,7 +128,16 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
+            {shown.map((r) => r.paper ? (
+              <tr key={r.id} className="border-b border-slate-100">
+                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{r.cls} · relevé papier du 1er trimestre</p></td>
+                <td className="px-2">{r.eval ? <Badge tone="navy">Absence à une évaluation</Badge> : r.kind === 'ABSENCE' ? <Badge tone="navy">Absence</Badge> : <Badge tone="slate">Retard</Badge>}</td>
+                <td className="px-2 text-slate-600">{r.date ? formatDateFr(r.date).replace(/ \d{4}$/, '') : 'date non notée'}<br /><span className="text-xs">{r.slot}</span></td>
+                <td className="px-2">{r.justified ? <Badge tone="green">Justifié</Badge> : <Badge tone="red">Non justifié</Badge>}</td>
+                <td className="px-2 text-xs text-slate-500">—</td>
+                <td className="px-4" />
+              </tr>
+            ) : (
               <tr key={r.id} className="border-b border-slate-100">
                 <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{classOf(r.student)} · {r.source === 'BILLET' ? `billet${r.ticket ? ` n° ${r.ticket}` : ''} saisi par ${r.by}` : r.source === 'CONSTAT' ? `retard constaté par ${r.by}` : `appel de ${r.by}`}{r.reserves ? ' · avec réserves' : ''}</p></td>
                 <td className="px-2">{r.kind === 'ABSENCE' ? <Badge tone="navy">Absence</Badge> : lateMinutes(r) > LATE_LIMIT ? <span><Badge tone="navy">Absence (1 h)</Badge><span className="block text-[11px] text-slate-600">retard de {lateMinutes(r)} min</span></span> : <Badge tone="slate">Retard</Badge>}</td>
@@ -179,7 +172,6 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
           </tbody>
         </table>
       </div>
-      )}
     </Card>
   </>);
 }
