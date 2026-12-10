@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
 import { RulePanel } from './gradeUi.jsx';
 import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
-import { buildCouncil, councilKey, rosterClasses, shortLabel } from '../rules/onlineCouncil.js';
+import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
 import { COUNCIL_DECISIONS, fmtAvg } from '../rules/grading.js';
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
 import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack } from '../rules/generalAppreciation.js';
@@ -68,6 +68,7 @@ export default function OnlineCouncil({ settings, role, go }) {
   // gardent leur nom complet pour ne pas les confondre
   const shortLabels = rows.map((r) => shortName(r.name));
   const printName = (n) => { const i = rows.findIndex((r) => r.name === n); return shortLabels.filter((x) => x === shortLabels[i]).length > 1 ? n : shortLabels[i] ?? n; };
+  const specs = Object.fromEntries((data.roster.students ?? []).filter((s) => s.cls === cls).map((s) => [nameOf(s), s.specialties ?? []]));
   const name = current && rows.some((r) => r.name === current) ? current : rows[0]?.name;
   const gaOf = (n) => data.ga[councilKey(cls, n)] ?? {};
   const setGa = (n, entry) => {
@@ -246,7 +247,7 @@ export default function OnlineCouncil({ settings, role, go }) {
 
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
-      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} printName={printName} />
+      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} printName={printName} specs={specs} />
       {printAll && (() => {
         const opts = { roster: data.roster, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder };
         const all = rosterClasses(data.roster).map((c) => {
@@ -264,7 +265,8 @@ export default function OnlineCouncil({ settings, role, go }) {
           <div className="council-booklets-all hidden">
             <BookletCover termLabel={TERM.label} classes={cover} />
             {all.map(({ c, co, pc, ga, dec, pn }) => <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
-              decisionOf={dec} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} printName={pn} />)}
+              decisionOf={dec} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} printName={pn}
+              specs={Object.fromEntries((data.roster.students ?? []).filter((s) => s.cls === c).map((s) => [nameOf(s), s.specialties ?? []]))} />)}
           </div>
         );
       })()}

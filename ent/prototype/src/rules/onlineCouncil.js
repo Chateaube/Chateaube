@@ -6,7 +6,7 @@ import { combineTeachers, orderSubjects } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { commonAverage } from './onlineBulletins.js';
 
-const nameOf = (s) => `${s.lastName} ${s.firstName}`.trim();
+export const nameOf = (s) => `${s.lastName} ${s.firstName}`.trim();
 /** Clé du document du conseil d'un élève (décision + appréciation générale). */
 export const councilKey = (cls, student) => `conseil:${cls}|${student}`;
 
@@ -20,7 +20,10 @@ export const rosterClasses = (roster) => [...new Set((roster?.students ?? []).ma
  * Retourne { students, subjects, rows, entries, classAvg, generalStats }.
  */
 export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjectOrder } = {}) {
-  const students = (roster?.students ?? []).filter((s) => s.cls === cls).map(nameOf).sort((a, b) => a.localeCompare(b, 'fr'));
+  // ordre de la liste de classe (numéros en classe) : l'ordre de la liste envoyée aux professeurs, les élèves
+  // arrivés en cours d'année à la fin, par date d'arrivée
+  const students = (roster?.students ?? []).map((s, i) => ({ s, i })).filter(({ s }) => s.cls === cls)
+    .sort((a, b) => String(a.s.arrivedOn ?? '').localeCompare(String(b.s.arrivedOn ?? '')) || a.i - b.i).map(({ s }) => nameOf(s));
   const bySubject = {};
   Object.keys(roster?.services ?? {}).forEach((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).forEach((s) => {
     (bySubject[s.subject] ??= []).push({ tid, teacher: roster.names?.[tid] ?? '', service: s, carnet: carnets[tid] ?? null });
