@@ -82,7 +82,6 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const toJustify = rows.filter((r) => st(r).status === 'A_JUSTIFIER');
   const late = rows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
   const requests = rows.filter((r) => st(r).status === 'EN_ATTENTE');
-  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length], ...(releveRows.length || (releve.unmatched ?? []).length ? [['RELEVE', 'Relevé du 1er trimestre (papier)', releveRows.length]] : [])];
   // relevé papier du 1er trimestre (importé dans « Reprise du 1er trimestre ») : lu ici, ligne par ligne
   const releve = readStored(RELEVE_KEY) ?? { students: {} };
   const releveRows = Object.entries(releve.students ?? {}).flatMap(([student, list]) => (list ?? []).map((e, i) => ({ ...e, student, key: `${student}|${i}` })))
@@ -90,6 +89,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const [releveFind, setReleveFind] = useState('');
   const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const releveShown = releveRows.filter((e) => !releveFind.trim() || fold(`${e.student} ${e.cls ?? classOf(e.student)}`).includes(fold(releveFind.trim())));
+  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length], ...(releveRows.length || (releve.unmatched ?? []).length ? [['RELEVE', 'Relevé du 1er trimestre (papier)', releveRows.length]] : [])];
   const shown = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? late : rows;
   const [refusing, setRefusing] = useState({});
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
