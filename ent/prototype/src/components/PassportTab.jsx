@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
 import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
-import { loadAttendance } from '../attendanceStore.js';
+import { latesForColles } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel } from '../rules/discipline.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -61,7 +61,7 @@ export default function PassportTab({ role, toast }) {
   const [err, setErr] = useState([]);
   const update = (d) => { setData(d); save(d); };
   const isNew = student ? isNewStudent(student) : false;
-  const p = student ? passport(student, { attendance: loadAttendance(), ...data }, { isNew, today: TODAY }) : null;
+  const p = student ? passport(student, { attendance: latesForColles(), ...data }, { isNew, today: TODAY }) : null;
 
   const addForget = () => {
     const carnet = forget.kind === CARNET;
@@ -70,7 +70,7 @@ export default function PassportTab({ role, toast }) {
     update(next);
     setForget({ kind: FORGET_KINDS[0], note: '', colle: false });
     logActivity({ who: by, role, kind: 'OUBLI', student, text: `${forget.kind === 'Devoir non fait' ? 'Devoir non fait' : `${forget.kind} oublié${forget.kind === 'Tenue (EPS)' ? 'e' : ''}`}${f.note ? ` (${f.note})` : ''}${f.colle ? ' — colle demandée' : ''}` });
-    const due = passport(student, { attendance: loadAttendance(), ...next }, { isNew, today: TODAY }).toGive.some((g) => g.forgetId === f.id);
+    const due = passport(student, { attendance: latesForColles(), ...next }, { isNew, today: TODAY }).toGive.some((g) => g.forgetId === f.id);
     if (isTeacher) { toast(`Oubli noté pour ${sn(student)} : la vie scolaire et la Direction le reçoivent.`); return; }
     toast(`Oubli noté pour ${sn(student)}. ${due ? (isTeacher ? 'Une heure de colle est due ; la CPE en fixe la date.' : 'Une heure de colle est à donner.') : carnet ? `Pas encore de colle : nouvel élève, colle au ${carnetPerColle(true)}e oubli du carnet.` : 'Pas de colle demandée.'}`);
   };
@@ -211,44 +211,74 @@ export function ColleSessionsCard({ role }) {
 }
 
 /**
- * Colles à donner pour toute l'école (3 retards du trimestre, carnet oublié, colle demandée par un professeur) :
- * affichées en haut de « Punitions & sanctions » pour ne pas devoir ouvrir le passeport de chaque élève.
+ * Colles de toute l'école, en haut de « Punitions & sanctions » : à donner (3 retards d'un trimestre — relevé papier
+ * du 1er trimestre compris —, carnet oublié, colle demandée) et historique des colles données, avec leur statut.
  */
 export function CollesToGiveCard({ role, toast = () => {} }) {
   const by = role === 'DIRECTION' ? me('DIRECTION') : meLabel(role === 'BUREAU' ? 'BUREAU' : 'VIE_SCOLAIRE');
   const [data, setData] = useState(loadPassport);
+  const [view, setView] = useState('GIVE');
+  const [find, setFind] = useState('');
+  const [limit, setLimit] = useState(30);
   const [giving, setGiving] = useState(null); // { key, hours, when }
   const [err, setErr] = useState([]);
   const TODAY_ = today();
-  const attendance = loadAttendance();
+  const attendance = latesForColles();
+  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const match = (student) => !find.trim() || fold(`${student} ${classOf(student) ?? ''}`).includes(fold(find.trim()));
   const names = [...new Set([...attendance.filter((a) => a.kind === 'RETARD').map((a) => a.student), ...data.forgets.map((f) => f.student)])].filter(Boolean);
-  const list = names.flatMap((student) => passport(student, { attendance, ...data }, { isNew: isNewStudent(student), today: TODAY_ }).toGive.map((g, i) => ({ ...g, student, key: `${student}|${i}` })))
-    .sort((a, b) => a.student.localeCompare(b.student, 'fr'));
-  if (!list.length) return null;
-  const give = (g) => {
-    const entry = { kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours: giving.hours, when: giving.when };
-    const e = colleErrors({ ...entry, student: g.student, colles: data.colles });
-    setErr(e); if (e.length) return;
-    const next = { ...data, colles: [...data.colles, { id: `c${Date.now()}`, student: g.student, date: TODAY_, status: 'A_FAIRE', by, ...entry }] };
-    setData(next); save(next);
-    logActivity({ who: by, role, kind: 'COLLE', student: g.student, text: `Colle de ${entry.hours} h : ${entry.reason}` });
-    setGiving(null);
-    toast(`Colle de ${entry.hours} h pour ${sn(g.student)} ; ${familiesTold()}.`);
+  const toGive = names.flatMap((student) => passport(student, { attendance, ...data }, { isNew: isNewStudent(student), today: TODAY_ }).toGive.map((g, i) => ({ ...g, student, key: `${student}|${g.term ?? ''}|${g.forgetId ?? ''}|${i}` })))
+    .sort((a, b) => String(a.term ?? '').localeCompare(String(b.term ?? '')) || a.student.localeCompare(b.student, 'fr'));
+  const history = [...data.colles].sort((a, b) => String(b.when || b.date).localeCompare(String(a.when || a.date)));
+  const write = (next) => { setData(next); save(next); };
+  const add = (g, extra) => {
+    const entry = { kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, ...extra };
+    write({ ...data, colles: [...data.colles, { id: `c${Date.now()}`, student: g.student, date: TODAY_, by, ...entry }] });
+    logActivity({ who: by, role, kind: 'COLLE', student: g.student, text: `Colle de ${entry.hours} h${entry.status === 'FAITE' ? ' (déjà faite)' : ''} : ${entry.reason}` });
   };
+  const give = (g) => {
+    const e = colleErrors({ kind: 'COLLE', hours: giving.hours, when: giving.when, student: g.student, colles: data.colles });
+    setErr(e); if (e.length) return;
+    add(g, { hours: giving.hours, when: giving.when, status: 'A_FAIRE' }); setGiving(null);
+    toast(`Colle de ${giving.hours} h pour ${sn(g.student)} ; ${familiesTold()}.`);
+  };
+  const doneBefore = (g) => { add(g, { hours: 1, when: '', status: 'FAITE', statusAt: TODAY_, note: 'faite avant la saisie dans l\'ENT' }); toast(`Colle notée comme déjà faite pour ${sn(g.student)}.`); };
+  const setStatus = (id, status) => write({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY_ } : c)) });
+  const rows = (view === 'GIVE' ? toGive : history).filter((x) => match(x.student));
+  const chip = (id, label, n) => <button key={id} type="button" onClick={() => { setView(id); setLimit(30); }} className={`rounded-full px-3 py-1 text-xs font-medium ${view === id ? 'bg-navy-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{label} ({n})</button>;
   return (
-    <Card title={`Colles à donner (${list.length})`} subtitle={`${LATES_PER_COLLE} retards dans le trimestre, carnet oublié ou colle demandée · ${colleSlotsLabel()}`}>
+    <Card title="Colles" fold={false} subtitle={`${LATES_PER_COLLE} retards dans un trimestre (relevé papier du 1er trimestre compris), carnet oublié ou colle demandée · ${colleSlotsLabel()}`}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {chip('GIVE', 'À donner', toGive.length)}{chip('HISTORY', 'Historique', history.length)}
+        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(30); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className={`ml-auto w-48 ${inputCls}`} />
+      </div>
       {err.length > 0 && <ul className="mb-2 rounded-md bg-red-50 p-2 text-xs text-red-800">{err.map((e) => <li key={e}>· {e}</li>)}</ul>}
-      <ul className="divide-y divide-slate-100 text-sm">{list.map((g) => (
-        <li key={g.key} className="flex flex-wrap items-center gap-2 py-2">
-          <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(g.student)}</span> <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
-          {giving?.key === g.key ? (<>
-            {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
-            <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />
-            <Button className="!py-1 text-xs" onClick={() => give(g)}>Donner</Button>
-            <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving(null); setErr([]); }}>Annuler</Button>
-          </>) : <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving({ key: g.key, hours: g.hours, when: nextColleSlot(g.student, data.colles, g.hours, TODAY_) ?? '' }); setErr([]); }}>Donner la colle</Button>}
-        </li>
-      ))}</ul>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {view === 'GIVE' ? rows.slice(0, limit).map((g) => (
+          <li key={g.key} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(g.student)}</span> <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
+            {giving?.key === g.key ? (<>
+              {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
+              <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />
+              <Button className="!py-1 text-xs" onClick={() => give(g)}>Donner</Button>
+              <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving(null); setErr([]); }}>Annuler</Button>
+            </>) : (<>
+              <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving({ key: g.key, hours: g.hours, when: nextColleSlot(g.student, data.colles, g.hours, TODAY_) ?? '' }); setErr([]); }}>Donner la colle</Button>
+              <button type="button" onClick={() => doneBefore(g)} className="text-xs text-slate-600 underline decoration-dotted">Déjà faite</button>
+            </>)}
+          </li>
+        )) : rows.slice(0, limit).map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(c.student)}</span> <span className="text-slate-500">· {classOf(c.student) ?? ''}</span>
+              <span className="block text-xs text-slate-600">{c.kind === 'TIG' ? 'TIG' : `Colle de ${c.hours} h`}{c.when ? ` · ${c.when.slice(0, 10).split('-').reverse().join('/')} ${c.when.slice(11, 16).replace(':', 'h')}` : ''} · {c.reason}{c.note ? ` · ${c.note}` : ''} · donnée par {c.by}{c.statusAt && c.status !== 'A_FAIRE' ? ` · statut noté le ${c.statusAt.split('-').reverse().join('/')}` : ''}</span></span>
+            <select value={c.status} onChange={(e) => setStatus(c.id, e.target.value)} aria-label={`Statut — ${sn(c.student)}`} className={`${inputCls} !py-1 text-xs ${c.status === 'FAITE' ? 'text-emerald-700' : c.status === 'NON_FAITE' ? 'text-red-700' : 'text-amber-800'}`}>
+              {Object.entries(COLLE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </li>
+        ))}
+        {!rows.length && <li className="py-3 text-sm text-slate-600">{view === 'GIVE' ? 'Aucune colle à donner.' : 'Aucune colle enregistrée.'}</li>}
+      </ul>
+      {rows.length > limit && <button type="button" onClick={() => setLimit(limit + 30)} className="mt-2 text-xs font-medium text-navy-700 underline">Afficher 30 de plus ({rows.length - limit} restantes)</button>}
     </Card>
   );
 }

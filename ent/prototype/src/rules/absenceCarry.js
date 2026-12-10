@@ -13,3 +13,8 @@ export function absenceTotals(name, counted = {}, carry = loadCarry()) {
   const c = carry.students?.[name] ?? {};
   return { justified: n(c.justified) + n(counted.justified), unjustified: n(c.unjustified) + n(counted.unjustified), late: n(c.late) + n(counted.late) };
 }
+
+/** Retards du relevé papier (1er trimestre), sous la forme des lignes d'absence de l'ENT : pour les colles. */
+export function releveLates(students = readStored(RELEVE_KEY)?.students ?? {}) {
+  return Object.entries(students).flatMap(([student, list]) => (list ?? []).filter((e) => e.late && !e.eval).map((e) => ({ student, kind: 'RETARD', date: e.date || '', term: 'T1', paper: true })));
+}

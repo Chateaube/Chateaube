@@ -94,7 +94,16 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   })).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
   const paperLate = paper.filter((r) => !r.justified);
   const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length + paper.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
-  const shown = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...rows, ...paper];
+  const [kind, setKind] = useState('ALL'); // Absences / Retards
+  const [find, setFind] = useState('');
+  const [limit, setLimit] = useState(50);
+  const foldTxt = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const isLate = (r) => r.kind === 'RETARD' && !(r.kind === 'RETARD' && lateMinutes(r) > LATE_LIMIT);
+  const byKind = (r) => kind === 'ALL' || (kind === 'RETARD' ? isLate(r) : !isLate(r));
+  const byName = (r) => !find.trim() || foldTxt(`${r.student} ${r.cls ?? classOf(r.student) ?? ''}`).includes(foldTxt(find.trim()));
+  const base = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...rows, ...paper];
+  const shownAll = base.filter((r) => byKind(r) && byName(r));
+  const shown = shownAll.slice(0, limit);
   const [refusing, setRefusing] = useState({});
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
   return (<>
@@ -111,6 +120,13 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
             className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${filter === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} <span className={`ml-1 rounded-full px-1.5 ${filter === k ? 'bg-white/20' : k !== 'ALL' && n ? 'bg-amber-100 text-amber-900' : 'bg-slate-100'}`}>{n}</span></button>
         ))}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {[['ALL', 'Absences et retards'], ['ABSENCE', 'Absences'], ['RETARD', 'Retards']].map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(50); }} className={`rounded-md px-2.5 py-1 text-xs font-medium ${kind === k ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{l}</button>
+        ))}
+        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(50); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className="ml-auto w-48 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+        <span className="w-full text-xs text-slate-500">{shownAll.length} ligne{shownAll.length > 1 ? 's' : ''}{shownAll.length > shown.length ? ` · ${shown.length} affichées` : ''}</span>
       </div>
       {(filter === 'ALL' || filter === 'LATE') && (releve.unmatched ?? []).length > 0 && (
         <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -168,9 +184,10 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
                 </td>
               </tr>
             ))}
-            {!shown.length && <tr><td colSpan={6} className="px-4 py-4 text-sm text-slate-600">Rien à traiter ✓</td></tr>}
+            {!shown.length && <tr><td colSpan={6} className="px-4 py-4 text-sm text-slate-600">{find || kind !== 'ALL' ? 'Aucune ligne pour ce filtre.' : 'Rien à traiter ✓'}</td></tr>}
           </tbody>
         </table>
+        {shownAll.length > shown.length && <button type="button" onClick={() => setLimit(limit + 50)} className="mx-5 mt-2 text-xs font-medium text-navy-700 underline">Afficher 50 de plus ({shownAll.length - shown.length} restantes)</button>}
       </div>
     </Card>
   </>);

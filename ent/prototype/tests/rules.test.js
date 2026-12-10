@@ -1129,7 +1129,10 @@ test('passeport : 3 retards = une colle, ardoise remise à zéro chaque trimestr
   const { passport } = await import('../src/rules/discipline.js');
   const att = ['2026-11-10', '2026-11-12', '2026-11-20', '2026-12-01', '2026-12-03'].map((date) => ({ student: 'A', kind: 'RETARD', date }));
   const t2 = passport('A', { attendance: att, forgets: [], colles: [] }, { today: '2026-12-10' });
-  assert.equal(t2.lates, 2); assert.equal(t2.toGive.length, 0); assert.equal(t2.latesInCycle, 2);
+  assert.equal(t2.lates, 2); assert.equal(t2.latesInCycle, 2);
+  assert.equal(t2.toGive.length, 1); assert.equal(t2.toGive[0].term, 'T1'); assert.match(t2.toGive[0].reason, /3 retards du 1er trimestre \(10\/11, 12\/11, 20\/11\)/);
+  const paper = passport('A', { attendance: [{ student: 'A', kind: 'RETARD', date: '', term: 'T1' }, ...att], forgets: [], colles: [{ student: 'A', kind: 'COLLE', cause: 'RETARDS', term: 'T1', hours: 1, date: '2026-12-09' }] }, { today: '2026-12-10' });
+  assert.equal(paper.toGive.length, 0);
   const t1 = passport('A', { attendance: att, forgets: [], colles: [] }, { today: '2026-11-25' });
   assert.equal(t1.toGive.length, 1); assert.equal(t1.toGive[0].term, 'T1');
   const done = passport('A', { attendance: att, forgets: [], colles: [{ student: 'A', kind: 'COLLE', cause: 'RETARDS', term: 'T1', hours: 1, date: '2026-11-21' }] }, { today: '2026-11-25' });

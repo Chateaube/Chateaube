@@ -1,4 +1,5 @@
-import { termOfDate } from './terms.js';
+import { termOfDate, TERMS } from './terms.js';
+const TERM_LABEL = Object.fromEntries(TERMS.map((t) => [t.id, t.label]));
 // Vie scolaire : punitions, sanctions et objets confisqués (téléphone, écouteurs, montre connectée…).
 // Distinction du droit scolaire français, adaptée à l'établissement :
 //  - PUNITIONS scolaires : décidées par un enseignant, la CPE, le secrétariat ou la Direction (dont l'avertissement) ;
@@ -139,19 +140,30 @@ const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Passeport d'un élève : retards, oublis, colles (dues, effectuées), TIG, et colles à donner. */
 export function passport(student, { attendance = [], forgets = [], colles = [] }, { isNew = false, today = '' } = {}) {
-  // retards : l'ardoise est remise à zéro à chaque trimestre (seuls ceux du trimestre en cours comptent)
+  // retards : l'ardoise est remise à zéro à chaque trimestre ; 3 retards d'un même trimestre = une colle.
+  // Les trimestres passés restent dus tant que la colle n'a pas été donnée (relevé papier du 1er trimestre compris).
   const term = today ? termOfDate(today) : '';
-  const inTerm = (iso) => !term || termOfDate(iso) === term;
-  const lates = attendance.filter((a) => a.student === student && a.kind === 'RETARD' && inTerm(a.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const termOf = (a) => (today ? a.term ?? termOfDate(a.date) : '');
+  const myLates = attendance.filter((a) => a.student === student && a.kind === 'RETARD' && (!term || termOf(a) <= term)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const mine = colles.filter((c) => c.student === student);
-  const fromLates = mine.filter((c) => c.cause === 'RETARDS' && (c.term && term ? c.term === term : inTerm(c.date))).length;
+  const toGive = [];
+  const byTerm = {};
+  myLates.forEach((a) => { (byTerm[termOf(a)] ??= []).push(a); });
+  let curGiven = 0;
+  Object.keys(byTerm).sort().forEach((t) => {
+    const list = byTerm[t];
+    const given = mine.filter((c) => c.cause === 'RETARDS' && (today ? c.term ?? termOfDate(c.date) : '') === t).length;
+    if (t === term) curGiven = given;
+    const label = t && t !== term ? ` du ${TERM_LABEL[t] ?? t}` : '';
+    for (let k = given; k < Math.floor(list.length / LATES_PER_COLLE); k += 1) {
+      const block = list.slice(k * LATES_PER_COLLE, (k + 1) * LATES_PER_COLLE);
+      toGive.push({ cause: 'RETARDS', term: t || undefined, hours: 1, choices: [1, 2], reason: `${LATES_PER_COLLE} retards${label} (${block.map((x) => (x.date ? ddmm(x.date) : 'date non notée')).join(', ')})` });
+    }
+  });
+  const lates = byTerm[term] ?? [];
+  const fromLates = curGiven;
   const myForgets = forgets.filter((f) => f.student === student).sort((a, b) => a.date.localeCompare(b.date));
   const given = (f) => mine.some((c) => c.forgetId === f.id);
-  const toGive = [];
-  for (let k = fromLates; k < Math.floor(lates.length / LATES_PER_COLLE); k += 1) {
-    const block = lates.slice(k * LATES_PER_COLLE, (k + 1) * LATES_PER_COLLE);
-    toGive.push({ cause: 'RETARDS', term: term || undefined, hours: 1, choices: [1, 2], reason: `${LATES_PER_COLLE} retards (${block.map((a) => ddmm(a.date)).join(', ')})` });
-  }
   // carnet de liaison : une colle par tranche d'oublis (1 ou 2 selon l'ancienneté), rattachée au dernier oubli de la tranche
   const per = carnetPerColle(isNew);
   const carnets = myForgets.filter((f) => f.kind === CARNET);
@@ -165,7 +177,7 @@ export function passport(student, { attendance = [], forgets = [], colles = [] }
   const hours = (list) => list.reduce((t, c) => t + (c.kind === 'TIG' ? 0 : c.hours), 0);
   return {
     lates: lates.length,
-    latesInCycle: lates.length - fromLates * LATES_PER_COLLE - toGive.filter((g) => g.cause === 'RETARDS').length * LATES_PER_COLLE,
+    latesInCycle: lates.length - fromLates * LATES_PER_COLLE - toGive.filter((g) => g.cause === 'RETARDS' && (g.term ?? '') === term).length * LATES_PER_COLLE,
     forgets: myForgets.length,
     carnets: carnets.length,
     carnetsBeforeColle: per - (carnets.length % per),
