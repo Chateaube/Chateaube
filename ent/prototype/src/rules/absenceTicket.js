@@ -31,7 +31,8 @@ export function ticketRow(t, { by, at }) {
     reason: t.reason || '', verdict, justified, notified: !t.caught, parentAck: null, ...(verdict === 'RESERVES' ? { reserves: true } : {}) };
   if (t.kind === 'ABSENCE') {
     const halves = Number.isFinite(Number(t.halves)) && t.halves !== '' ? Number(t.halves) : ticketHalves(t);
-    const slot = t.fromH || t.toH ? `${t.fromH ? t.fromH.replace(':', 'h') : '…'}–${t.toH ? t.toH.replace(':', 'h') : '…'}` : 'Journée';
+    const span = t.fromH || t.toH ? `${t.fromH ? t.fromH.replace(':', 'h') : '…'}–${t.toH ? t.toH.replace(':', 'h') : '…'}` : 'Journée';
+    const slot = t.courses?.length ? `${span} · ${t.courses.join(', ')}` : span;
     return { ...base, kind: 'ABSENCE', date: t.from, to: t.to && t.to !== t.from ? t.to : '', slot, halves, certificate: Boolean(t.certificate), returnAt: t.returnAt || '' };
   }
   const minutes = Number(t.minutes) || 0;

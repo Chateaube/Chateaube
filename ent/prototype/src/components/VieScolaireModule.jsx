@@ -20,6 +20,8 @@ import PassportTab, { loadPassport, savePassport, ColleSessionsCard } from './Pa
 import { useDraft } from '../draftStore.js';
 import { usePersistent, readStored } from '../persist.js';
 import { RELEVE_KEY } from '../rules/absenceCarry.js';
+import { loadTimetable } from '../timetableStore.js';
+import { coursesAt } from '../rules/studentLife.js';
 import { nowIso, today } from '../clock.js';
 import { me, meLabel } from '../identity.js';
 import { realData } from '../demoData.js';
@@ -87,6 +89,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const releveRows = Object.entries(releve.students ?? {}).flatMap(([student, list]) => (list ?? []).map((e, i) => ({ ...e, student, key: `${student}|${i}` })))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.student.localeCompare(b.student, 'fr'));
   const [releveFind, setReleveFind] = useState('');
+  const timetable = filter === 'RELEVE' ? loadTimetable() ?? [] : [];
   const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const releveShown = releveRows.filter((e) => !releveFind.trim() || fold(`${e.student} ${e.cls ?? classOf(e.student)}`).includes(fold(releveFind.trim())));
   const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length], ...(releveRows.length || (releve.unmatched ?? []).length ? [['RELEVE', 'Relevé du 1er trimestre (papier)', releveRows.length]] : [])];
@@ -124,7 +127,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
               <tr key={e.key} className="border-b border-slate-100">
                 <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(e.student)}</p><p className="text-xs text-slate-500">{e.cls ?? classOf(e.student)} · relevé papier</p></td>
                 <td className="px-2"><Badge tone="navy">{e.eval ? 'Absence à une évaluation' : e.late ? 'Retard' : 'Absence'}</Badge>{typeof e.eval === 'string' && <span className="block text-[11px] text-slate-600">{e.eval}</span>}</td>
-                <td className="px-2 text-slate-600">{e.date ? formatDateFr(e.date).replace(/ \d{4}$/, '') : 'date non notée'}{e.to ? ` au ${formatDateFr(e.to).replace(/ \d{4}$/, '')}` : ''}<br /><span className="text-xs">{[e.part, ...(e.hours ?? []).map(([a, b]) => `${a}–${b}`)].filter(Boolean).join(' · ')}</span></td>
+                <td className="px-2 text-slate-600">{e.date ? formatDateFr(e.date).replace(/ \d{4}$/, '') : 'date non notée'}{e.to ? ` au ${formatDateFr(e.to).replace(/ \d{4}$/, '')}` : ''}<br /><span className="text-xs">{[e.part, ...(e.hours ?? []).map(([a, b]) => `${a}–${b}`)].filter(Boolean).join(' · ')}</span>{(() => { const c = coursesAt(timetable, e.cls ?? classOf(e.student), e.date, e); return c.length ? <span className="block text-xs text-slate-500">{c.join(', ')}</span> : null; })()}</td>
                 <td className="px-4">{e.justified ? <Badge tone="green">Justifié</Badge> : <Badge tone="red">Non justifié</Badge>}</td>
               </tr>
             ))}</tbody>

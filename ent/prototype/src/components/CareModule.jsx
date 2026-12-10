@@ -10,6 +10,8 @@ import { CARE_REASONS, CARE_OUTCOMES, careErrors, frequentVisitors, parentNotice
 import { consume, usable } from '../rules/inventory.js';
 import { formatDateFr } from '../rules/calendar.js';
 import { nowIso } from '../clock.js';
+import { loadTimetable } from '../timetableStore.js';
+import { subjectAt } from '../rules/studentLife.js';
 import { me, meLabel } from '../identity.js';
 import { familiesTold } from '../familyReach.js';
 import { studentLabel as sn } from '../studentNames.js';
@@ -40,10 +42,13 @@ export default function CareModule({ role = 'BUREAU' }) {
   const canMedicate = ['BUREAU', 'DIRECTION'].includes(role);
   const [visits, setVisits] = useState(loadVisits);
   const [inv, setInv] = useState(loadInventory);
-  const blank = { student: '', reason: '', detail: '', paracetamol: false, dose: '1 comprimé 500 mg', outcome: '', at: nowIso().slice(0, 16), lesson: '', products: {} };
+  const blank = { student: '', reason: '', detail: '', paracetamol: false, dose: '1 comprimé 500 mg', outcome: '', at: nowIso().slice(0, 16), lesson: undefined, products: {} };
   const who = role === 'DIRECTION' ? me('DIRECTION') : role === 'VIE_SCOLAIRE' ? meLabel('VIE_SCOLAIRE') : me('BUREAU');
   const kit = inv.filter((i) => i.cat === 'Trousse de secours' && !i.paracetamol);
-  const [d, setD] = useState(blank);
+  const [d0, setD] = useState(blank);
+  // cours trouvé dans l'emploi du temps de la classe à l'heure du passage, tant qu'on ne l'a pas changé à la main
+  const autoLesson = d0.student ? subjectAt(loadTimetable() ?? [], classOf(d0.student), d0.at.slice(0, 10), d0.at.slice(11, 16)) : '';
+  const d = { ...d0, lesson: d0.lesson ?? autoLesson };
   const [pending, setPending] = useState(null); // élève envoyé par la CPE, dont on complète le passage
   const today = NOW.slice(0, 10);
   const here = visits.filter((v) => v.at.startsWith(today) && (!v.outcome || v.outcome === 'REPOS'));
@@ -124,13 +129,13 @@ export default function CareModule({ role = 'BUREAU' }) {
         {canGive ? (
           <Card title="Enregistrer un passage">
             <div className="space-y-2 text-sm">
-              <ClassStudentPicker value={d.student} onChange={(student) => setD({ ...d, student, paracetamol: false })} />
+              <ClassStudentPicker value={d.student} onChange={(student) => setD({ ...d0, student, paracetamol: false })} />
               {d.student && <p className={`rounded-md px-2 py-1.5 text-xs ${allergies && !/^aucune$/i.test(allergies.trim()) ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600'}`}>Allergies (fiche signalétique) : {allergies || 'non renseignées'}</p>}
               <div className="grid grid-cols-2 gap-2">
-                <label className="block text-xs text-slate-600">Jour<input type="date" max={nowIso().slice(0, 10)} value={d.at.slice(0, 10)} onChange={(e) => e.target.value && setD({ ...d, at: `${e.target.value}T${d.at.slice(11, 16)}` })} className={`mt-1 w-full ${inputCls}`} /></label>
-                <label className="block text-xs text-slate-600">Heure<input type="time" value={d.at.slice(11, 16)} onChange={(e) => e.target.value && setD({ ...d, at: `${d.at.slice(0, 10)}T${e.target.value}` })} className={`mt-1 w-full ${inputCls}`} /></label>
+                <label className="block text-xs text-slate-600">Jour<input type="date" max={nowIso().slice(0, 10)} value={d.at.slice(0, 10)} onChange={(e) => e.target.value && setD({ ...d0, at: `${e.target.value}T${d.at.slice(11, 16)}` })} className={`mt-1 w-full ${inputCls}`} /></label>
+                <label className="block text-xs text-slate-600">Heure<input type="time" value={d.at.slice(11, 16)} onChange={(e) => e.target.value && setD({ ...d0, at: `${d.at.slice(0, 10)}T${e.target.value}` })} className={`mt-1 w-full ${inputCls}`} /></label>
               </div>
-              <label className="block text-xs text-slate-600">Pendant le cours de (facultatif)<input value={d.lesson ?? ''} onChange={(e) => setD({ ...d, lesson: e.target.value })} placeholder="ex. chinois" className={`mt-1 w-full ${inputCls}`} /></label>
+              <label className="block text-xs text-slate-600">Pendant le cours de{autoLesson && d0.lesson === undefined ? ' (selon l\'emploi du temps)' : ' (facultatif)'}<input value={d.lesson ?? ''} onChange={(e) => setD({ ...d, lesson: e.target.value })} placeholder="ex. chinois" className={`mt-1 w-full ${inputCls}`} /></label>
               <label className="block text-xs text-slate-600">Motif
                 <select value={d.reason} onChange={(e) => setD({ ...d, reason: e.target.value })} className={`mt-1 w-full ${inputCls}`}><option value="">Choisir…</option>{CARE_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
               </label>

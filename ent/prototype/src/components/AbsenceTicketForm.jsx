@@ -24,7 +24,10 @@ export default function AbsenceTicketForm({ kind, by, onSave, onCancel }) {
   const timetable = useMemo(() => loadTimetable() ?? [], []);
   const course = pick && t.enterH ? coursesAt(timetable, pick.cls, t.date, { hours: [[t.enterH, plus1(t.enterH)]] })[0] ?? '' : '';
   const auto = ticketHalves(t);
-  const form = { ...t, student: pick?.name ?? '', course: t.course || course };
+  // absence sur un seul jour : cours manqués d'après l'emploi du temps de la classe
+  const oneDay = !t.to || t.to === t.from;
+  const missed = t.kind === 'ABSENCE' && pick && t.from && oneDay ? coursesAt(timetable, pick.cls, t.from, { hours: [[t.fromH || '00:00', t.toH || '23:59']] }) : [];
+  const form = { ...t, student: pick?.name ?? '', course: t.course || course, courses: missed };
   const errs = ticketErrors(form);
   const save = () => { if (!errs.length) onSave(ticketRow(form, { by, at: new Date().toISOString() })); };
   const title = t.kind === 'ABSENCE' ? 'Billet d\'absence' : caught ? 'Retard constaté (sans carnet)' : 'Billet de retard';
@@ -45,6 +48,7 @@ export default function AbsenceTicketForm({ kind, by, onSave, onCancel }) {
           <label className="text-xs text-slate-600">à (heure)<input type="time" value={t.toH} onChange={(e) => set({ toH: e.target.value })} className={inp} /></label>
           <label className="text-xs text-slate-600">Retour le<input type="datetime-local" value={t.returnAt} onChange={(e) => set({ returnAt: e.target.value })} className={inp} /></label>
           <label className="flex items-end gap-2 pb-2 text-sm text-slate-700"><input type="checkbox" checked={t.certificate} onChange={(e) => set({ certificate: e.target.checked })} />Certificat médical</label>
+          {missed.length > 0 && <p className="text-xs text-slate-600 sm:col-span-4">Cours manqués (emploi du temps) : {missed.join(', ')}</p>}
         </div>
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-4">

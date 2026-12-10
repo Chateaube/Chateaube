@@ -17,6 +17,12 @@ export function coursesAt(timetable = [], cls, iso, { part = '', hours = [] } = 
   const seen = new Set();
   return keep.sort((a, b) => a.start.localeCompare(b.start)).map((c) => `${c.subject} ${hm(c.start)}–${hm(c.end)}`).filter((x) => !seen.has(x) && seen.add(x));
 }
+/** Matière du cours qu'avait la classe à cette heure-là (emploi du temps), sinon ''. */
+export function subjectAt(timetable = [], cls, iso, time) {
+  if (!iso || !cls || !time) return '';
+  const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return timetable.find((c) => c.cls === cls && Number(c.weekday) === wd && c.start <= time && c.end > time)?.subject ?? '';
+}
 /** Relevé du 1er trimestre (papier) et absences aux évaluations : lignes du dossier de l'élève, reliées aux cours. */
 export function releveLife(name, { releve = {}, timetable = [] } = {}) {
   return (releve[name] ?? []).map((e) => {

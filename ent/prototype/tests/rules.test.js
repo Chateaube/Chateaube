@@ -1125,6 +1125,15 @@ test('soins : Doliprane refusé si allergie, si déjà donné il y a moins de 6 
   assert.deepEqual(careErrors({ ...v, paracetamol: false }, { visits }), []);
 });
 
+test('emploi du temps : matière du cours à une heure donnée', async () => {
+  const { subjectAt } = await import('../src/rules/studentLife.js');
+  const tt = [{ cls: '4e', weekday: 3, start: '14:00', end: '15:00', subject: 'Chinois' }, { cls: '4e', weekday: 3, start: '15:00', end: '16:00', subject: 'Maths' }];
+  assert.equal(subjectAt(tt, '4e', '2026-12-09', '14:30'), 'Chinois');
+  assert.equal(subjectAt(tt, '4e', '2026-12-09', '15:00'), 'Maths');
+  assert.equal(subjectAt(tt, '4e', '2026-12-09', '17:00'), '');
+  assert.equal(subjectAt(tt, '3e', '2026-12-09', '14:30'), '');
+});
+
 test('soins : élèves passés 3 fois dans le mois, message aux parents', () => {
   const visits = ['2026-10-02', '2026-10-07', '2026-10-12', '2026-09-30'].map((d) => ({ student: 'A', at: `${d}T10:00` }));
   assert.deepEqual(frequentVisitors(visits, '2026-10'), [{ student: 'A', count: 3 }]);
