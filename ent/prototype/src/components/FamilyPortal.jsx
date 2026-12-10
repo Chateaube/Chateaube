@@ -420,7 +420,7 @@ function SchoolTab({ child, isParent, acks, setAcks, settings, audience, pending
 function SchoolLife({ child, isParent, acks, setAcks, settings }) {
   const name = fullName(child);
   const [attendance, setAttendance] = useState(loadAttendance);
-  const pp = passport(name, { attendance, ...loadPassport() }, { isNew: isNewStudent(name) });
+  const pp = passport(name, { attendance, ...loadPassport() }, { isNew: isNewStudent(name), today: new Date().toISOString().slice(0, 10) });
   const items = [
     ...attendance.filter((a) => a.student === name).map((a) => ({ key: a.id, date: a.date, tone: a.kind === 'ABSENCE' ? 'red' : 'amber', title: a.kind === 'ABSENCE' ? 'Absence' : 'Retard', body: `${a.slot}${a.justified ? ` · justifié : ${a.reason}` : ''}`, absence: a, ack: a.parentAck })),
     ...MEASURES_LOG.filter((m) => m.student === name).map((m) => ({ key: m.id, date: m.date, tone: MEASURE[m.measure].kind === 'SANCTION' ? 'red' : 'amber', title: `${MEASURE[m.measure].kind === 'SANCTION' ? 'Sanction' : 'Punition'} : ${MEASURE[m.measure].label}`, body: `Motif : ${m.reason}${m.when ? ` · ${m.when}` : ''} · décidée par ${m.author}`, ack: m.parentAck })),

@@ -1125,6 +1125,17 @@ test('soins : Doliprane refusé si allergie, si déjà donné il y a moins de 6 
   assert.deepEqual(careErrors({ ...v, paracetamol: false }, { visits }), []);
 });
 
+test('passeport : 3 retards = une colle, ardoise remise à zéro chaque trimestre', async () => {
+  const { passport } = await import('../src/rules/discipline.js');
+  const att = ['2026-11-10', '2026-11-12', '2026-11-20', '2026-12-01', '2026-12-03'].map((date) => ({ student: 'A', kind: 'RETARD', date }));
+  const t2 = passport('A', { attendance: att, forgets: [], colles: [] }, { today: '2026-12-10' });
+  assert.equal(t2.lates, 2); assert.equal(t2.toGive.length, 0); assert.equal(t2.latesInCycle, 2);
+  const t1 = passport('A', { attendance: att, forgets: [], colles: [] }, { today: '2026-11-25' });
+  assert.equal(t1.toGive.length, 1); assert.equal(t1.toGive[0].term, 'T1');
+  const done = passport('A', { attendance: att, forgets: [], colles: [{ student: 'A', kind: 'COLLE', cause: 'RETARDS', term: 'T1', hours: 1, date: '2026-11-21' }] }, { today: '2026-11-25' });
+  assert.equal(done.toGive.length, 0);
+});
+
 test('emploi du temps : matière du cours à une heure donnée', async () => {
   const { subjectAt } = await import('../src/rules/studentLife.js');
   const tt = [{ cls: '4e', weekday: 3, start: '14:00', end: '15:00', subject: 'Chinois' }, { cls: '4e', weekday: 3, start: '15:00', end: '16:00', subject: 'Maths' }];

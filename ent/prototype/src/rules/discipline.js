@@ -1,3 +1,4 @@
+import { termOfDate } from './terms.js';
 // Vie scolaire : punitions, sanctions et objets confisqués (téléphone, écouteurs, montre connectée…).
 // Distinction du droit scolaire français, adaptée à l'établissement :
 //  - PUNITIONS scolaires : décidées par un enseignant, la CPE, le secrétariat ou la Direction (dont l'avertissement) ;
@@ -137,16 +138,19 @@ export const carnetPerColle = (isNew) => (isNew ? 2 : 1);
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Passeport d'un élève : retards, oublis, colles (dues, effectuées), TIG, et colles à donner. */
-export function passport(student, { attendance = [], forgets = [], colles = [] }, { isNew = false } = {}) {
-  const lates = attendance.filter((a) => a.student === student && a.kind === 'RETARD').sort((a, b) => a.date.localeCompare(b.date));
+export function passport(student, { attendance = [], forgets = [], colles = [] }, { isNew = false, today = '' } = {}) {
+  // retards : l'ardoise est remise à zéro à chaque trimestre (seuls ceux du trimestre en cours comptent)
+  const term = today ? termOfDate(today) : '';
+  const inTerm = (iso) => !term || termOfDate(iso) === term;
+  const lates = attendance.filter((a) => a.student === student && a.kind === 'RETARD' && inTerm(a.date)).sort((a, b) => a.date.localeCompare(b.date));
   const mine = colles.filter((c) => c.student === student);
-  const fromLates = mine.filter((c) => c.cause === 'RETARDS').length;
+  const fromLates = mine.filter((c) => c.cause === 'RETARDS' && (c.term && term ? c.term === term : inTerm(c.date))).length;
   const myForgets = forgets.filter((f) => f.student === student).sort((a, b) => a.date.localeCompare(b.date));
   const given = (f) => mine.some((c) => c.forgetId === f.id);
   const toGive = [];
   for (let k = fromLates; k < Math.floor(lates.length / LATES_PER_COLLE); k += 1) {
     const block = lates.slice(k * LATES_PER_COLLE, (k + 1) * LATES_PER_COLLE);
-    toGive.push({ cause: 'RETARDS', hours: 1, choices: [1, 2], reason: `${LATES_PER_COLLE} retards (${block.map((a) => ddmm(a.date)).join(', ')})` });
+    toGive.push({ cause: 'RETARDS', term: term || undefined, hours: 1, choices: [1, 2], reason: `${LATES_PER_COLLE} retards (${block.map((a) => ddmm(a.date)).join(', ')})` });
   }
   // carnet de liaison : une colle par tranche d'oublis (1 ou 2 selon l'ancienneté), rattachée au dernier oubli de la tranche
   const per = carnetPerColle(isNew);

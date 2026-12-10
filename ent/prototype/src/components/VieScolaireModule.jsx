@@ -277,7 +277,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
             setLog([{ id: `m${Date.now()}`, date: today(), student: draft.student, measure: draft.measureId, reason: draft.reason.trim(), when: draft.when || null, author: draft.author, authorRole, parentAck: null }, ...log]);
             logActivity({ who: draft.author, role, kind: 'PUNITION', student: draft.student, text: `${MEASURE[draft.measureId].label} : ${draft.reason.trim()}` });
             // une retenue est une colle : elle entre au passeport, à la suite des autres colles de l'élève
-            if (retenue) { const pp = loadPassport(); savePassport({ ...pp, colles: [...pp.colles, { id: `c${Date.now()}`, student: draft.student, kind: 'COLLE', cause: 'AUTRE', hours: draft.hours ?? 1, date: '2026-10-13', when: draft.when, reason: draft.reason.trim(), status: 'A_FAIRE', by: draft.author }] }); }
+            if (retenue) { const pp = loadPassport(); savePassport({ ...pp, colles: [...pp.colles, { id: `c${Date.now()}`, student: draft.student, kind: 'COLLE', cause: 'AUTRE', hours: draft.hours ?? 1, date: today(), when: draft.when, reason: draft.reason.trim(), status: 'A_FAIRE', by: draft.author }] }); }
             toast(`Mesure enregistrée pour ${sn(draft.student)} ; ${familiesTold()}.`);
             clearDraft();
           }}>{draft.editId ? 'Enregistrer la correction' : 'Enregistrer et prévenir le parent'}</Button>
@@ -296,9 +296,11 @@ const STATE_LABEL = { A_DECIDER: ['amber', 'Durée à décider'], EN_GARDE: ['na
 function PhonesTab({ phones, setPhones, settings, toast, role }) {
   const actor = ACTOR[role] ?? ACTOR.VIE_SCOLAIRE;
   const decider = canDecideDuration(role);
-  const blank = { action: 'CONFISCATION', object: OBJECTS[0], objectNote: '', student: '', owner: '', otherOwner: false, at: NOW, duration: '', confiscatedBy: role === 'ENSEIGNANT' ? me('ENSEIGNANT') : actor, receivedBy: HANDED_TO[0], reason: '' };
+  const blank = { action: 'CONFISCATION', object: OBJECTS[0], objectNote: '', student: '', owner: '', otherOwner: false, others: [], at: NOW, duration: '', confiscatedBy: role === 'ENSEIGNANT' ? me('ENSEIGNANT') : actor, receivedBy: HANDED_TO[0], reason: '' };
   const [draft, setDraft, clearDraft] = useDraft('objet', blank);
   const [returning, setReturning] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const others = (draft.others ?? []).filter((s) => s && s !== draft.student);
   const ok = draft.student && draft.at && draft.reason.trim() && (!draft.otherOwner || draft.owner) && (draft.object !== 'Autre' || draft.objectNote.trim());
   const isWarning = draft.action === 'AVERTISSEMENT';
   const recidive = draft.student ? phoneDurationFor(draft.student, phones) : { previous: 0 };
@@ -400,8 +402,18 @@ function PhonesTab({ phones, setPhones, settings, toast, role }) {
           </div>
           <p className="text-xs font-semibold text-slate-500">Élève</p>
           <ClassStudentPicker value={draft.student} onChange={(student) => setDraft({ ...draft, student })} />
+          {others.length > 0 && (
+            <ul className="space-y-1 text-xs">{others.map((s) => (
+              <li key={s} className="flex items-center justify-between rounded-md bg-slate-50 px-2 py-1"><span>{sn(s)} · {classOf(s)}</span>
+                <button type="button" onClick={() => setDraft({ ...draft, others: others.filter((x) => x !== s) })} aria-label={`Retirer ${sn(s)}`} className="text-slate-500 hover:text-red-700">✕</button></li>
+            ))}</ul>
+          )}
+          {draft.student && (adding
+            ? <div className="rounded-md border border-dashed border-slate-300 p-2"><p className="mb-1 text-xs text-slate-600">Autre élève concerné</p><ClassStudentPicker value="" onChange={(s) => { if (s && s !== draft.student && !others.includes(s)) setDraft({ ...draft, others: [...others, s] }); setAdding(false); }} /></div>
+            : <button type="button" onClick={() => setAdding(true)} className="text-xs font-medium text-navy-700 underline decoration-dotted">＋ Ajouter un autre élève (même fait)</button>)}
+          {others.length > 0 && <p className="text-[11px] text-slate-500">Une fiche par élève (chacun son objet, ses parents prévenus, sa durée).</p>}
           {recidive.previous > 0 && <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">Déjà {recidive.previous} fait{recidive.previous > 1 ? 's' : ''} cette année (avertissements compris).</p>}
-          {!isWarning && <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={draft.otherOwner} onChange={(e) => setDraft({ ...draft, otherOwner: e.target.checked, owner: '' })} />L'objet appartient à un autre élève</label>}
+          {!isWarning && !others.length && <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={draft.otherOwner} onChange={(e) => setDraft({ ...draft, otherOwner: e.target.checked, owner: '' })} />L'objet appartient à un autre élève</label>}
           {!isWarning && draft.otherOwner && (<><p className="text-xs font-semibold text-slate-500">Propriétaire</p><ClassStudentPicker value={draft.owner} onChange={(owner) => setDraft({ ...draft, owner })} /></>)}
           <label className="block text-xs text-slate-600">Motif<input value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} placeholder="ex. écouteurs portés pendant le cours" className={`mt-1 w-full ${inputCls}`} /></label>
           <label className="block text-xs text-slate-600">Le<input type="datetime-local" value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} className={`mt-1 w-full ${inputCls}`} /></label>
@@ -423,12 +435,14 @@ function PhonesTab({ phones, setPhones, settings, toast, role }) {
           ) : <p className="rounded-md bg-navy-50 px-2 py-1.5 text-xs text-navy-900">La durée de confiscation est décidée par la Direction ou le secrétariat.</p>)}
           {draft.duration && !isWarning && <p className="rounded-md bg-navy-50 px-2 py-1.5 text-xs text-navy-900">Restitution prévue : {fmtDT(phoneReturnAt(draft.at, draft.duration, settings))}</p>}
           <Button className="w-full" disabled={!ok} onClick={() => {
-            const { otherOwner, ...rest } = draft;
-            const item = { ...rest, owner: otherOwner ? draft.owner : undefined, id: `p${Date.now()}`, reason: draft.reason.trim(), objectNote: draft.objectNote.trim(), duration: isWarning ? undefined : draft.duration || null, durationBy: draft.duration ? actor : undefined, receivedBy: isWarning ? undefined : draft.receivedBy, returned: null };
-            setPhones([item, ...phones]);
-            logActivity({ who: draft.confiscatedBy, role, kind: 'OBJET', student: draft.student, text: isWarning ? `Avertissement (${objectOf(item).toLowerCase()}) : ${item.reason}` : `${objectOf(item)} confisqué, remis à ${draft.receivedBy}` });
-            toast(isWarning ? `Avertissement enregistré pour ${sn(draft.student)} ; ${familiesTold()}.` : `Confiscation enregistrée${draft.duration ? '' : ' ; la durée sera décidée par la Direction ou le secrétariat'}. ${otherOwner ? `Les parents de ${sn(draft.student)} et de ${draft.owner} sont prévenus` : `Le parent de ${sn(draft.student)} est prévenu`}.`);
-            clearDraft();
+            const { otherOwner, others: _o, ...rest } = draft;
+            const group = [draft.student, ...others];
+            const items = group.map((student, k) => ({ ...rest, student, owner: otherOwner && !others.length ? draft.owner : undefined, id: `p${Date.now()}${k ? `-${k}` : ''}`, reason: draft.reason.trim(), objectNote: draft.objectNote.trim(), duration: isWarning ? undefined : draft.duration || null, durationBy: draft.duration ? actor : undefined, receivedBy: isWarning ? undefined : draft.receivedBy, returned: null }));
+            setPhones([...items, ...phones]);
+            items.forEach((item) => logActivity({ who: draft.confiscatedBy, role, kind: 'OBJET', student: item.student, text: isWarning ? `Avertissement (${objectOf(item).toLowerCase()}) : ${item.reason}` : `${objectOf(item)} confisqué, remis à ${draft.receivedBy}` }));
+            const names = group.map(sn).join(', ');
+            toast(isWarning ? `Avertissement enregistré pour ${names} ; ${familiesTold()}.` : `Confiscation enregistrée pour ${names}${draft.duration ? '' : ' ; la durée sera décidée par la Direction ou le secrétariat'}. ${otherOwner && !others.length ? `Les parents de ${sn(draft.student)} et de ${draft.owner} sont prévenus` : group.length > 1 ? 'Les parents de chaque élève sont prévenus' : `Le parent de ${sn(draft.student)} est prévenu`}.`);
+            setAdding(false); clearDraft();
           }}>Enregistrer</Button>
         </div>
       </Card>

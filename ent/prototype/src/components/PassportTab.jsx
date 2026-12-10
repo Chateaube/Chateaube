@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
-import { ATTENDANCE, NEW_STUDENTS } from '../data/schoollife.js';
+import { NEW_STUDENTS } from '../data/schoollife.js';
+import { loadAttendance } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel } from '../rules/discipline.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -60,7 +61,7 @@ export default function PassportTab({ role, toast }) {
   const [err, setErr] = useState([]);
   const update = (d) => { setData(d); save(d); };
   const isNew = student ? isNewStudent(student) : false;
-  const p = student ? passport(student, { attendance: ATTENDANCE, ...data }, { isNew }) : null;
+  const p = student ? passport(student, { attendance: loadAttendance(), ...data }, { isNew, today: TODAY }) : null;
 
   const addForget = () => {
     const carnet = forget.kind === CARNET;
@@ -69,7 +70,7 @@ export default function PassportTab({ role, toast }) {
     update(next);
     setForget({ kind: FORGET_KINDS[0], note: '', colle: false });
     logActivity({ who: by, role, kind: 'OUBLI', student, text: `${forget.kind === 'Devoir non fait' ? 'Devoir non fait' : `${forget.kind} oublié${forget.kind === 'Tenue (EPS)' ? 'e' : ''}`}${f.note ? ` (${f.note})` : ''}${f.colle ? ' — colle demandée' : ''}` });
-    const due = passport(student, { attendance: ATTENDANCE, ...next }, { isNew }).toGive.some((g) => g.forgetId === f.id);
+    const due = passport(student, { attendance: loadAttendance(), ...next }, { isNew, today: TODAY }).toGive.some((g) => g.forgetId === f.id);
     if (isTeacher) { toast(`Oubli noté pour ${sn(student)} : la vie scolaire et la Direction le reçoivent.`); return; }
     toast(`Oubli noté pour ${sn(student)}. ${due ? (isTeacher ? 'Une heure de colle est due ; la CPE en fixe la date.' : 'Une heure de colle est à donner.') : carnet ? `Pas encore de colle : nouvel élève, colle au ${carnetPerColle(true)}e oubli du carnet.` : 'Pas de colle demandée.'}`);
   };
@@ -81,7 +82,7 @@ export default function PassportTab({ role, toast }) {
     setGiving(null); setTig(null);
     toast(`${entry.kind === 'TIG' ? 'TIG' : `Colle de ${entry.hours} h`} pour ${sn(student)} ; ${familiesTold()}.`);
   };
-  const setStatus = (id, status) => update({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status } : c)) });
+  const setStatus = (id, status) => update({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY } : c)) });
 
   // Professeur : il note l'oubli, c'est tout ; le passeport, les colles et leur suivi reviennent à la vie scolaire
   // (CPE, BVS) et à la Direction, qui reçoivent l'oubli aussitôt.
@@ -115,7 +116,7 @@ export default function PassportTab({ role, toast }) {
               <ul className="space-y-1 text-sm">{mine.map((f) => <li key={f.id} className="rounded-lg bg-slate-50 px-3 py-1.5">{f.date.split('-').reverse().join('/')} · {f.kind}{f.note ? ` (${f.note})` : ''}{f.colle ? ' · colle demandée' : ''}</li>)}</ul>
             ); })()}
             {!isTeacher && <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-              <div className="rounded-lg bg-slate-50 p-2"><p className="text-xl font-semibold text-navy-900">{p.lates}</p><p className="text-xs text-slate-500">retards · {p.latesInCycle}/{LATES_PER_COLLE} avant la prochaine colle</p></div>
+              <div className="rounded-lg bg-slate-50 p-2"><p className="text-xl font-semibold text-navy-900">{p.lates}</p><p className="text-xs text-slate-500">retards ce trimestre · {p.latesInCycle}/{LATES_PER_COLLE} avant la prochaine colle</p></div>
               <div className="rounded-lg bg-slate-50 p-2"><p className="text-xl font-semibold text-navy-900">{p.forgets}</p><p className="text-xs text-slate-500">oublis · dont {p.carnets} carnet{p.carnets > 1 ? 's' : ''}{isNew ? ' (nouvel élève)' : ''}</p></div>
               <div className="rounded-lg bg-amber-50 p-2"><p className="text-xl font-semibold text-amber-800">{p.collesDue} h</p><p className="text-xs text-amber-800">de colle à faire</p></div>
               <div className="rounded-lg bg-emerald-50 p-2"><p className="text-xl font-semibold text-emerald-800">{p.collesDone} h</p><p className="text-xs text-emerald-800">effectuées{p.tig ? ` · ${p.tig} TIG` : ''}</p></div>
@@ -130,7 +131,7 @@ export default function PassportTab({ role, toast }) {
                       <>
                         {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
                         <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />
-                        <Button className="!py-1 text-xs" onClick={() => give({ kind: 'COLLE', cause: g.cause, forgetId: g.forgetId, reason: g.reason, hours: giving.hours, when: giving.when })}>Donner</Button>
+                        <Button className="!py-1 text-xs" onClick={() => give({ kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours: giving.hours, when: giving.when })}>Donner</Button>
                       </>
                     ) : <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving({ i, hours: g.hours, when: nextColleSlot(student, data.colles, g.hours, TODAY) ?? '' }); setErr([]); }}>Donner la colle</Button>}
                   </div>
@@ -142,7 +143,7 @@ export default function PassportTab({ role, toast }) {
               {p.entries.filter((c) => !isTeacher || c.by === by).map((c) => (
                 <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
                   <span className="min-w-0"><span className="font-medium text-slate-900">{c.kind === 'TIG' ? 'TIG' : `Colle de ${c.hours} h`}</span> <span className="text-slate-500">· {fmt(c.when)}</span>
-                    <span className="block text-xs text-slate-500">{c.reason} · donnée par {c.by}</span></span>
+                    <span className="block text-xs text-slate-500">{c.reason} · donnée par {c.by}{c.statusAt && c.status !== 'A_FAIRE' ? ` · ${c.status === 'FAITE' ? 'effectuée' : 'non effectuée'} (noté le ${c.statusAt.split('-').reverse().join('/')})` : ''}</span></span>
                   {isTeacher ? <Badge tone={c.status === 'FAITE' ? 'green' : c.status === 'NON_FAITE' ? 'red' : 'amber'}>{COLLE_STATUS[c.status]}</Badge> : (
                     <select value={c.status} onChange={(e) => setStatus(c.id, e.target.value)} aria-label={`Statut — ${c.reason}`} className={`${inputCls} !py-1 text-xs`}>
                       {Object.entries(COLLE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}

@@ -66,7 +66,7 @@ function ownNotifications(role, { account } = {}) {
   const ATTENDANCE = loadAttendance();
   const notInformed = ATTENDANCE.filter((a) => a.date === today && !a.notified).length;
   const pendingPosts = loadPosts().filter((p) => p.status === 'EN_ATTENTE').length;
-  const collesToGive = Object.values(CLASSES).flat().reduce((t, st) => t + passport(st, { attendance: ATTENDANCE, ...loadPassport() }, { isNew: isNewStudent(st) }).toGive.length, 0);
+  const collesToGive = Object.values(CLASSES).flat().reduce((t, st) => t + passport(st, { attendance: ATTENDANCE, ...loadPassport() }, { isNew: isNewStudent(st), today }).toGive.length, 0);
   const news = loadAnnouncements().list;
   // tâches confiées (ou notées) : celles du jour et en retard
   const HOME = { DIRECTION: 'dashboard', BUREAU: 'bureau', VIE_SCOLAIRE: 'cpe-home', ENSEIGNANT: 'teacher' };
