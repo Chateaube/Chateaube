@@ -1,3 +1,4 @@
+import { isDroitEco } from './officialLabels.js';
 // Notes, moyennes et validation du trimestre.
 // Chaque évaluation a un type (DS, oral, exposé…), un barème (20 par défaut) et un
 // coefficient (1 par défaut) choisis par l'enseignant. La moyenne d'un élève est
@@ -203,8 +204,9 @@ export const THREE_SUBJECTS = /^(mandarin|chinois)/i;
 // Parcours d'ouverture, vie de classe : pas de note (appréciation seulement)
 export const NO_GRADE_SUBJECT = /parcours d.?ouverture|vie de classe/i;
 export const isUngraded = (service) => service?.mode === 'APPRECIATION_SEULE' || NO_GRADE_SUBJECT.test(String(service?.subject ?? service ?? ''));
-export function minEvaluationsFor(service, defaultMin = 4) {
+export function minEvaluationsFor(service, defaultMin = 4, termId = null) {
   if (isUngraded(service)) return 0;
+  if (termId && termId !== 'T1' && isDroitEco(service?.subject, service?.cls)) return defaultMin * 2; // Droit et économie (Tle STMG), à partir du 2e trimestre : 4 en droit + 4 en économie
   const label = String(service?.subject ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   if (service?.shared || LIGHT_SUBJECTS.test(label)) return Math.min(2, defaultMin);
   if (EPS_SUBJECT.test(label) || THREE_SUBJECTS.test(label)) return Math.min(3, defaultMin);

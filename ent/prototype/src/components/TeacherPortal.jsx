@@ -134,7 +134,7 @@ export default function TeacherPortal({ go, settings, as = null }) {
           {NOUVEAU && ONLINE && (() => {
             // trimestre à finir : le 1er tant que sa saisie est ouverte, sinon celui du jour
             const t = termById(todayIso() <= TERMS[0].closeAt.slice(0, 10) ? TERMS[0].id : termOfDate(todayIso()));
-            const rows = gradebookTodo(myServices(), carnetForTerm(loadCarnet(), t.id), (sv) => minEvaluationsFor(sv, settings.grading.minEvaluations));
+            const rows = gradebookTodo(myServices(), carnetForTerm(loadCarnet(), t.id), (sv) => minEvaluationsFor(sv, settings.grading.minEvaluations, t.id));
             const open = (r) => { setIntent('grades', { cls: r.cls, subject: r.subject }); go('grades'); };
             if (!rows.length) return <li className="text-sm text-emerald-800">✓ {t.label} : rien ne manque dans vos classes (ou tout est validé).</li>;
             return rows.map((r) => (

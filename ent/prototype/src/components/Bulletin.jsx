@@ -38,7 +38,7 @@ export function BulletinSheet({ b }) {
         <tbody>
           {b.rows.map((r) => (
             <tr key={r.label} className="break-inside-avoid align-middle">
-              <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.label}<span className="block font-normal">{r.teacher.toUpperCase()}</span></td>
+              <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block font-normal">{r.teacher.toUpperCase()}</span></td>
               <td className="whitespace-pre-line break-words border border-black px-2 py-1">{r.competencies.join('\n') || ''}</td>
               <td className="border border-black text-center font-bold tabular-nums">{two(r.avg)}</td>
               <td className="border border-black text-center tabular-nums">{two(r.classAvg)}</td>

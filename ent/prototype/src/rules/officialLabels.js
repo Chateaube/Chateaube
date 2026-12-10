@@ -1,0 +1,41 @@
+// Intitulés officiels des matières sur le bulletin (comme dans un lycée français), choisis par la Direction
+// (décembre 2026). Seul le nom affiché change : carnets, notes et réglages gardent le nom de l'ENT.
+// Parties obligatoires : en Terminale STMG, « Droit et économie » (un seul carnet, une appréciation) demande
+// 4 notes de droit et 4 d'économie ; en STMG, l'anglais demande au moins une note d'ETLV (le reste : anglais).
+const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const isCollege = (cls) => /^(6|5|4|3)e/.test(String(cls ?? ''));
+const isStmg = (cls) => /stmg/i.test(String(cls ?? ''));
+const isTleStmg = (cls) => /^terminale/i.test(String(cls ?? '')) && isStmg(cls);
+
+/** Matière « Droit et économie » de Terminale STMG (enregistrée « Économie » dans l'ENT). */
+export const isDroitEco = (subject, cls) => isTleStmg(cls) && /^(economie|droit et economie|eco[\s-]*droit)$/.test(fold(subject));
+
+export function officialLabel(subject, cls) {
+  const s = fold(subject);
+  if (isDroitEco(subject, cls)) return 'Droit et économie';
+  if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais';
+  if (s === 'espagnol') return isCollege(cls) ? 'LV2 Espagnol' : 'Langue vivante B : espagnol';
+  const map = {
+    emc: 'Enseignement moral et civique', svt: 'Sciences de la vie et de la Terre', eps: 'Éducation physique et sportive',
+    ses: 'Sciences économiques et sociales', snt: 'Sciences numériques et technologie',
+    'specialite mathematiques': 'Spécialité mathématiques', 'specialite svt': 'Spécialité sciences de la vie et de la Terre',
+    sgn: 'Sciences de gestion et numérique',
+  };
+  if (map[s]) return map[s];
+  if (/^(msgn|management, sciences de gestion et numerique)$/.test(s)) return 'Management, sciences de gestion et numérique : mercatique';
+  return subject;
+}
+
+/** Parties à préciser sur chaque devoir, avec leur minimum par trimestre ; [] pour les autres matières. */
+export function partsFor(service) {
+  if (!service) return [];
+  if (isDroitEco(service.subject, service.cls)) return [{ id: 'DROIT', label: 'Droit', min: 4 }, { id: 'ECO', label: 'Économie', min: 4 }];
+  if (isStmg(service.cls) && fold(service.subject) === 'anglais') return [{ id: 'ETLV', label: 'ETLV', min: 1, optional: true }];
+  return [];
+}
+
+/** Parties qui n'ont pas encore assez de devoirs : [{ label, have, min }]. */
+export function missingParts(service, evaluations = []) {
+  return partsFor(service).map((p) => ({ ...p, have: evaluations.filter((e) => e.part === p.id).length }))
+    .filter((p) => p.have < p.min);
+}

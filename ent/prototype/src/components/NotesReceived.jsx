@@ -315,7 +315,7 @@ export default function NotesReceived({ settings, go }) {
 /** Ce qui manque, tous professeurs confondus (trimestre des bulletins) : seulement les classes incomplètes. */
 function MissingWork({ rows, settings, open }) {
   const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
-  const minFor = (sv) => minEvaluationsFor(sv, settings?.grading?.minEvaluations);
+  const minFor = (sv) => minEvaluationsFor(sv, settings?.grading?.minEvaluations, t.id);
   const list = rows.filter((r) => r.services.length).map((r) => ({ r, todo: gradebookTodo(r.services, carnetForTerm(r.carnet, t.id), minFor) }));
   const late = list.filter((x) => x.todo.length);
   const done = list.length - late.length;

@@ -1,3 +1,4 @@
+import { officialLabel } from './officialLabels.js';
 // Bulletins à partir des carnets en ligne des professeurs (Direction) : pour une classe, chaque élève a les
 // matières de ses professeurs (spécialités comprises), avec moyenne (bonus / malus des devoirs compris),
 // moyenne de la classe, appréciation, compétences du bulletin. L'Enseignement scientifique, partagé entre deux
@@ -73,7 +74,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
     term, year, student: nameOf(st), sex: st.sex,
     birthLine: st.birthDate ? `${accord(st.sex, 'Né', 'Née')} le ${longDate(st.birthDate)}` : '',
     classLine: classLine(cls, st.specialties ?? []),
-    rows: rows.map((r) => ({ ...r, classAvg: classAvg[r.label] })),
+    rows: rows.map((r) => ({ ...r, title: officialLabel(r.label, cls), classAvg: classAvg[r.label] })),
     general: generals[i], classGeneral,
     ...absences(nameOf(st)),
   }));

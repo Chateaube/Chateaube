@@ -22,6 +22,7 @@ import { BONUS_ENABLED, isEps, minEvaluationsFor, studentAverage, notesCount, te
 import { checkAppreciation, autoFix, rephrase } from '../rules/appreciation.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
+import { partsFor, missingParts } from '../rules/officialLabels.js';
 import { ficheSheet, appreciationSheet, readFiche, readAppreciations, mergeFiche, codeMatches } from '../rules/gradeFiche.js';
 import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
@@ -54,7 +55,7 @@ function DateField({ label, value, onChange, min, max }) {
   );
 }
 
-function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onCancel, range, onDelete, anyTerm = false }) {
+function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onCancel, range, onDelete, anyTerm = false, parts = [] }) {
   const outside = Boolean(range && draft.date && (draft.date < range.start || draft.date > range.stop));
   const set = (patch) => setDraft({ ...draft, ...patch });
   const delay = settings.grading.parentDelayDays;
@@ -73,6 +74,15 @@ function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onC
           </label>
           <DateField label="Date de l'évaluation" min={anyTerm ? undefined : range?.start} max={anyTerm ? undefined : range?.stop} value={draft.date} onChange={(v) => set({ date: v, publishOn: draft.publishOn && draft.publishOn > v ? draft.publishOn : v })} />
         </div>
+        {parts.length > 0 && (parts[0].optional ? (
+          <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={draft.part === parts[0].id} onChange={(e) => set({ part: e.target.checked ? parts[0].id : null })} />Note d'ETLV <span className="text-xs text-slate-500">(au moins une par trimestre)</span></label>
+        ) : (
+          <label className="block text-xs text-slate-600 sm:max-w-xs">Partie <span className="text-red-700">*</span>
+            <select value={draft.part ?? ''} onChange={(e) => set({ part: e.target.value || null })} className={`mt-1 w-full ${inputCls} ${draft.part ? '' : 'border-red-400'}`}>
+              <option value="">À choisir</option>{parts.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>
+        ))}
         {outside && anyTerm && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Ce devoir passera au <strong>{termById(termOfDate(draft.date)).label}</strong>, avec toutes ses notes (devoir saisi dans le mauvais trimestre).</p>}
         {outside && !anyTerm && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Cette date n'est pas dans le {range.label} (du {fmtDate(range.start)} au {fmtDate(range.stop)}). Pour un devoir d'un autre trimestre, choisissez ce trimestre en haut de la page.</p>}
         <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
@@ -218,7 +228,7 @@ function BonusControl({ b, steps, readOnly, open, onOpen, onChange, label }) {
 
 function NotesStep({ teacherView = false, comments = {}, setComments = () => {}, numberOf = () => '', teacherName = '', service, evaluations, setEvaluations, grades, setGrades, remarks, setRemarks, bonus = {}, setBonus, validated, setValidated, settings, competencies = [], go, termDef = TERM, app = null }) {
   // app (site d'essai, « Tableau unique ») : appréciation et état sur la même ligne que les notes, comme le classeur Excel
-  const min = minEvaluationsFor(service, settings.grading.minEvaluations); // EMC et matière partagée : 2
+  const min = minEvaluationsFor(service, settings.grading.minEvaluations, termDef.id); // EMC et matière partagée : 2
   const day = NOUVEAU && termDef.start ? (TODAY < termDef.start ? termDef.start : TODAY > termDef.stop ? termDef.stop : TODAY) : TODAY; // date proposée : dans le trimestre choisi
   const blank = {
     type: settings.grading.evaluationTypes[0], title: '', date: day, publishOn: TODAY < day ? day : TODAY, remarksEnabled: false,
@@ -267,6 +277,8 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   // classe commune : le minimum se compte sur les devoirs des deux professeurs
   const other = service.common ? (service.otherCount ?? 0) : 0;
   const check = termValidation(evaluations, service.students, grades, Math.max(0, min - other));
+  // Droit et économie (Tle STMG) : 4 devoirs de chaque partie ; anglais STMG : au moins une note d'ETLV (obligatoire à partir du 2e trimestre)
+  const partsMiss = missingParts(service, evaluations); const partsBlock = partsMiss.length > 0 && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
   // DISP hors EPS : à remplacer par ABS ou NN avant de valider
   const dispOutsideEps = isEps(service) ? 0 : service.students.reduce((n, st) => n + evaluations.filter((ev) => /^\s*(disp|inap|d)\s*$/i.test(grades[st]?.[ev.id] ?? '')).length, 0);
   const maxAdj = settings.grading.maxAdjustment ?? 2;
@@ -312,7 +324,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         {(NOUVEAU ? minimumNoticeDue({ count: evaluations.length + other, min, validated, date: TODAY, from: termDef.noticeFrom, stop: termDef.closeAt?.slice(0, 10) })
           : minimumNoticeDue({ count: evaluations.length + other, min, validated, date: TODAY, stop: TERM.stop })) && <MinimumNotice eps={isEps(service)} min={min} />}
         {draft && (
-          <EvaluationForm draft={draft} setDraft={setDraft} settings={settings} competencies={competencies} onCancel={() => setDraft(null)} range={NOUVEAU && termDef.start ? termDef : null} anyTerm={NOUVEAU && !teacherView && Boolean(draft.id)}
+          <EvaluationForm parts={partsFor(service)} draft={draft} setDraft={setDraft} settings={settings} competencies={competencies} onCancel={() => setDraft(null)} range={NOUVEAU && termDef.start ? termDef : null} anyTerm={NOUVEAU && !teacherView && Boolean(draft.id)}
             onDelete={NOUVEAU && draft.id ? async () => { const ev = evaluations.find((x) => x.id === draft.id); if (ev && await removeEv(ev)) setDraft(null); } : null}
             onCreate={() => {
               const { themesText, ...ev } = draft;
@@ -350,7 +362,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                         className="w-full rounded px-1 py-0.5 hover:bg-white disabled:hover:bg-transparent">
                         <span className="block text-slate-600">{fmtDate(ev.date)}</span>
                         <span className="mx-auto mt-1 block w-fit rounded bg-navy-50 px-2 text-navy-700">{ev.type}</span>
-                        <span className="mt-1 line-clamp-2 whitespace-normal break-words text-[11px] leading-tight text-slate-700">{ev.title}</span>
+                        <span className="mt-1 line-clamp-2 whitespace-normal break-words text-[11px] leading-tight text-slate-700">{ev.title}</span>{ev.part && <span className="mt-0.5 rounded bg-emerald-100 px-1 text-[10px] font-semibold text-emerald-800">{partsFor(service).find((p) => p.id === ev.part)?.label ?? ev.part}</span>}
                         <span className="block text-[10px] text-slate-500">coef. {String(ev.coef).replace('.', ',')}{ev.scale !== 20 ? ` · /${ev.scale}` : ''}{(ev.publishOn ?? ev.date) > TODAY ? ` · publiée le ${ddmm(ev.publishOn)}` : ''}</span>
                       </button>
                       {lockable && !ev.fromMockExam && (ev.lockedAt
@@ -366,7 +378,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                           {ev.competencies.map((c) => `C${competencies.indexOf(c) + 1}`).join(' ')}
                         </span>
                       )}
-                      <p className="mt-1 max-w-[120px] truncate text-slate-700" title={ev.title}>{ev.title}</p>
+                      <p className="mt-1 max-w-[120px] truncate text-slate-700" title={ev.title}>{ev.title}</p>{ev.part && <span className="rounded bg-emerald-100 px-1 text-[10px] font-semibold text-emerald-800">{partsFor(service).find((p) => p.id === ev.part)?.label ?? ev.part}</span>}
                       {!validated && !ev.fromMockExam && (
                         <span className="mt-0.5 flex gap-2 text-[11px] font-normal">
                           <button type="button" className="text-navy-600 underline" onClick={() => setDraft({ ...blank, ...ev, comment: ev.comment ?? '', themesText: (ev.themes ?? []).join(', '), competencies: ev.competencies ?? [] })}>Modifier</button>
@@ -478,6 +490,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
           return (
             <ul className="space-y-2 text-sm">
               <Item done={!check.missing}>{evaluations.length + other} / {min} évaluations{other ? ` (dont ${other} chez ${service.coTeachers.join(', ')})` : ''}</Item>
+              {partsFor(service).map((p) => { const m = partsMiss.find((x) => x.id === p.id); return <Item key={p.id} done={!m}>{p.optional ? `Au moins ${p.min} note d'${p.label}` : `${p.label} : ${m ? m.have : evaluations.filter((e) => e.part === p.id).length} / ${p.min} devoirs`}{m && (termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>; })}
               {check.pending.length > 0 && <Item warn>{check.pending.length} saisie(s) à corriger</Item>}
               <Item done={!check.empty.length}>{check.empty.length ? `${check.empty.length} case(s) encore vide(s)` : 'Toutes les cases sont remplies'}</Item>
               <Item done={competencies.length > 0}>{competencies.length ? `${competencies.length} compétence(s) pour le bulletin` : 'Compétences du bulletin (onglet « Compétences du bulletin »)'}</Item>
@@ -496,7 +509,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
           </div>
         ) : evaluations.length > 0 && (
           <>
-            <Button className="mt-4 w-full" disabled={!check.ok || adjErrors.length > 0 || !competencies.length || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
+            <Button className="mt-4 w-full" disabled={!check.ok || partsBlock || adjErrors.length > 0 || !competencies.length || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
           </>
         )}
         <p className="mt-3 text-xs text-slate-600">Arrêt des notes du {termDef.label} : <strong>{termDef.stopText ?? 'vendredi 27 novembre'}</strong> (même date pour toutes les classes).</p>
