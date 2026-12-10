@@ -14,6 +14,7 @@ export function officialLabel(subject, cls) {
   const s = fold(subject);
   if (isDroitEco(subject, cls)) return 'Droit et économie';
   if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais';
+  if (s === 'mandarin' || s === 'chinois') return 'LV3 Mandarin';
   if (s === 'espagnol') return isCollege(cls) ? 'LV2 Espagnol' : 'Langue vivante B : espagnol';
   const map = {
     emc: 'Enseignement moral et civique', svt: 'Sciences de la vie et de la Terre', eps: 'Éducation physique et sportive',
@@ -38,4 +39,14 @@ export function partsFor(service) {
 export function missingParts(service, evaluations = []) {
   return partsFor(service).map((p) => ({ ...p, have: evaluations.filter((e) => e.part === p.id).length }))
     .filter((p) => p.have < p.min);
+}
+
+// Compétences de « Droit et économie » : chacune commence par « Droit : » ou « Économie : » (au moins une de chaque).
+const COMP_PREFIX = { DROIT: 'Droit : ', ECO: 'Économie : ' };
+export const compPart = (c) => (/^\s*droit\s*:/i.test(c) ? 'DROIT' : /^\s*[ée]conomie\s*:/i.test(c) ? 'ECO' : null);
+export const compText = (c) => String(c ?? '').replace(/^\s*(droit|[ée]conomie)\s*:\s*/i, '');
+export const withCompPart = (c, part) => `${part ? COMP_PREFIX[part] : ''}${compText(c)}`;
+/** Parties sans compétence (Droit et économie) : [{ id, label }]. */
+export function missingCompParts(service, comps = []) {
+  return partsFor(service).filter((p) => !p.optional && !comps.some((c) => compPart(c) === p.id));
 }

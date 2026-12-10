@@ -22,7 +22,7 @@ import { BONUS_ENABLED, isEps, minEvaluationsFor, studentAverage, notesCount, te
 import { checkAppreciation, autoFix, rephrase } from '../rules/appreciation.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
-import { partsFor, missingParts } from '../rules/officialLabels.js';
+import { partsFor, missingParts, missingCompParts, compPart, compText, withCompPart } from '../rules/officialLabels.js';
 import { ficheSheet, appreciationSheet, readFiche, readAppreciations, mergeFiche, codeMatches } from '../rules/gradeFiche.js';
 import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
@@ -278,7 +278,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   const other = service.common ? (service.otherCount ?? 0) : 0;
   const check = termValidation(evaluations, service.students, grades, Math.max(0, min - other));
   // Droit et économie (Tle STMG) : 4 devoirs de chaque partie ; anglais STMG : au moins une note d'ETLV (obligatoire à partir du 2e trimestre)
-  const partsMiss = missingParts(service, evaluations); const partsBlock = partsMiss.length > 0 && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
+  const partsMiss = missingParts(service, evaluations); const compMiss = missingCompParts(service, competencies); const partsBlock = (partsMiss.length > 0 || compMiss.length > 0) && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
   // DISP hors EPS : à remplacer par ABS ou NN avant de valider
   const dispOutsideEps = isEps(service) ? 0 : service.students.reduce((n, st) => n + evaluations.filter((ev) => /^\s*(disp|inap|d)\s*$/i.test(grades[st]?.[ev.id] ?? '')).length, 0);
   const maxAdj = settings.grading.maxAdjustment ?? 2;
@@ -491,6 +491,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
             <ul className="space-y-2 text-sm">
               <Item done={!check.missing}>{evaluations.length + other} / {min} évaluations{other ? ` (dont ${other} chez ${service.coTeachers.join(', ')})` : ''}</Item>
               {partsFor(service).map((p) => { const m = partsMiss.find((x) => x.id === p.id); return <Item key={p.id} done={!m}>{p.optional ? `Au moins ${p.min} note d'${p.label}` : `${p.label} : ${m ? m.have : evaluations.filter((e) => e.part === p.id).length} / ${p.min} devoirs`}{m && (termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>; })}
+              {compMiss.length > 0 && <Item>Compétences : il manque au moins une compétence de {compMiss.map((p) => p.label.toLowerCase()).join(' et une de ').replace(/de é/g, 'd\'é')}{(termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>}
               {check.pending.length > 0 && <Item warn>{check.pending.length} saisie(s) à corriger</Item>}
               <Item done={!check.empty.length}>{check.empty.length ? `${check.empty.length} case(s) encore vide(s)` : 'Toutes les cases sont remplies'}</Item>
               <Item done={competencies.length > 0}>{competencies.length ? `${competencies.length} compétence(s) pour le bulletin` : 'Compétences du bulletin (onglet « Compétences du bulletin »)'}</Item>
@@ -533,6 +534,7 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
   const addLines = (t) => { const add = lines(t); if (add.length) setMine([...mine, ...add]); setLabel(''); };
   const names = siblings.map((x) => x.cls).join(', ');
   const other = siblingComps.find((x) => x.comps.length && x.comps.join('|') !== mine.join('|'));
+  const cParts = partsFor(service).filter((p) => !p.optional); // Droit et économie : Droit ou Économie pour chaque compétence
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_360px] xl:items-start">
       {siblings.length > 0 && (
@@ -549,12 +551,14 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
             return (
               <li key={i} className="flex items-start gap-2">
                 <span className="mt-2 w-6 text-right text-xs text-slate-400">C{i + 1}</span>
-                <textarea rows={1} value={c} ref={(el) => { boxes.current[i] = el; grow(el); }} aria-label={`Compétence ${i + 1}`}
-                  onChange={(e) => { const parts = e.target.value.split(/\r?\n/); grow(e.target);
-                    setMine(parts.length > 1 ? [...mine.slice(0, i), parts[0], ...parts.slice(1).map((x) => x.trim()).filter(Boolean), ...mine.slice(i + 1)] : mine.map((x, k) => (k === i ? e.target.value : x))); }}
+                {cParts.length > 0 && <select aria-label={`Partie de la compétence ${i + 1}`} value={compPart(c) ?? ''} onChange={(e) => setMine(mine.map((x, k) => (k === i ? withCompPart(x, e.target.value || null) : x)))}
+                  className={`mt-0.5 w-28 shrink-0 ${inputCls} ${compPart(c) ? '' : 'border-red-400'}`}><option value="">Partie ?</option>{cParts.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>}
+                <textarea rows={1} value={cParts.length ? compText(c) : c} ref={(el) => { boxes.current[i] = el; grow(el); }} aria-label={`Compétence ${i + 1}`}
+                  onChange={(e) => { const keep = (t) => (cParts.length ? withCompPart(t, compPart(c)) : t); const parts = e.target.value.split(/\r?\n/); grow(e.target);
+                    setMine(parts.length > 1 ? [...mine.slice(0, i), keep(parts[0]), ...parts.slice(1).map((x) => x.trim()).filter(Boolean), ...mine.slice(i + 1)] : mine.map((x, k) => (k === i ? keep(e.target.value) : x))); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setMine([...mine.slice(0, i + 1), '', ...mine.slice(i + 1)]); setFocusAt(i + 1); }
                     if (e.key === 'Backspace' && !c && mine.length > 0) { e.preventDefault(); setMine(mine.filter((_, k) => k !== i)); setFocusAt(Math.max(0, i - 1)); } }}
-                  onBlur={() => { if (!c.trim()) setMine(mine.filter((_, k) => k !== i)); }}
+                  onBlur={() => { if (!compText(c).trim()) setMine(mine.filter((_, k) => k !== i)); }}
                   className={`flex-1 resize-none overflow-hidden leading-snug ${inputCls}`} />
                 <button aria-label={`Retirer ${c}`} onClick={() => setMine(mine.filter((_, k) => k !== i))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Icon name="x" /></button>
               </li>
@@ -568,6 +572,7 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
             placeholder="Écrire une compétence, puis Entrée pour la suivante (vous pouvez coller une liste : une ligne = une compétence)" aria-label="Nouvelle compétence" className={`flex-1 resize-none overflow-hidden leading-snug ${inputCls}`} />
           <Button variant="secondary" disabled={!label.trim()} onClick={() => addLines(label)}>Ajouter</Button>
         </div>
+        {cParts.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Choisissez « Droit » ou « Économie » pour chaque compétence : il en faut au moins une de chaque. Le bulletin affiche « Droit : … » ou « Économie : … ».</p>}
         <p className="mt-3 text-xs text-slate-500">Pas de bilan individuel par compétence : l'appréciation globale en tient lieu.</p>
       </Card>
       <Card title="Compétences proposées" subtitle={`${service.subject} · ${levelOf(service.cls)} — base de l'établissement et bulletins 2025-2026 ; cliquez « + » pour en reprendre une`}

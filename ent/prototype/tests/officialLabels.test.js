@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { officialLabel, partsFor, missingParts } from '../src/rules/officialLabels.js';
+import { officialLabel, partsFor, missingParts, missingCompParts, withCompPart, compPart } from '../src/rules/officialLabels.js';
 import { minEvaluationsFor } from '../src/rules/grading.js';
 
 test('intitulés officiels du bulletin', () => {
@@ -12,6 +12,7 @@ test('intitulés officiels du bulletin', () => {
   assert.equal(officialLabel('Espagnol', '2de'), 'Langue vivante B : espagnol');
   assert.equal(officialLabel('Management, sciences de gestion et numérique', 'Terminale STMG'), 'Management, sciences de gestion et numérique : mercatique');
   assert.equal(officialLabel('Français', '3e'), 'Français');
+  assert.equal(officialLabel('Mandarin', '5e'), 'LV3 Mandarin');
 });
 
 test('Droit et économie : 4 devoirs de droit et 4 d\'économie ; anglais STMG : une note d\'ETLV', () => {
@@ -24,4 +25,13 @@ test('Droit et économie : 4 devoirs de droit et 4 d\'économie ; anglais STMG :
   assert.equal(missingParts(en, [{}, {}]).length, 1);
   assert.equal(missingParts(en, [{ part: 'ETLV' }]).length, 0);
   assert.deepEqual(partsFor({ subject: 'Anglais', cls: '2de' }), []);
+});
+
+test('Droit et économie : compétences de droit ET d\'économie', () => {
+  const de = { subject: 'Économie', cls: 'Terminale STMG' };
+  assert.deepEqual(missingCompParts(de, ['Droit : Qualifier une situation']).map((p) => p.id), ['ECO']);
+  assert.equal(missingCompParts(de, ['Droit : a', 'Économie : b']).length, 0);
+  const c = withCompPart('Économie : Analyser un document', 'DROIT');
+  assert.equal(c, 'Droit : Analyser un document'); assert.equal(compPart(c), 'DROIT');
+  assert.equal(missingCompParts({ subject: 'Anglais', cls: '1re STMG' }, []).length, 0);
 });
