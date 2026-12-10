@@ -14,7 +14,7 @@ import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import CouncilOrientation from './CouncilOrientation.jsx';
-import CouncilBooklet, { ClassOnePage } from './CouncilBooklet.jsx';
+import CouncilBooklet, { ClassOnePage, BookletCover } from './CouncilBooklet.jsx';
 import { TERMS, carnetForTerm } from '../rules/terms.js';
 import { setSheetOwner } from './OrientationSheet.jsx';
 import { studentLabel as sn } from '../studentNames.js';
@@ -246,18 +246,28 @@ export default function OnlineCouncil({ settings, role, go }) {
 
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
-      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} />
-      {printAll && (
-        <div className="council-booklets-all hidden">
-          {rosterClasses(data.roster).map((c) => {
-            const co = buildCouncil({ cls: c, roster: data.roster, carnets: data.carnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder });
-            const pc = data.prevCarnets ? buildCouncil({ cls: c, roster: data.roster, carnets: data.prevCarnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null;
-            const ga = (n) => data.ga[councilKey(c, n)] ?? {};
-            return <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
-              decisionOf={(r) => ga(r.name).decision ?? r.proposal} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} />;
-          })}
-        </div>
-      )}
+      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} printName={printName} />
+      {printAll && (() => {
+        const opts = { roster: data.roster, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder };
+        const all = rosterClasses(data.roster).map((c) => {
+          const co = buildCouncil({ cls: c, carnets: data.carnets, ...opts });
+          const pc = data.prevCarnets ? buildCouncil({ cls: c, carnets: data.prevCarnets, ...opts }) : null;
+          const ga = (n) => data.ga[councilKey(c, n)] ?? {};
+          const dec = (r) => ga(r.name).decision ?? r.proposal;
+          const short = co.rows.map((r) => shortName(r.name));
+          const pn = (n) => { const i = co.rows.findIndex((r) => r.name === n); return short.filter((x) => x === short[i]).length > 1 ? n : short[i] ?? n; };
+          return { c, co, pc, ga, dec, pn };
+        });
+        const cover = all.map(({ c, co, dec }) => ({ cls: c, n: co.rows.length, avg: co.generalStats.avg, low: co.rows.filter((r) => r.general != null && r.general < 10).length,
+          good: co.rows.filter((r) => /FELICITATIONS|COMPLIMENTS|ENCOURAGEMENTS/.test(dec(r) ?? '')).length, warn: co.rows.filter((r) => /AVERT/.test(dec(r) ?? '')).length }));
+        return (
+          <div className="council-booklets-all hidden">
+            <BookletCover termLabel={TERM.label} classes={cover} />
+            {all.map(({ c, co, pc, ga, dec, pn }) => <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
+              decisionOf={dec} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} printName={pn} />)}
+          </div>
+        );
+      })()}
       <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
       <div className="council-print hidden">
         <h2 style={{ fontWeight: 700, marginBottom: 6 }}>Conseil de classe — {cls} — {TERM.label}</h2>
