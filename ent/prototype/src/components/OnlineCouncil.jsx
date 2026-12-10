@@ -14,7 +14,7 @@ import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import CouncilOrientation from './CouncilOrientation.jsx';
-import CouncilBooklet, { ClassOnePage, BookletCover } from './CouncilBooklet.jsx';
+import CouncilBooklet, { ClassOnePage, BookletCover, TeacherGrid } from './CouncilBooklet.jsx';
 import { TERMS, carnetForTerm } from '../rules/terms.js';
 import { setSheetOwner } from './OrientationSheet.jsx';
 import { studentLabel as sn } from '../studentNames.js';
@@ -111,7 +111,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           </label>
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
-          <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
+          <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape; margin: 8mm;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `La classe sur une page — ${cls} — ${TERM.label}`)}>Imprimer la classe sur une page</Button>
           <Button variant="secondary" onClick={() => setPrintAll(true)}>Imprimer tous les livrets</Button>
           <Button onClick={() => printOnly('.council-booklet', 'size: A4 portrait; margin: 10mm;', `Livret de bord — ${cls} — ${TERM.label}`)}>Imprimer le livret de bord</Button>
@@ -271,25 +271,7 @@ export default function OnlineCouncil({ settings, role, go }) {
         );
       })()}
       <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
-      <div className="council-print hidden">
-        <h2 style={{ fontWeight: 700, marginBottom: 6 }}>Conseil de classe — {cls} — {TERM.label}</h2>
-        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9 }}>
-          <thead><tr>{['Élève', ...subjects.map(shortLabel), 'Moy. G.', 'Avis des enseignants'].map((h) => <th key={h} style={{ border: '1px solid #000', padding: 2 }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.name}>
-                <td style={{ border: '1px solid #000', padding: 2 }}>{printName(r.name)}</td>
-                {subjects.map((s) => <td key={s} style={{ border: '1px solid #000', padding: 2, textAlign: 'center' }}>{r.avgs[s] === undefined ? '' : fmtAvg(r.avgs[s])}</td>)}
-                <td style={{ border: '1px solid #000', padding: 2, textAlign: 'center', fontWeight: 700 }}>{fmtAvg(r.general)}</td>
-                <td style={{ border: '1px solid #000', padding: 2 }}>{r.flags.map(flagLine).join(' / ')}</td>
-              </tr>
-            ))}
-            <tr><td style={{ border: '1px solid #000', padding: 2, fontWeight: 700 }}>Moyenne de classe</td>
-              {subjects.map((s) => <td key={s} style={{ border: '1px solid #000', padding: 2, textAlign: 'center' }}>{fmtAvg(classAvg[s].avg)}</td>)}
-              <td style={{ border: '1px solid #000', padding: 2, textAlign: 'center', fontWeight: 700 }}>{fmtAvg(generalStats.avg)}</td><td style={{ border: '1px solid #000' }} /></tr>
-          </tbody>
-        </table>
-      </div>
+      <TeacherGrid cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} printName={printName} />
     </div>
   );
 }

@@ -263,3 +263,40 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
     </div></div>
   );
 }
+
+/** Grille imprimée pour les professeurs au conseil (paysage, en couleurs) : matières comptées dans la moyenne
+ *  générale, moyenne générale, évolution, absences et retards, et une colonne vide pour la décision du conseil.
+ *  Sans orientation, vie scolaire détaillée ni appréciations (elles restent dans le livret de la Direction). */
+export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalStats, prev = null, printName = (n) => n }) {
+  const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const counted = subjects.filter(inGeneral);
+  return (
+    <div className="council-print hidden"><div style={{ ...PRINT, fontSize: 9 }}>
+      <div style={{ background: NAVY, color: '#fff', padding: '5px 10px', borderRadius: 5, marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <b style={{ fontSize: 15 }}>Conseil de classe · {cls}</b><span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe {fmtAvg(generalStats.avg)}</span>
+      </div>
+      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead><tr style={{ background: NAVY, color: '#fff' }}>{['N°', 'Élève', ...counted.map(shortLabel), 'Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.', 'Décision du conseil'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const a = life(r.name); const p = prev?.[r.name];
+            return (
+              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? RED[1] : i % 2 ? '#f8fafc' : '#fff', height: 20 }}>
+                <td style={td}>{i + 1}</td>
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}</td>
+                {counted.map((s) => <td key={s} style={{ ...td, ...shade(r.avgs[s]) }}>{r.avgs[s] === undefined ? '' : fmtAvg(r.avgs[s])}</td>)}
+                <td style={{ ...td, fontWeight: 700, ...shade(r.general) }}>{fmtAvg(r.general)}</td>
+                {prev && <td style={{ ...td, color: evoColor(r.general, p?.general), fontWeight: 700 }}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</td>}
+                <td style={td}>{(a.justified + a.unjustified) || ''}</td>
+                <td style={td}>{a.late || ''}</td>
+                <td style={{ ...td, width: '22%' }} />
+              </tr>
+            );
+          })}
+          <tr style={{ background: SOFT, fontWeight: 700 }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{counted.map((s) => <td key={s} style={td}>{fmtAvg(classAvg[s].avg)}</td>)}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /><td style={td} /></tr>
+        </tbody>
+      </table>
+      <p style={{ marginTop: 4, fontSize: 8, color: '#475569' }}>Rouge : sous 10 · vert : 14 et plus · ligne rosée : moyenne générale sous 10 · Abs. : demi-journées d'absence · Document interne au conseil de classe.</p>
+    </div></div>
+  );
+}
