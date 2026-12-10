@@ -22,7 +22,7 @@ const arrow = (now, before) => (now == null || before == null ? '' : now - befor
 const diff = (now, before) => (now == null || before == null ? '' : `${now - before >= 0 ? '+' : ''}${fmtAvg(Math.round((now - before) * 10) / 10)}`);
 const BANDS = [['16 et plus', (v) => v >= 16], ['14 à 16', (v) => v >= 14 && v < 16], ['10 à 14', (v) => v >= 10 && v < 14], ['8 à 10', (v) => v >= 8 && v < 10], ['moins de 8', (v) => v < 8]];
 
-export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAvg, generalStats, entries, decisionOf, gaOf, flagLine, prev = null, prevLabel = '' }) {
+export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAvg, generalStats, entries, decisionOf, gaOf, flagLine, prev = null, prevLabel = '', bare = false }) {
   const kind = sheetKind(cls); const sheets = kind ? loadSheets() : {};
   const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   const sanctions = (readStored('ent-s-sanctions') ?? []).filter((m) => !m.cancelled && m.date >= t.start && m.date <= t.stop);
@@ -35,7 +35,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
   const props = COUNCIL_DECISIONS.filter((d) => d.id).map((d) => [d.label, rows.filter((r) => decisionOf(r) === d.id).length]).filter(([, n]) => n);
   const alerts = rows.map((r) => ({ r, l: life(r.name) })).filter(({ r, l }) => (r.general != null && r.general < 8) || l.unjustified >= 4 || l.sanctions > 0);
   return (
-    <div className="council-booklet hidden"><div style={{ fontSize: 10, color: '#000' }}>
+    <div className={bare ? '' : 'council-booklet hidden'}><div style={{ fontSize: 10, color: '#000', ...(bare ? { pageBreakBefore: 'always' } : {}) }}>
       <section style={{ pageBreakAfter: 'always' }}>
         <h1 style={{ fontSize: 16, fontWeight: 700 }}>Livret de bord du conseil de classe — {cls}</h1>
         <p>{termLabel}{t.council ? ` · conseil du ${t.council}` : ''} · {rows.length} élèves · imprimé le {new Date().toLocaleDateString('fr-FR')}</p>

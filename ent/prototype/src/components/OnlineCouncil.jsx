@@ -37,6 +37,8 @@ export default function OnlineCouncil({ settings, role, go }) {
   const [open, setOpen] = useState(null);
   const [gaNote, setGaNote] = useState(''); const [gaError, setGaError] = useState('');
   const [sync, setSync] = useState(null);
+  const [printAll, setPrintAll] = useState(false); // livrets de toutes les classes, imprimés d'un coup
+  useEffect(() => { if (!printAll) return; printOnly('.council-booklets-all', 'size: A4 portrait; margin: 10mm;', `Livrets de bord — ${TERM.label}`); setPrintAll(false); }, [printAll]);
   const load = () => {
     setErr('');
     Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('CONSEIL'), fetchDocs('ORIENTATION').catch(() => [])]).then(([carnets, roster, conseil, orientation]) => {
@@ -110,6 +112,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `La classe sur une page — ${cls} — ${TERM.label}`)}>Imprimer la classe sur une page</Button>
+          <Button variant="secondary" onClick={() => setPrintAll(true)}>Imprimer tous les livrets</Button>
           <Button onClick={() => printOnly('.council-booklet', 'size: A4 portrait; margin: 10mm;', `Livret de bord — ${cls} — ${TERM.label}`)}>Imprimer le livret de bord</Button>
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
         </div>
@@ -244,6 +247,17 @@ export default function OnlineCouncil({ settings, role, go }) {
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
       <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} />
+      {printAll && (
+        <div className="council-booklets-all hidden">
+          {rosterClasses(data.roster).map((c) => {
+            const co = buildCouncil({ cls: c, roster: data.roster, carnets: data.carnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder });
+            const pc = data.prevCarnets ? buildCouncil({ cls: c, roster: data.roster, carnets: data.prevCarnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null;
+            const ga = (n) => data.ga[councilKey(c, n)] ?? {};
+            return <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
+              decisionOf={(r) => ga(r.name).decision ?? r.proposal} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} />;
+          })}
+        </div>
+      )}
       <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
       <div className="council-print hidden">
         <h2 style={{ fontWeight: 700, marginBottom: 6 }}>Conseil de classe — {cls} — {TERM.label}</h2>
