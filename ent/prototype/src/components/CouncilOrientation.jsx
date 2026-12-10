@@ -9,7 +9,8 @@ import { currentStep, sheetKind, ranksLabel, PROVISIONAL, wishesLabel } from '..
 // les familles le voient aussitôt dans leur portail. Chaque fiche reste imprimable pour le dossier.
 const WHO = { PARENT: 'famille', ELEVE: 'élève', DIRECTION: 'conseil' };
 
-function summary(kind, s) {
+/** Résumé de la fiche d'orientation (aussi repris dans le livret de bord). */
+export function summary(kind, s) {
   if (kind === '2DE') {
     if (s.t1Wish) return `Souhait de l'élève : ${ranksLabel(s.t1Wish.ranks)}${s.t1Wish.why ? ` — « ${s.t1Wish.why} »` : ''}`;
     const req = s.t3Request ?? s.t2Request;

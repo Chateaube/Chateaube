@@ -14,7 +14,8 @@ import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import CouncilOrientation from './CouncilOrientation.jsx';
-import CouncilBooklet from './CouncilBooklet.jsx';
+import CouncilBooklet, { ClassOnePage } from './CouncilBooklet.jsx';
+import { TERMS, carnetForTerm } from '../rules/terms.js';
 import { setSheetOwner } from './OrientationSheet.jsx';
 import { studentLabel as sn } from '../studentNames.js';
 import { termCarnets } from '../termView.js';
@@ -38,11 +39,14 @@ export default function OnlineCouncil({ settings, role, go }) {
   const [sync, setSync] = useState(null);
   const load = () => {
     setErr('');
-    Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDocs('CONSEIL'), fetchDocs('ORIENTATION').catch(() => [])]).then(([carnets, roster, conseil, orientation]) => {
+    Promise.all([fetchDocs('CARNET'), fetchRoster(), fetchDocs('CONSEIL'), fetchDocs('ORIENTATION').catch(() => [])]).then(([carnets, roster, conseil, orientation]) => {
       // fiches d'orientation remplies par les élèves (2de, Terminale) : reprises pour la séance
       orientation.forEach((d) => d.value?.student && setSheetOwner(d.value.student, d.owner, d.value.sheet));
       const r = roster?.value ?? null;
-      setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: r, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])), at: new Date() });
+      // trimestre précédent (évolution dans le livret de bord) : les mêmes carnets, vus pour ce trimestre-là
+      const prevId = TERMS[TERMS.findIndex((t) => t.id === TERM.id) - 1]?.id ?? null;
+      setData({ carnets: Object.fromEntries(termCarnets(carnets).map((c) => [c.owner, c.value])), prevId,
+        prevCarnets: prevId ? Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, prevId)])) : null, roster: r, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])), at: new Date() });
       setCls((c) => c ?? rosterClasses(r)[0] ?? null);
     }, (e) => setErr(e.message));
   };
@@ -55,6 +59,9 @@ export default function OnlineCouncil({ settings, role, go }) {
   if (!data.roster || !cls) return <Card title="Conseils de classe"><p className="text-sm text-slate-700">Les classes n'ont pas encore été envoyées aux professeurs (Direction : Notes reçues › Envoyer les classes).</p></Card>;
 
   const { rows, subjects, entries, classAvg, generalStats } = council;
+  const prevCouncil = data.prevCarnets ? buildCouncil({ cls, roster: data.roster, carnets: data.prevCarnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null;
+  const prev = prevCouncil ? Object.fromEntries(prevCouncil.rows.map((r) => [r.name, r])) : null;
+  const prevLabel = data.prevId ? TERMS.find((t) => t.id === data.prevId)?.label : '';
   // grille imprimée : initiale du nom + prénom d'usage (« R. Aina ») ; deux élèves qui s'écriraient pareil
   // gardent leur nom complet pour ne pas les confondre
   const shortLabels = rows.map((r) => shortName(r.name));
@@ -102,6 +109,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
+          <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `La classe sur une page — ${cls} — ${TERM.label}`)}>Imprimer la classe sur une page</Button>
           <Button onClick={() => printOnly('.council-booklet', 'size: A4 portrait; margin: 10mm;', `Livret de bord — ${cls} — ${TERM.label}`)}>Imprimer le livret de bord</Button>
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
         </div>
@@ -235,7 +243,8 @@ export default function OnlineCouncil({ settings, role, go }) {
 
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
-      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} />
+      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} />
+      <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
       <div className="council-print hidden">
         <h2 style={{ fontWeight: 700, marginBottom: 6 }}>Conseil de classe — {cls} — {TERM.label}</h2>
         <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 9 }}>
