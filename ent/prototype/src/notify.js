@@ -154,7 +154,7 @@ function ownNotifications(role, { account } = {}) {
   published.forEach((p) => info.push({ id: `post-${p.id}`, level: 'INFO', to: 'school-life', text: `Vie de l'école : ${p.title}` }));
   const seen = loadSeen();
   // dates clés (Parcoursup…) : rappel à la Direction une semaine avant et pendant la période
-  if (role === 'DIRECTION') keyDateAlerts(readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS], today).forEach((k) => todo.push({ level: 'TODO', id: `kd-${k.id}`, to: 'agenda', action: 'Agenda', text: k.text }));
+  if (role === 'DIRECTION') keyDateAlerts(readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS], today).forEach((k) => info.push({ level: 'INFO', id: `kd-${k.id}`, to: 'agenda', text: k.text })); // simple rappel : pas de pastille
   return { urgent: urgent.filter((u) => !seen[u.id]), todo, info };
 }
 
