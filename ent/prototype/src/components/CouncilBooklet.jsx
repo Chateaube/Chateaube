@@ -33,12 +33,13 @@ const diff = (now, before) => (now == null || before == null ? '' : `${now - bef
 const evoColor = (now, before) => (now == null || before == null ? '#475569' : now - before >= 0.5 ? GREEN[0] : now - before <= -0.5 ? RED[0] : '#475569');
 const td = { border: `1px solid ${LINE}`, padding: '2px 3px', textAlign: 'center' };
 // mise en page sobre (livret, grille de la classe) : encre, gris, un seul rouge
-const INK = '#111'; const MUTED = '#666'; const HAIR = '#dcdcdc'; const ALERT = '#b3261e';
+const INK = '#1a1a1a'; const MUTED = '#666'; const HAIR = '#d9dee6'; const ALERT = '#b3261e'; const ACCENT = '#1e3a5f'; const TINT = '#eef2f7'; const GOOD = '#1f6b3a';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const cell = { borderBottom: `1px solid ${HAIR}`, padding: '2px 3px', textAlign: 'center' };
-const headCell = { ...cell, borderBottom: `1px solid ${INK}`, fontWeight: 700, color: INK, fontSize: '0.92em' };
+const headCell = { ...cell, background: TINT, borderBottom: `1px solid ${ACCENT}`, fontWeight: 700, color: ACCENT, fontSize: '0.92em', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' };
 const low = (v) => (v != null && v < 10 ? { color: ALERT, fontWeight: 700 } : {});
-const H2 = ({ children }) => <p style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: INK, borderBottom: `1px solid ${INK}`, paddingBottom: 1, margin: '10px 0 4px' }}>{children}</p>;
+const mark = (v) => (v != null && v < 10 ? { color: ALERT, fontWeight: 700 } : v != null && v >= 14 ? { color: GOOD } : {});
+const H2 = ({ children }) => <p style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, borderBottom: `1px solid ${ACCENT}`, paddingBottom: 1, margin: '10px 0 4px' }}>{children}</p>;
 
 /** Vie scolaire du trimestre (absences, retards, punitions, sanctions) : une fonction par livret. */
 function lifeOf() {
@@ -150,20 +151,20 @@ function ClassGrid({ cls, rows, subjects, classAvg, generalStats, prev, entries 
           return (
             <tr key={r.name}>
               <td style={{ ...cell, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}</td>
-              {subjects.map((s) => <td key={s} style={{ ...cell, ...low(r.avgs[s]) }}>{r.avgs[s] === undefined ? '' : fmtAvg(r.avgs[s])}</td>)}
-              <td style={{ ...cell, fontWeight: 700, borderLeft: `1px solid ${HAIR}`, ...low(r.general) }}>{fmtAvg(r.general)}</td>
+              {subjects.map((s) => <td key={s} style={{ ...cell, ...mark(r.avgs[s]) }}>{r.avgs[s] === undefined ? '' : fmtAvg(r.avgs[s])}</td>)}
+              <td style={{ ...cell, fontWeight: 700, borderLeft: `1px solid ${HAIR}`, ...mark(r.general) }}>{fmtAvg(r.general)}</td>
               {prev && <td style={{ ...cell, color: drop ? ALERT : MUTED }}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</td>}
               <td style={{ ...cell, ...(a.unjustified >= 4 ? { color: ALERT, fontWeight: 700 } : {}) }}>{(a.justified + a.unjustified) || ''}</td>
               <td style={cell}>{a.late || ''}</td>
             </tr>
           );
         })}
-        <tr style={{ fontWeight: 700 }}><td style={{ ...cell, textAlign: 'left', borderTop: `1px solid ${INK}` }}>Moyenne de classe</td>{subjects.map((s) => <td key={s} style={{ ...cell, borderTop: `1px solid ${INK}` }}>{fmtAvg(classAvg[s].avg)}</td>)}<td style={{ ...cell, borderTop: `1px solid ${INK}` }}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={{ ...cell, borderTop: `1px solid ${INK}` }} />}<td style={{ ...cell, borderTop: `1px solid ${INK}` }} /><td style={{ ...cell, borderTop: `1px solid ${INK}` }} /></tr>
+        <tr style={{ fontWeight: 700 }}><td style={{ ...cell, textAlign: 'left', borderTop: `1px solid ${ACCENT}` }}>Moyenne de classe</td>{subjects.map((s) => <td key={s} style={{ ...cell, borderTop: `1px solid ${ACCENT}` }}>{fmtAvg(classAvg[s].avg)}</td>)}<td style={{ ...cell, borderTop: `1px solid ${ACCENT}` }}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={{ ...cell, borderTop: `1px solid ${ACCENT}` }} />}<td style={{ ...cell, borderTop: `1px solid ${ACCENT}` }} /><td style={{ ...cell, borderTop: `1px solid ${ACCENT}` }} /></tr>
       </tbody>
     </table>
   );
 }
-const LEGEND = 'En rouge : moyenne sous 10, baisse d\'un point ou plus, 4 demi-journées non justifiées ou plus · * hors moyenne générale · Abs. : demi-journées d\'absence.';
+const LEGEND = 'En rouge : moyenne sous 10, baisse d\'un point ou plus, 4 demi-journées non justifiées ou plus · en vert : 14 et plus · * hors moyenne générale · Abs. : demi-journées d\'absence.';
 
 /** Page de garde (impression de tous les livrets) : titre et sommaire des classes. */
 export function BookletCover({ termLabel, year = '2026-2027', classes = [] }) {
@@ -171,11 +172,11 @@ export function BookletCover({ termLabel, year = '2026-2027', classes = [] }) {
   const th = { ...headCell, padding: '4px 6px' }; const tc = { ...cell, padding: '4px 6px' };
   return (
     <section style={{ ...PRINT, pageBreakAfter: 'always', minHeight: '265mm', display: 'flex', flexDirection: 'column', color: INK }}>
-      <p style={{ fontSize: 10, letterSpacing: '0.25em', textTransform: 'uppercase', color: MUTED }}>Lycée Chateaubriand</p>
-      <div style={{ marginTop: '55mm' }}>
-        <p style={{ fontFamily: SERIF, fontSize: 34, lineHeight: 1.1 }}>Conseils de classe</p>
+      <div style={{ borderTop: `6px solid ${ACCENT}`, paddingTop: 6 }}><p style={{ fontSize: 10, letterSpacing: '0.25em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Lycée Chateaubriand</p></div>
+      <div style={{ marginTop: '50mm' }}>
+        <p style={{ fontFamily: SERIF, fontSize: 36, lineHeight: 1.1, color: ACCENT }}>Conseils de classe</p>
         <p style={{ fontFamily: SERIF, fontSize: 16, fontStyle: 'italic', marginTop: 6, color: MUTED }}>Livret de bord de la Cheffe d'établissement</p>
-        <div style={{ width: '30mm', borderTop: `1px solid ${INK}`, margin: '9mm 0 5mm' }} />
+        <div style={{ width: '30mm', borderTop: `2px solid ${ACCENT}`, margin: '9mm 0 5mm' }} />
         <p style={{ fontSize: 12 }}>{termLabel} · année scolaire {year}</p>
         {t.council && <p style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>Séances du {t.council}</p>}
       </div>
@@ -198,23 +199,26 @@ export function BookletCover({ termLabel, year = '2026-2027', classes = [] }) {
 
 /** Dernière page : pointage des professeurs présents, une colonne par séance (ex. vendredi midi, vendredi soir, samedi matin). */
 export const COUNCIL_SESSIONS = ['Vendredi midi', 'Vendredi soir', 'Samedi matin'];
+const SHORT_CLASS = (c) => String(c).replace(/^Terminale\s+STMG$/i, 'Tle T').replace(/^Terminale\s+G[ée]n[ée]rale$/i, 'Tle G').replace(/^1re\s+STMG$/i, '1e T').replace(/^1re\s+G[ée]n[ée]rale$/i, '1e G');
 export function TeacherAttendance({ termLabel, teachers = [], sessions = COUNCIL_SESSIONS }) {
-  const th = { ...headCell, padding: '4px 6px' }; const tc = { ...cell, padding: '0 6px', height: 22 };
+  // lignes assez hautes pour signer, la page remplie (environ 235 mm de tableau)
+  const blank = Math.max(2, 14 - teachers.length);
+  const h = Math.max(30, Math.min(56, Math.floor(880 / (teachers.length + blank))));
+  const th = { ...headCell, padding: '5px 6px' }; const tc = { ...cell, padding: '0 6px', height: h };
   return (
-    <section style={{ ...PRINT, pageBreakBefore: 'always', color: INK, fontSize: 9.5 }}>
-      <p style={{ fontSize: 10, letterSpacing: '0.25em', textTransform: 'uppercase', color: MUTED }}>Lycée Chateaubriand</p>
-      <p style={{ fontFamily: SERIF, fontSize: 20, marginTop: 4 }}>Présence des professeurs aux conseils de classe</p>
-      <p style={{ color: MUTED, marginBottom: 6 }}>{termLabel} · cocher ou parapher à chaque séance</p>
+    <section style={{ ...PRINT, pageBreakBefore: 'always', color: INK, fontSize: 10 }}>
+      <div style={{ borderTop: `6px solid ${ACCENT}`, paddingTop: 6 }}><p style={{ fontSize: 10, letterSpacing: '0.25em', textTransform: 'uppercase', color: ACCENT, fontWeight: 700 }}>Lycée Chateaubriand</p></div>
+      <p style={{ fontFamily: SERIF, fontSize: 20, marginTop: 6, color: ACCENT }}>Présence des professeurs aux conseils de classe</p>
+      <p style={{ color: MUTED, marginBottom: 8 }}>{termLabel}</p>
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr><th style={{ ...th, textAlign: 'left', width: '28%' }}>Professeur</th><th style={{ ...th, textAlign: 'left' }}>Classes</th>{sessions.map((x) => <th key={x} style={{ ...th, width: '14%' }}>{x}</th>)}</tr></thead>
+        <thead><tr><th style={{ ...th, textAlign: 'left', width: '22%' }}>Professeur</th><th style={{ ...th, textAlign: 'left' }}>Classes</th>{sessions.map((x) => <th key={x} style={{ ...th, width: '17%' }}>{x}</th>)}</tr></thead>
         <tbody>{teachers.map((t) => (
-          <tr key={t.name}><td style={{ ...tc, textAlign: 'left', fontWeight: 600 }}>{t.name}</td><td style={{ ...tc, textAlign: 'left', color: MUTED, fontSize: 8.5 }}>{t.classes.join(', ')}</td>
+          <tr key={t.name}><td style={{ ...tc, textAlign: 'left', fontWeight: 700 }}>{t.name}</td><td style={{ ...tc, textAlign: 'left', color: MUTED }}>{t.classes.map(SHORT_CLASS).join(', ')}</td>
             {sessions.map((x) => <td key={x} style={{ ...tc, borderLeft: `1px solid ${HAIR}` }} />)}</tr>
         ))}
-          {[0, 1, 2].map((i) => <tr key={`v${i}`}><td style={tc} /><td style={tc} />{sessions.map((x) => <td key={x} style={{ ...tc, borderLeft: `1px solid ${HAIR}` }} />)}</tr>)}
+          {Array.from({ length: blank }, (_, i) => <tr key={`v${i}`}><td style={tc} /><td style={tc} />{sessions.map((x) => <td key={x} style={{ ...tc, borderLeft: `1px solid ${HAIR}` }} />)}</tr>)}
         </tbody>
       </table>
-      <p style={{ marginTop: 8, color: MUTED, fontSize: 8.5 }}>Lignes vides : professeur remplaçant ou intervenant.</p>
     </section>
   );
 }
@@ -231,11 +235,11 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
   return (
     <div className={bare ? '' : 'council-booklet hidden'}><div style={{ ...PRINT, color: INK, fontSize: 9, ...(bare ? { pageBreakBefore: 'always' } : {}) }}>
       <section style={{ marginBottom: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: `2px solid ${INK}`, paddingBottom: 3 }}>
-          <span style={{ fontFamily: SERIF, fontSize: 22 }}>{cls}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: `2px solid ${ACCENT}`, paddingBottom: 3 }}>
+          <span style={{ fontFamily: SERIF, fontSize: 22, color: ACCENT }}>{cls}</span>
           <span style={{ fontSize: 9, color: MUTED }}>{termLabel}{t.council ? ` · conseil du ${t.council}` : ''}</span>
         </div>
-        <p style={{ marginTop: 5, fontSize: 10 }}>{facts.map(([v, l, st], i) => <span key={l}>{i > 0 && <span style={{ color: HAIR, margin: '0 8px' }}>|</span>}<b style={st}>{v}</b> <span style={{ color: MUTED }}>{l}</span></span>)}</p>
+        <p style={{ marginTop: 5, fontSize: 10, background: TINT, padding: '4px 8px', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>{facts.map(([v, l, st], i) => <span key={l}>{i > 0 && <span style={{ color: HAIR, margin: '0 8px' }}>|</span>}<b style={st}>{v}</b> <span style={{ color: MUTED }}>{l}</span></span>)}</p>
         <H2>La classe</H2>
         <ClassGrid cls={cls} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} entries={entries} printName={printName} life={life} />
         <p style={{ fontSize: 7.5, color: MUTED, marginTop: 2 }}>{LEGEND}</p>
@@ -253,14 +257,14 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
         const lifeBits = [[`absences : ${l.justified + l.unjustified} ½ j.${l.unjustified ? ` (dont ${l.unjustified} non justifiée${l.unjustified > 1 ? 's' : ''})` : ''}`, l.unjustified >= 4], [`retards : ${l.late}`, false],
           ...(l.colles ? [[`${l.colles} colle${l.colles > 1 ? 's' : ''}`, false]] : []), ...l.objects.map(([o, n]) => [`${n} ${o.toLowerCase()}${n > 1 ? 's' : ''} confisqué${n > 1 ? 's' : ''}`, false]),
           ...(l.punitions ? [[`${l.punitions} autre${l.punitions > 1 ? 's' : ''} punition${l.punitions > 1 ? 's' : ''}`, false]] : []), ...(l.sanctions ? [[`${l.sanctions} sanction${l.sanctions > 1 ? 's' : ''}`, true]] : [])];
-        // propositions des professeurs, avec qui les fait (ex. « Encouragements : Math (M. X), Fra (Mme Y) »)
-        const byFlag = Object.entries(r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: [...(o[f.flag] ?? []), `${shortLabel(f.subject)} (${f.teacher})`] }), {}));
+        // propositions des professeurs, par matière (ex. « Encouragements : Math, Fra »)
+        const byFlag = Object.entries(r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: [...(o[f.flag] ?? []), shortLabel(f.subject)] }), {}));
         const notes = r.flags.filter((f) => !f.flag);
         const label = { color: MUTED };
         return (
-          <section key={r.name} style={{ borderTop: `1px solid ${INK}`, padding: '4px 0 6px', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+          <section key={r.name} style={{ borderTop: `1.5px solid ${ACCENT}`, padding: '4px 0 6px', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0 10px' }}>
-              <b style={{ fontSize: 11 }}>{r.name}</b>
+              <b style={{ fontSize: 11, color: ACCENT }}>{r.name}</b>
               <span>Moy. G. <b style={low(r.general)}>{fmtAvg(r.general)}</b> <span style={label}>(classe {fmtAvg(generalStats.avg)})</span></span>
               {p?.general != null && <span style={{ color: drop ? ALERT : MUTED }}>{prevLabel} : {fmtAvg(p.general)} {arrow(r.general, p.general)} {diff(r.general, p.general)}</span>}
               {d && <span style={{ marginLeft: 'auto', fontStyle: 'italic', color: /AVERT/.test(d) ? ALERT : INK }}>Proposition : {DECISION[d]}</span>}
@@ -269,7 +273,7 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
               <p><span style={label}>Points forts :</span> {strong.length ? strong.map(shortLabel).join(', ') : '—'}<span style={{ color: HAIR, margin: '0 8px' }}>|</span><span style={label}>À travailler :</span> <span style={weak.length ? { color: ALERT } : {}}>{weak.length ? weak.map(shortLabel).join(', ') : '—'}</span></p>
               {kind && <p><span style={label}>Orientation :</span> {!sheets[r.name] ? <i style={label}>fiche pas encore remplie</i> : kind === '2DE' ? orientationSummary(kind, sheets[r.name]) : sectorsOf(sheets[r.name].intentions) || <i style={label}>vœux pas encore envoyés</i>}</p>}
               {byFlag.map(([id, who]) => <p key={id}><span style={FLAG[id]?.tone === 'red' ? { color: ALERT, fontWeight: 700 } : label}>{FLAG[id]?.label ?? id} :</span> {who.join(', ')}</p>)}
-              {notes.length > 0 && <p><span style={label}>Remarques :</span> {notes.map((f) => `${shortLabel(f.subject)} (${f.teacher}) : ${f.note}`).join(' / ')}</p>}
+              {notes.length > 0 && <p><span style={label}>Remarques :</span> {notes.map((f) => `${shortLabel(f.subject)} : ${f.note}`).join(' / ')}</p>}
               <p><span style={label}>Vie scolaire :</span> {lifeBits.map(([x, alert], i) => <span key={x}>{i > 0 && ', '}<span style={alert ? { color: ALERT, fontWeight: 700 } : {}}>{x}</span></span>)}</p>
             </div>
             <p style={{ marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '0 14px', fontSize: 8.5 }}>

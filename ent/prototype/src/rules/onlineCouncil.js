@@ -60,9 +60,11 @@ export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjec
 /** Abréviation d'une matière pour l'en-tête de la grille. */
 export function shortLabel(label) {
   const l = String(label ?? '');
+  // spécialités de la voie générale : « Spécialité Mathématiques » → « Spé Math »
+  if (/^sp[ée]cialit[ée]\s+/i.test(l)) return `Spé ${shortLabel(l.replace(/^sp[ée]cialit[ée]\s+/i, ''))}`;
   const known = [[/^fran/i, 'Fra'], [/^math/i, 'Math'], [/histoire/i, 'H-G'], [/anglais/i, 'Ang'], [/espagnol/i, 'Esp'], [/^eps$|physique et sportive/i, 'EPS'],
     [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'Philo'],
-    [/arts? plastiques?/i, 'Arts'], [/musique/i, 'Mus'], [/^mgt|management/i, 'Mgt'], [/msgn/i, 'MSGN'], [/sgn|sciences de gestion/i, 'SGN'], [/droit/i, 'Droit'],
+    [/arts? plastiques?/i, 'Arts'], [/musique/i, 'Mus'], [/msgn|management, sciences de gestion/i, 'MSGN'], [/^mgt|management/i, 'Mgt'], [/sgn|sciences de gestion/i, 'SGN'], [/droit/i, 'Droit'],
     [/[ée]conomie/i, 'Éco'], [/mercatique/i, 'Merc'], [/ses\b|sciences [ée]conomiques/i, 'SES'], [/techno/i, 'Techno'], [/vie de classe/i, 'VdC']];
   return known.find(([re]) => re.test(l))?.[1] ?? l.slice(0, 6);
 }
