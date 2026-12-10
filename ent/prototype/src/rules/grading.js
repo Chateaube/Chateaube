@@ -110,8 +110,8 @@ export const COUNCIL_DECISIONS = [
   { id: 'COMPLIMENTS', label: 'Compliments', tone: 'green' },
   { id: 'ENCOURAGEMENTS', label: 'Encouragements', tone: 'green' },
   { id: 'AVERT_TRAVAIL', label: 'Avertissement travail', tone: 'red' },
-  { id: 'AVERT_COMPORTEMENT', label: 'Avertissement comportement', tone: 'red' },
-  { id: 'AVERT_TRAVAIL_COMPORTEMENT', label: 'Avertissement travail et comportement', tone: 'red' },
+  { id: 'AVERT_COMPORTEMENT', label: 'Avertissement conduite', tone: 'red' },
+  { id: 'AVERT_TRAVAIL_COMPORTEMENT', label: 'Avertissement travail et conduite', tone: 'red' },
 ];
 
 /**

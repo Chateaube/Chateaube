@@ -104,7 +104,7 @@ export const COUNCIL_FLAGS = [
   { id: 'BAVARD', label: 'Élève bavard.e', tone: 'amber' },
   { id: 'MANQUE_TRAVAIL', label: 'Manque de travail personnel', tone: 'amber' },
   { id: 'AVERT_TRAVAIL', label: 'Avertissement travail', tone: 'red' },
-  { id: 'AVERT_COMPORTEMENT', label: 'Avertissement comportement', tone: 'red' },
+  { id: 'AVERT_COMPORTEMENT', label: 'Avertissement conduite', tone: 'red' },
 ];
 
 // --- Conseil de classe : 1re STMG -----------------------------------------------

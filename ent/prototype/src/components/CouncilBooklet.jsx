@@ -1,7 +1,6 @@
 import React from 'react';
 import { fmtAvg, COUNCIL_DECISIONS, inGeneral } from '../rules/grading.js';
 import { shortLabel } from '../rules/onlineCouncil.js';
-import { sl } from '../rules/officialLabels.js';
 import { termAbsences } from '../absencesNow.js';
 import { readStored } from '../persist.js';
 import { MEASURES } from '../rules/discipline.js';
@@ -9,6 +8,9 @@ import { bulletinTermAt } from '../rules/terms.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import { loadSheets } from './OrientationSheet.jsx';
 import { summary as orientationSummary } from './CouncilOrientation.jsx';
+import { loadMockExams } from '../mockExamStore.js';
+import { EXAMS, isBac, examResult, partMark, blancPartsFor, situationOf } from '../rules/mockExam.js';
+const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 // Livret de bord du conseil de classe (pour la cheffe d'établissement), imprimé en A4 portrait, en couleurs :
 // page de garde (tous les livrets), puis pour chaque classe une page de synthèse (chiffres clés, grille de la
@@ -38,6 +40,35 @@ function lifeOf() {
     const a = termAbsences(name); const mine = sanctions.filter((m) => m.student === name);
     return { ...a, punitions: mine.filter((m) => KIND[m.measure] !== 'SANCTION').length, sanctions: mine.filter((m) => KIND[m.measure] === 'SANCTION').length };
   };
+}
+
+const BAC_SHORT = { PHI: 'Philo', SPE1: 'Spé 1', SPE2: 'Spé 2', GO: 'Grand oral', LVA: 'LVA', LVB: 'LVB' };
+/** Terminale : grille du dernier bac blanc de la classe (notes par épreuve, moyenne sur les coefficients). */
+function BacBlancGrid({ cls, rows, printName = (n) => n }) {
+  const data = loadMockExams();
+  const s = (data.sessions ?? []).filter((x) => x.cls === cls && isBac(x.kind)).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
+  if (!s) return null;
+  const parts = EXAMS[s.kind].parts.filter((p) => !(s.skip ?? []).includes(p.id));
+  const keyOf = (name) => Object.keys(s.marks ?? {}).find((k) => fold(k) === fold(name));
+  return (
+    <>
+      <H2>{s.title || 'Bac blanc'}{s.date ? ` · ${String(s.date).split('-').reverse().join('/')}` : ''}</H2>
+      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 8 }}>
+        <thead><tr style={{ background: NAVY, color: '#fff' }}>{['Élève', ...parts.map((p) => `${BAC_SHORT[p.id] ?? shortLabel(p.label)} (${p.coef})`), 'Moyenne'].map((h) => <th key={h} style={{ ...td, borderColor: NAVY }}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => {
+          const k = keyOf(r.name); const m = k ? s.marks[k] : null;
+          const res = m ? examResult(blancPartsFor(s.kind, situationOf(data.situations, k)), m, s.skip ?? []) : null;
+          return (
+            <tr key={r.name} style={{ background: i % 2 ? '#f8fafc' : '#fff' }}>
+              <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap' }}>{printName(r.name)}</td>
+              {parts.map((p) => { const v = m ? partMark(p, m) : null; return <td key={p.id} style={{ ...td, ...shade(v == null ? null : Number(v)) }}>{v == null ? '' : fmtAvg(Number(v))}</td>; })}
+              <td style={{ ...td, fontWeight: 700, ...shade(res?.average) }}>{res?.average == null ? '' : fmtAvg(res.average)}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
 }
 
 /** Grille de la classe en couleurs (synthèse du livret, et « la classe sur une page »). */
@@ -95,7 +126,6 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
   const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   const life = lifeOf();
   const gen = rows.map((r) => r.general).filter((v) => v != null);
-  const pending = entries.filter((e) => !e.validated);
   const count = (re) => rows.filter((r) => re.test(decisionOf(r) ?? '')).length;
   const alerts = rows.map((r) => ({ r, l: life(r.name) })).filter(({ r, l }) => (r.general != null && r.general < 8) || l.unjustified >= 4 || l.sanctions > 0);
   const tiles = [['Élèves', rows.length, null], ['Moyenne de classe', fmtAvg(generalStats.avg), tone(generalStats.avg)], ['Sous 10', gen.filter((v) => v < 10).length, gen.some((v) => v < 10) ? RED : null],
@@ -116,11 +146,11 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
         <H2>La classe en un coup d'œil</H2>
         <ClassGrid rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} life={life} />
         <p style={{ fontSize: 7.5, color: '#475569', marginTop: 2 }}>Rouge : sous 10 · vert : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale (arts plastiques, musique, LV3, vie de classe, parcours d'ouverture).</p>
+        <BacBlancGrid cls={cls} rows={rows} printName={printName} />
         <div style={{ display: 'flex', gap: 8 }}>
           <div style={{ flex: 1 }}>
             <H2>À regarder en séance</H2>
             {alerts.length ? alerts.map(({ r, l }) => <p key={r.name} style={{ color: RED[0] }}>• <b>{r.name}</b> : {[r.general != null && r.general < 8 ? `moyenne ${fmtAvg(r.general)}` : '', l.unjustified >= 4 ? `${l.unjustified} demi-journées non justifiées` : '', l.sanctions ? `${l.sanctions} sanction(s)` : ''].filter(Boolean).join(', ')}</p>) : <p>Rien de particulier.</p>}
-            {pending.length > 0 && <><H2>Notes non validées</H2><p style={{ color: AMBER[0] }}>{pending.map((e) => `${sl(e.subject, cls)} (${e.teacher}, ${e.count}/${e.min})`).join(' · ')}</p></>}
           </div>
           <div style={{ flex: 1 }}>
             <H2>Bilan de la classe</H2>
@@ -130,9 +160,9 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
       </section>
       {rows.map((r) => {
         const l = life(r.name); const g = gaOf(r.name); const d = r.proposal; const p = prev?.[r.name];
-        const strong = subjects.filter((s) => r.avgs[s] != null && (r.avgs[s] >= 14 || (classAvg[s].avg != null && r.avgs[s] >= classAvg[s].avg + 2)));
-        const weak = subjects.filter((s) => r.avgs[s] != null && r.avgs[s] < 10);
-        const mine = subjects.filter((s) => r.avgs[s] !== undefined);
+        const counted = subjects.filter(inGeneral);
+        const strong = counted.filter((s) => r.avgs[s] != null && (r.avgs[s] >= 14 || (classAvg[s].avg != null && r.avgs[s] >= classAvg[s].avg + 2)));
+        const weak = counted.filter((s) => r.avgs[s] != null && r.avgs[s] < 10);
         const lifeBits = [[`${l.justified} ½ j. justifiée(s)`, null], [`${l.unjustified} ½ j. non justifiée(s)`, l.unjustified ? AMBER : null], [`${l.late} retard(s)`, l.late >= 3 ? AMBER : null],
           ...(l.punitions ? [[`${l.punitions} punition(s)`, AMBER]] : []), ...(l.sanctions ? [[`${l.sanctions} sanction(s)`, RED]] : [])];
         return (
@@ -145,23 +175,17 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
               {d && <span style={{ marginLeft: 'auto' }}>{pill(decTone(d), `Proposition : ${DECISION[d]}`)}</span>}
             </div>
             <div style={{ padding: '3px 6px' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 7.5 }}><tbody>
-                <tr style={{ color: '#475569' }}><td style={{ ...td, textAlign: 'left', width: 52 }} />{mine.map((s) => <td key={s} style={td}>{shortLabel(s)}</td>)}</tr>
-                <tr><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Élève</td>{mine.map((s) => <td key={s} style={{ ...td, ...shade(r.avgs[s]) }}>{fmtAvg(r.avgs[s])}</td>)}</tr>
-                {p && <tr style={{ color: '#475569' }}><td style={{ ...td, textAlign: 'left' }}>{prevLabel.replace(' trimestre', ' trim.')}</td>{mine.map((s) => <td key={s} style={td}>{p.avgs[s] == null ? '' : <>{fmtAvg(p.avgs[s])} <span style={{ color: evoColor(r.avgs[s], p.avgs[s]) }}>{arrow(r.avgs[s], p.avgs[s])}</span></>}</td>)}</tr>}
-                <tr style={{ color: '#475569' }}><td style={{ ...td, textAlign: 'left' }}>Classe</td>{mine.map((s) => <td key={s} style={td}>{fmtAvg(classAvg[s].avg)}</td>)}</tr>
-              </tbody></table>
               <div style={{ display: 'flex', gap: 10, marginTop: 3 }}>
                 <div style={{ flex: 1, lineHeight: 1.45 }}>
-                  <p><b style={{ color: GREEN[0] }}>Points forts :</b> {strong.length ? strong.map((s) => sl(s, cls)).join(', ') : '—'}</p>
-                  <p><b style={{ color: RED[0] }}>À travailler :</b> {weak.length ? weak.map((s) => sl(s, cls)).join(', ') : '—'}</p>
+                  <p><b style={{ color: GREEN[0] }}>Points forts :</b> {strong.length ? strong.map(shortLabel).join(', ') : '—'}</p>
+                  <p><b style={{ color: RED[0] }}>À travailler :</b> {weak.length ? weak.map(shortLabel).join(', ') : '—'}</p>
                   {kind && <p><b style={{ color: NAVY }}>Orientation :</b> {sheets[r.name] ? orientationSummary(kind, sheets[r.name]) : <i style={{ color: '#64748b' }}>fiche pas encore remplie</i>}</p>}
                   {r.flags.length > 0 && <p><b style={{ color: NAVY }}>Avis des enseignants :</b> {r.flags.map(flagLine).join(' / ')}</p>}
                   <p style={{ marginTop: 2 }}>{lifeBits.map(([x, c]) => <span key={x} style={{ display: 'inline-block', marginRight: 4, padding: '0 5px', borderRadius: 7, background: c?.[1] ?? SOFT, color: c?.[0] ?? '#334155' }}>{x}</span>)}</p>
                 </div>
-                <div style={{ width: '44%' }}>
+                <div style={{ width: '50%' }}>
                   <p style={{ fontSize: 8 }}>{COUNCIL_DECISIONS.filter((x) => x.id).map((x) => <span key={x.id} style={{ display: 'inline-block', marginRight: 6, color: decTone(x.id)[0] }}>{g.decision === x.id ? '☒' : '☐'} {x.label.replace('Avertissement', 'Avert.')}</span>)}</p>
-                  <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, minHeight: 34, padding: '2px 4px', marginTop: 2, background: g.status === 'VALIDEE' ? '#fff' : 'repeating-linear-gradient(#fff 0 11px, #e2e8f0 11px 12px)' }}>
+                  <div style={{ border: `1px solid ${LINE}`, borderRadius: 4, minHeight: 62, padding: '2px 4px', marginTop: 2, background: g.status === 'VALIDEE' ? '#fff' : 'repeating-linear-gradient(#fff 0 14px, #e2e8f0 14px 15px)' }}>
                     <span style={{ fontSize: 7.5, color: '#64748b' }}>Appréciation générale</span>
                     {g.status === 'VALIDEE' ? <p>{g.text}</p> : g.text ? <p style={{ color: '#64748b' }}>(brouillon) {g.text}</p> : null}
                   </div>
