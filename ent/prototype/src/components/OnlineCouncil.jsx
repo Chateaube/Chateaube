@@ -273,7 +273,7 @@ export default function OnlineCouncil({ settings, role, go }) {
         );
       })()}
       <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
-      <TeacherGrid cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} printName={printName} />
+      <TeacherGrid cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} printName={printName} vdcOf={(n) => gaOf(n).vdcNote} />
     </div>
   );
 }
