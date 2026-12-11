@@ -47,7 +47,10 @@ export function normalizeGrade(raw, { max = 20 } = {}) {
   const input = String(raw ?? '').trim();
   if (input === '') return { state: 'empty', messages };
 
-  const code = SPECIAL_CODES[input.toUpperCase()];
+  // codes écrits autrement : « Disp. », « dispensé(e) », « inapte », « absent(e) », « non noté »… (accents, points, espaces ignorés)
+  const loose = input.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.\s()]/g, '');
+  const WORDS = { DISPENSE: 'DISP', DISPENSEE: 'DISP', DISPENSEE_: 'DISP', INAPTE: 'INAP', ABSENT: 'ABS', ABSENTE: 'ABS', NONNOTE: 'NN', NONNOTEE: 'NN', NONRENDU: 'NR' };
+  const code = SPECIAL_CODES[input.toUpperCase()] ?? SPECIAL_CODES[loose] ?? SPECIAL_CODES[WORDS[loose] ?? WORDS[loose.replace(/E$/, '')] ?? ''];
   if (code) {
     return { state: 'valid', status: code.status, display: code.display, messages: [{ level: 'info', text: code.label }] };
   }
