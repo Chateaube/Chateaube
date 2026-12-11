@@ -39,13 +39,20 @@ export function printOnly(selector, pageCss, title, { footer = true, binding = f
   const source = document.querySelector(selector);
   if (!source) return;
   if (inFrame()) { printViaFile(source, `${pageCss}`, title, footer, bind); return; }
+  // une impression précédente encore en place (iPhone) : on la retire
+  document.querySelectorAll('#print-root, style[data-print]').forEach((x) => x.remove());
   const copy = document.createElement('div');
   copy.id = 'print-root';
   copy.innerHTML = clean(source.innerHTML);
   const style = document.createElement('style');
+  style.dataset.print = '';
   style.textContent = `@media print { @page { ${pageCss} ${title && footer ? footerCss(title) : ''}${bind} } #root { display: none; } }`;
   document.body.append(copy, style);
-  const done = () => { copy.remove(); style.remove(); window.removeEventListener('afterprint', done); };
+  // Sur iPhone, l'impression ne bloque pas la page et « afterprint » arrive avant que la feuille soit
+  // préparée : on garde alors la copie (invisible à l'écran) quelques minutes.
+  const start = Date.now();
+  const remove = () => { copy.remove(); style.remove(); };
+  const done = () => { window.removeEventListener('afterprint', done); if (Date.now() - start > 1500) remove(); else setTimeout(remove, 5 * 60 * 1000); };
   window.addEventListener('afterprint', done);
   window.print();
 }
