@@ -24,7 +24,7 @@ export function unwrapLayers(css) {
 }
 const OLD_TARGETS = { chrome: 64 << 16, safari: 12 << 16, firefox: 60 << 16, edge: 79 << 16 };
 function compatCss(html) {
-  return html.replace(/<style([^>]*)>([\s\S]*?)<\/style>/g, (all, attrs, css) => {
+  return html.replace(/<style(\s[^>]*)?>([\s\S]*?)<\/style>/g, (all, attrs = "", css) => {
     if (!css.includes('@layer')) return all;
     const code = transform({ filename: 'app.css', code: Buffer.from(unwrapLayers(css)), minify: true, targets: OLD_TARGETS }).code.toString();
     return `<style${attrs}>${code}</style>`;
