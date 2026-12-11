@@ -208,7 +208,7 @@ main select, main input, main textarea { max-width: 100%; }
 main label { min-width: 0; max-width: 100%; }
 
 /* ---- Téléphone : tableaux en cartes (voir tableCards.js) ---- */
-@media (max-width: 639px) {
+@media screen and (max-width: 639px) {
   table.auto-cards { min-width: 0 !important; width: 100%; }
   table.auto-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   table.auto-cards, table.auto-cards tbody, table.auto-cards tr, table.auto-cards td, table.auto-cards th[scope="row"] { display: block; }
