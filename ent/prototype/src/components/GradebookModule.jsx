@@ -279,7 +279,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   const other = service.common ? (service.otherCount ?? 0) : 0;
   const check = termValidation(evaluations, service.students, grades, Math.max(0, min - other));
   // Droit et économie (Tle STMG) : 4 devoirs de chaque partie ; anglais STMG : au moins une note d'ETLV (obligatoire à partir du 2e trimestre)
-  const partsMiss = missingParts(service, evaluations); const compMiss = missingCompParts(service, competencies); const partsBlock = (partsMiss.length > 0 || compMiss.length > 0) && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
+  const partsMiss = missingParts(service, evaluations); const compMiss = missingCompParts(service, competencies); const partsBlock = partsMiss.length > 0 && (termDef.id ?? TERMS[0].id) !== TERMS[0].id;
   // DISP hors EPS : à remplacer par ABS ou NN avant de valider
   const dispOutsideEps = isEps(service) ? 0 : service.students.reduce((n, st) => n + evaluations.filter((ev) => /^\s*(disp|inap|d)\s*$/i.test(grades[st]?.[ev.id] ?? '')).length, 0);
   const maxAdj = settings.grading.maxAdjustment ?? 2;
@@ -495,7 +495,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
               {compMiss.length > 0 && <Item>Compétences : il manque au moins une compétence de {compMiss.map((p) => p.label.toLowerCase()).join(' et une de ').replace(/de é/g, 'd\'é')}{(termDef.id ?? TERMS[0].id) === TERMS[0].id ? ' (obligatoire à partir du 2e trimestre)' : ''}</Item>}
               {check.pending.length > 0 && <Item warn>{check.pending.length} saisie(s) à corriger</Item>}
               <Item done={!check.empty.length}>{check.empty.length ? `${check.empty.length} case(s) encore vide(s)` : 'Toutes les cases sont remplies'}</Item>
-              <Item done={competencies.length > 0}>{competencies.length ? `${competencies.length} compétence(s) pour le bulletin` : 'Compétences du bulletin (onglet « Compétences du bulletin »)'}</Item>
+              <Item done={competencies.length > 0}>{competencies.length ? `${competencies.length} compétence(s) pour le bulletin` : 'Compétences du bulletin (onglet « Compétences du bulletin ») — à part, ne bloque pas la validation des notes'}</Item>
               {dispOutsideEps > 0 && <Item warn>{dispOutsideEps} « DISP » ou « INAP » à remplacer par ABS ou NN (seulement en EPS)</Item>}
               {adjErrors.length > 0 && <Item warn>Bonus / malus : {adjErrors.join(' ')}</Item>}
               {check.below.length > 0 && <Item warn>Moins de {min} notes retenues : {check.below.map(firstName).join(', ')}. Signalé au conseil, non bloquant.</Item>}
@@ -511,18 +511,18 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
           </div>
         ) : evaluations.length > 0 && (
           <>
-            <Button className="mt-4 w-full" disabled={!check.ok || partsBlock || adjErrors.length > 0 || !competencies.length || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
+            <Button className="mt-4 w-full" disabled={!check.ok || partsBlock || adjErrors.length > 0 || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
             {(() => {
               // ce qui empêche de valider, dit en clair sous le bouton
               const why = [check.missing > 0 && `${evaluations.length + other} évaluation(s) sur ${min} demandées`, check.pending.length > 0 && `${check.pending.length} saisie(s) à corriger`,
-                check.empty.length > 0 && `${check.empty.length} case(s) vide(s)`, !competencies.length && 'aucune compétence pour le bulletin (onglet « Compétences du bulletin »)',
-                partsBlock && 'parties ou compétences de chaque partie manquantes', adjErrors.length > 0 && 'bonus / malus à corriger', dispOutsideEps > 0 && '« DISP » ou « INAP » hors EPS'].filter(Boolean);
+                check.empty.length > 0 && `${check.empty.length} case(s) vide(s)`,
+                partsBlock && 'devoirs de chaque partie manquants', adjErrors.length > 0 && 'bonus / malus à corriger', dispOutsideEps > 0 && '« DISP » ou « INAP » hors EPS'].filter(Boolean);
               return why.length > 0 && <p className="mt-2 text-xs text-amber-800">Validation impossible pour l'instant : {why.join(' ; ')}.</p>;
             })()}
             {/* Direction (carnet ouvert depuis Notes reçues) : valider malgré un nombre de notes insuffisant
                 (matière commencée en cours de trimestre, par exemple) ; le conseil voit le nombre de notes */}
-            {!teacherView && (check.missing > 0 || partsBlock || !competencies.length) && !check.pending.length && !check.empty.length && !adjErrors.length && !dispOutsideEps && (
-              <Button variant="secondary" className="mt-2 w-full" onClick={async () => { if (await askConfirm(check.missing > 0 ? `Valider avec ${evaluations.length + other} note(s) au lieu de ${min} ? Le conseil de classe verra le nombre de notes.` : 'Valider sans tout ce qui est demandé (compétences ou parties) ? Le bulletin n\'affichera pas de compétence pour cette matière.', { okLabel: 'Valider quand même' })) setValidated(true); }}>
+            {!teacherView && (check.missing > 0 || partsBlock) && !check.pending.length && !check.empty.length && !adjErrors.length && !dispOutsideEps && (
+              <Button variant="secondary" className="mt-2 w-full" onClick={async () => { if (await askConfirm(check.missing > 0 ? `Valider avec ${evaluations.length + other} note(s) au lieu de ${min} ? Le conseil de classe verra le nombre de notes.` : 'Valider sans tous les devoirs de chaque partie ? Le conseil de classe le verra.', { okLabel: 'Valider quand même' })) setValidated(true); }}>
                 Valider quand même (Direction)</Button>
             )}
           </>
