@@ -4,7 +4,7 @@
 // (la matière de la liste des classes), sans rien écraser.
 import { subjectForClass } from './timetableImport.js';
 
-const KEY = /^([^|]+)\|(Spécialité [^:]+)(:.*)?$/;
+const KEY = /^([^|]+)\|([^:|]+)(:.*)?$/;
 const isEmpty = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
 
 /** Réunit deux valeurs : listes (par id), fiches (champ par champ) ; la première garde la priorité. */

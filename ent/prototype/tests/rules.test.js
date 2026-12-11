@@ -3116,3 +3116,13 @@ test('emploi du temps et fiches : pas de spécialité hors 1re et Terminale gén
   const f = normalizeFiches({ p: { services: [{ subject: 'Spécialité Physique-Chimie', classes: ['3e', 'Terminale Générale'], hours: '6' }, { subject: 'Physique-Chimie', classes: ['4e'] }] } });
   assert.deepEqual(f.p.services.map((s) => [s.subject, s.classes]), [['Physique-Chimie', ['3e', '4e']], ['Spécialité Physique-Chimie', ['Terminale Générale']]]);
 });
+
+test('un seul nom de matière selon la classe', async () => {
+  const { subjectForClass } = await import('../src/rules/timetableImport.js');
+  assert.equal(subjectForClass('Physique-chimie', '1re Générale'), 'Spécialité Physique-Chimie');
+  assert.equal(subjectForClass('Spécialité Physique-Chimie', '3e'), 'Physique-Chimie');
+  assert.equal(subjectForClass('PC', 'Terminale Générale'), 'Spécialité Physique-Chimie');
+  assert.equal(subjectForClass('Mathématiques', '1re Générale'), 'Mathématiques');
+  assert.equal(subjectForClass('Spécialité Mathématiques', 'Terminale STMG'), 'Mathématiques');
+  assert.equal(subjectForClass('Enseignement scientifique', '1re Générale'), 'Enseignement scientifique');
+});

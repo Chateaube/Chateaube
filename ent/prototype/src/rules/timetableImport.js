@@ -32,7 +32,25 @@ const SUBJECT_ALIASES = {
  * Enseignement scientifique (un seul enseignement, partagé entre deux professeurs de sciences).
  */
 /** Spécialités : seulement en 1re et Terminale générales. Ailleurs (2de, STMG…), « Spé Maths » est simplement « Mathématiques ». */
-export const subjectForClass = (subject, cls) => (String(subject ?? '').startsWith('Spécialité ') && !/g[ée]n[ée]rale/i.test(String(cls ?? '')) ? subject.slice(11) : subject);
+// Un seul nom par matière : variantes d'écriture ramenées au nom de l'ENT. En 1re et Terminale générales, la
+// physique-chimie, les SVT et les SES n'existent qu'en spécialité (« Spécialité Physique-Chimie ») ; ailleurs,
+// jamais de « Spécialité ». Les mathématiques restent « Mathématiques » (tronc commun de 1re) ou « Spécialité Mathématiques ».
+const CANON = { 'physique-chimie': 'Physique-Chimie', 'physique chimie': 'Physique-Chimie', pc: 'Physique-Chimie', 'p-c': 'Physique-Chimie',
+  svt: 'SVT', 'sciences de la vie et de la terre': 'SVT', ses: 'SES', 'sciences economiques et sociales': 'SES',
+  mathematiques: 'Mathématiques', maths: 'Mathématiques', math: 'Mathématiques', 'enseignement scientifique': 'Enseignement scientifique' };
+const ONLY_SPE = new Set(['Physique-Chimie', 'SVT', 'SES']);
+const foldS = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const isGenCycle = (cls) => /g[ée]n[ée]rale/i.test(String(cls ?? '')) && /^(1re|1ère|premi|terminale|tle)/i.test(String(cls ?? ''));
+export const subjectForClass = (subject, cls) => {
+  const raw = String(subject ?? '');
+  const spe = /^sp[ée]cialit[ée]\s+/i.test(raw);
+  const rest = spe ? raw.replace(/^sp[ée]cialit[ée]\s+/i, '') : raw;
+  const base = CANON[foldS(rest)] ?? rest;
+  if (!cls) return spe ? `Spécialité ${base}` : base;
+  const gen = isGenCycle(cls) || (/g[ée]n[ée]rale/i.test(String(cls)) && spe);
+  if (gen && (spe || ONLY_SPE.has(base))) return `Spécialité ${base}`;
+  return base;
+};
 
 export function normalizeSubject(t) {
   const raw = String(t ?? '').trim();

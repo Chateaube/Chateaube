@@ -11,6 +11,8 @@ import AbsentAtTests from './AbsentAtTests.jsx';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored, writeStored } from '../persist.js';
 import { computeRoster, teacherLabel } from '../rules/rosterCompute.js';
+import { pendingRoster, syncRoster } from '../online/rosterSync.js';
+import { PendingDetail } from './RosterAutoSync.jsx';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -74,6 +76,20 @@ export function sharedSubjects(roster, fiches = {}) {
   })));
   // classe déjà confiée à un seul professeur (roster.owners) : plus de conflit
   return Object.values(by).filter((g) => g.teachers.length > 1 && !ownerOf(roster, g.key));
+}
+
+/** Changements de classes en attente de confirmation (bandeau écarté avec « Plus tard ») : retrouvés ici. */
+function PendingBox() {
+  const [p, setP] = useState(pendingRoster());
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const on = (e) => setP(e.detail ?? null); window.addEventListener('ent-roster', on); return () => window.removeEventListener('ent-roster', on); }, []);
+  if (!p) return null;
+  return (
+    <Card title="Classes des professeurs : changements à confirmer" subtitle="Rien n'est parti : vérifiez, puis confirmez. Les notes déjà saisies restent gardées." className="border border-amber-200" fold={false}>
+      <PendingDetail d={p.diff} />
+      <Button className="mt-3" disabled={busy || p.diff.tooSmall} onClick={async () => { setBusy(true); await syncRoster({ confirm: true }); setBusy(false); }}>{busy ? 'Envoi…' : 'Confirmer l\'envoi'}</Button>
+    </Card>
+  );
 }
 
 export default function NotesReceived({ settings, go }) {
@@ -185,6 +201,7 @@ export default function NotesReceived({ settings, go }) {
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
       {NOUVEAU && data && roster && <MissingWork rows={rows} settings={settings} open={actFor} />}
 
+      <PendingBox />
       <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves + matières et classes de chaque professeur. Envoyé tout seul après chaque changement (élève, fiche d'agent, emploi du temps) ; un retrait d'élève ou de classe vous est d'abord demandé. Le bouton reste là pour forcer un envoi.">
         <p className="text-sm text-slate-700">{roster ? <>Dernier envoi : <strong>{when(roster.sentAt)}</strong> · {roster.students.length} élèves</> : <strong className="text-amber-800">Pas encore envoyé : les professeurs ne voient aucune classe.</strong>}</p>
         {roster?.warnings?.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-amber-800">{roster.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}

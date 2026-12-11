@@ -69,5 +69,8 @@ export function rosterDiff(prev, next) {
   const nextPairs = new Set(pairsOf(next));
   const removedStudents = (prev.students ?? []).filter((s) => !nextStudents.has(studentKey(s))).map((s) => `${s.lastName} ${s.firstName ?? ''} (${s.cls})`.replace(/\s+\(/, ' ('));
   const removedClasses = pairsOf(prev).filter((p) => !nextPairs.has(p)).map((p) => { const [id, cls, subject] = p.split('|'); return `${prev.names?.[id] ?? id} : ${subject} en ${cls}`; });
-  return { same: keyOf(prev) === keyOf(next), removedStudents, removedClasses };
+  const prevStudents = new Set((prev.students ?? []).map(studentKey)); const prevPairs = new Set(pairsOf(prev));
+  const addedStudents = (next.students ?? []).filter((s) => !prevStudents.has(studentKey(s))).map((s) => `${s.lastName} ${s.firstName ?? ''} (${s.cls})`.replace(/\s+\(/, ' ('));
+  const addedClasses = pairsOf(next).filter((p) => !prevPairs.has(p)).map((p) => { const [id, cls, subject] = p.split('|'); return `${next.names?.[id] ?? id} : ${subject} en ${cls}`; });
+  return { same: keyOf(prev) === keyOf(next), removedStudents, removedClasses, addedStudents, addedClasses };
 }

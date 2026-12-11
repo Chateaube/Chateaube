@@ -22,12 +22,13 @@ export function officialLabel(subject, cls) {
     emc: 'Enseignement moral et civique', svt: 'Sciences de la vie et de la Terre', eps: 'Éducation physique et sportive',
     ses: 'Sciences économiques et sociales', snt: 'Sciences numériques et technologie',
     'specialite mathematiques': 'Spécialité mathématiques', 'specialite svt': 'Spécialité sciences de la vie et de la Terre',
+    'specialite physique-chimie': 'Spécialité physique-chimie', 'specialite ses': 'Spécialité sciences économiques et sociales',
     sgn: 'Sciences de gestion et numérique',
   };
   if (map[s]) return map[s];
   // Terminale STMG : intitulé officiel de l'enseignement de spécialité et de son enseignement spécifique
-  if (/^(msgn|management, sciences de gestion et numerique)$/.test(s)) return isTleStmg(cls) ? 'Enseignement de spécialité « Management, sciences de gestion et numérique » (MSGN) — enseignement spécifique « Mercatique »' : 'Management, sciences de gestion et numérique (MSGN)';
-  if (s === 'mercatique') return 'Enseignement spécifique « Mercatique »';
+  // même forme pour toutes les spécialités : « Spécialité … » (seul l'Enseignement scientifique garde « enseignement »)
+  if (/^(msgn|management, sciences de gestion et numerique)$/.test(s)) return isTleStmg(cls) ? 'Spécialité management, sciences de gestion et numérique' : 'Management, sciences de gestion et numérique';
   return subject;
 }
 

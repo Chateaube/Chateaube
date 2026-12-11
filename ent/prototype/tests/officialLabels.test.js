@@ -10,7 +10,7 @@ test('intitulés officiels du bulletin', () => {
   assert.equal(officialLabel('Anglais', 'Terminale Générale'), 'Langue vivante A : anglais');
   assert.equal(officialLabel('Anglais', '6e'), 'LV1 Anglais');
   assert.equal(officialLabel('Espagnol', '2de'), 'Langue vivante B : espagnol');
-  assert.equal(officialLabel('Management, sciences de gestion et numérique', 'Terminale STMG'), 'Enseignement de spécialité « Management, sciences de gestion et numérique » (MSGN) — enseignement spécifique « Mercatique »');
+  assert.equal(officialLabel('Management, sciences de gestion et numérique', 'Terminale STMG'), 'Spécialité management, sciences de gestion et numérique');
   assert.equal(officialLabel('Français', '3e'), 'Français');
   assert.equal(officialLabel('Mandarin', '5e'), 'LV3 Mandarin');
 });

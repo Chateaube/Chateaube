@@ -54,4 +54,4 @@ async function upload(roster, fiches, confirmed) {
 }
 
 /** Écarte les changements en attente (la Direction ne veut pas les envoyer pour l'instant). */
-export function dismissPending() { pending = null; tell(); }
+export function dismissPending() { if (pending) pending = { ...pending, hidden: true }; tell(); }
