@@ -33,7 +33,17 @@ async function printViaFile(source, pageCss, title, footer = true, bind = '') {
 }
 
 /** footer : false pour une page sans pied de page (emplois du temps). */
-export function printOnly(selector, pageCss, title, { footer = true, binding = false } = {}) {
+// iPhone / iPad : Safari imprime toujours en portrait (il ignore « size: landscape ») ; une page prévue en paysage
+// y est tournée d'un quart de tour pour remplir la feuille.
+const isIos = () => typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+const ROTATE_CSS = `@media print {
+  #print-root .rot-page { position: relative; width: 180mm; height: 255mm; overflow: hidden; break-after: page; page-break-after: always; }
+  #print-root .rot-page:last-child { break-after: auto; page-break-after: auto; }
+  #print-root .rot-inner { position: absolute; top: 0; left: 0; width: 274mm; height: 194mm; transform-origin: top left; transform: translateX(180mm) rotate(90deg) scale(0.93); }
+}`;
+
+/** rotateOnPhone : document d'une page en paysage (grilles du conseil), tourné sur iPhone. */
+export function printOnly(selector, pageCss, title, { footer = true, binding = false, rotateOnPhone = false } = {}) {
   // reliure : marge de gauche élargie (impression recto)
   const bind = binding ? ' margin-left: 20mm;' : '';
   const source = document.querySelector(selector);
@@ -43,10 +53,11 @@ export function printOnly(selector, pageCss, title, { footer = true, binding = f
   document.querySelectorAll('#print-root, style[data-print]').forEach((x) => x.remove());
   const copy = document.createElement('div');
   copy.id = 'print-root';
-  copy.innerHTML = clean(source.innerHTML);
+  const rotate = rotateOnPhone && /landscape/.test(pageCss) && isIos();
+  copy.innerHTML = rotate ? `<div class="rot-page"><div class="rot-inner">${clean(source.innerHTML)}</div></div>` : clean(source.innerHTML);
   const style = document.createElement('style');
   style.dataset.print = '';
-  style.textContent = `@media print { @page { ${pageCss} ${title && footer ? footerCss(title) : ''}${bind} } #root { display: none; } }`;
+  style.textContent = `@media print { @page { ${rotate ? pageCss.replace('landscape', 'portrait') : pageCss} ${title && footer ? footerCss(title) : ''}${bind} } #root { display: none; } }${rotate ? ROTATE_CSS : ''}`;
   document.body.append(copy, style);
   // Sur iPhone, l'impression ne bloque pas la page et « afterprint » arrive avant que la feuille soit
   // préparée : on garde alors la copie (invisible à l'écran) quelques minutes.
