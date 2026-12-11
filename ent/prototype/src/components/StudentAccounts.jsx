@@ -1,5 +1,6 @@
 import { labelsFor } from '../engagementsStore.js';
 import React, { useEffect, useMemo, useState } from 'react';
+import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase, FN_COMPTES } from '../online/client.js';
 import { fetchDoc } from '../online/docs.js';
@@ -51,7 +52,7 @@ export default function StudentAccounts({ settings }) {
   const writeProfile = async (id, s) => { const old = (await fetchDoc(`eleve:${id}`).catch(() => null))?.value ?? {}; return supabase.from('ent_doc').upsert({ key: `eleve:${id}`, kind: 'ELEVE', owner: id, value: { ...old, ...profile(s) } }); };
 
   const sendSchool = async () => {
-    const timetable = loadImport()?.timetable ?? [];
+    const timetable = fixTimetable(loadImport()?.timetable) ?? [];
     if (!timetable.length && !(await askConfirm('Aucun emploi du temps importé sur cet ordinateur. Envoyer quand même le calendrier seul ?'))) return;
     setBusy(true); setErr(''); setMsg('');
     seedParcoursup(); seedCouncils();

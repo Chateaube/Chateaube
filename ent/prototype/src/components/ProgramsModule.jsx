@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { usePersistent } from '../persist.js';
 import { CLASSES } from '../data/schoollife.js';
@@ -26,7 +27,7 @@ const classes = () => Object.keys(CLASSES).sort((a, b) => ORDER.findIndex((o) =>
 function subjectsOf(cls) {
   const level = programLevel(cls);
   const fromBase = Object.keys(OFFICIAL_PROGRAMS).filter((k) => k.endsWith(`|${level}`)).map((k) => k.split('|')[0]);
-  const fromTimetable = [...new Set((loadImport()?.timetable ?? []).filter((s) => s.cls === cls).map((s) => programSubject(s.subject)))].filter((s) => fromBase.includes(s));
+  const fromTimetable = [...new Set((fixTimetable(loadImport()?.timetable) ?? []).filter((s) => s.cls === cls).map((s) => programSubject(s.subject)))].filter((s) => fromBase.includes(s));
   return fromTimetable.length ? fromTimetable : fromBase;
 }
 

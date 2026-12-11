@@ -25,7 +25,9 @@ export function officialLabel(subject, cls) {
     sgn: 'Sciences de gestion et numérique',
   };
   if (map[s]) return map[s];
-  if (/^(msgn|management, sciences de gestion et numerique)$/.test(s)) return 'Management, sciences de gestion et numérique : mercatique';
+  // Terminale STMG : intitulé officiel de l'enseignement de spécialité et de son enseignement spécifique
+  if (/^(msgn|management, sciences de gestion et numerique)$/.test(s)) return isTleStmg(cls) ? 'Enseignement de spécialité « Management, sciences de gestion et numérique » (MSGN) — enseignement spécifique « Mercatique »' : 'Management, sciences de gestion et numérique (MSGN)';
+  if (s === 'mercatique') return 'Enseignement spécifique « Mercatique »';
   return subject;
 }
 

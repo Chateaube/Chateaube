@@ -1,5 +1,6 @@
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useState } from 'react';
+import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
 import { fetchDocs, fetchDoc } from '../online/docs.js';
@@ -102,7 +103,7 @@ export default function NotesReceived({ settings, go }) {
     if (!students.length) { setErr('Aucun élève importé sur cet appareil : importez d\'abord le modèle Excel (Réglages › Import), depuis cet ordinateur.'); return; }
     if (recompute && !(await askConfirm('Recalculer les matières et classes de TOUTES les fiches depuis l\'import (onglet 3 + emploi du temps) ? Les corrections faites à la main sur les fiches seront remplacées.'))) return;
     const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
-    const { roster, fiches: merged, changedFiches, added, unmatched } = computeRoster({ staff, students, fiches, slots: loadImport()?.timetable ?? [], assignments: loadImport()?.assignments ?? [], arrivals, prev: data?.roster, recompute });
+    const { roster, fiches: merged, changedFiches, added, unmatched } = computeRoster({ staff, students, fiches, slots: fixTimetable(loadImport()?.timetable) ?? [], assignments: loadImport()?.assignments ?? [], arrivals, prev: data?.roster, recompute });
     if (changedFiches) { writeStored('ent-s-fiches-agents', merged); setFiches(merged); }
     const sendTo = { length: Object.keys(roster.services).length };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;

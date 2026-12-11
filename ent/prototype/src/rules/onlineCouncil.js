@@ -65,6 +65,6 @@ export function shortLabel(label) {
   const known = [[/^fran/i, 'Fra'], [/^math/i, 'Math'], [/histoire/i, 'H-G'], [/anglais/i, 'Ang'], [/espagnol/i, 'Esp'], [/^eps$|physique et sportive/i, 'EPS'],
     [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'Philo'],
     [/arts? plastiques?/i, 'Arts'], [/musique/i, 'Mus'], [/msgn|management, sciences de gestion/i, 'MSGN'], [/^mgt|management/i, 'Mgt'], [/sgn|sciences de gestion/i, 'SGN'], [/droit/i, 'Droit'],
-    [/[ée]conomie/i, 'Éco'], [/mercatique/i, 'Merc'], [/ses\b|sciences [ée]conomiques/i, 'SES'], [/techno/i, 'Techno'], [/vie de classe/i, 'VdC']];
+    [/[ée]conomie/i, 'Éco'], [/mercatique/i, 'Mercatique'], [/ses\b|sciences [ée]conomiques/i, 'SES'], [/techno/i, 'Techno'], [/vie de classe/i, 'VdC']];
   return known.find(([re]) => re.test(l))?.[1] ?? l.slice(0, 6);
 }

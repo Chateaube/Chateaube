@@ -27,6 +27,22 @@ export function normalizeRosterSubjects(roster) {
   return { ...roster, services, ...(timetable ? { timetable } : {}) };
 }
 
+/** Fiches des agents : une « Spécialité X » donnée à une classe hors 1re/Terminale générales devient X pour cette classe. */
+export function normalizeFiches(fiches = {}) {
+  let changed = false;
+  const out = Object.fromEntries(Object.entries(fiches).map(([id, f]) => {
+    if (!Array.isArray(f?.services)) return [id, f];
+    const by = new Map();
+    f.services.forEach((sv) => (sv.classes ?? []).forEach((c) => {
+      const sub = subjectForClass(sv.subject, c); if (sub !== sv.subject) changed = true;
+      const cur = by.get(sub) ?? { ...sv, subject: sub, classes: [] }; if (!cur.classes.includes(c)) cur.classes.push(c); by.set(sub, cur);
+    }));
+    f.services.filter((sv) => !(sv.classes ?? []).length).forEach((sv) => { if (!by.has(sv.subject)) by.set(sv.subject, sv); });
+    return [id, { ...f, services: [...by.values()] }];
+  }));
+  return changed ? out : fiches;
+}
+
 export function fixSpecialtyKeys(carnet) {
   if (!carnet || typeof carnet !== 'object') return carnet;
   let changed = false;

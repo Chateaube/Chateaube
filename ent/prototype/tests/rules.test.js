@@ -3110,3 +3110,9 @@ test('envoi automatique des classes : retraits repérés', async () => {
   assert.equal(d.same, false); assert.deepEqual(d.removedStudents, ['BE Mialy (5e)']); assert.deepEqual(d.removedClasses, ['M. Andry : Maths en 4e']);
   assert.equal(rosterDiff(prev, { ...prev, sentAt: 'x' }).same, true);
 });
+
+test('emploi du temps et fiches : pas de spécialité hors 1re et Terminale générales', async () => {
+  const { normalizeFiches } = await import('../src/rules/carnetSpecialty.js');
+  const f = normalizeFiches({ p: { services: [{ subject: 'Spécialité Physique-Chimie', classes: ['3e', 'Terminale Générale'], hours: '6' }, { subject: 'Physique-Chimie', classes: ['4e'] }] } });
+  assert.deepEqual(f.p.services.map((s) => [s.subject, s.classes]), [['Physique-Chimie', ['3e', '4e']], ['Spécialité Physique-Chimie', ['Terminale Générale']]]);
+});

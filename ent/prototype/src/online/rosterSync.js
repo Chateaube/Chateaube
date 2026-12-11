@@ -3,7 +3,9 @@
 // classe à un professeur, rien ne part : la Direction confirme d'abord (les notes ne sont jamais effacées).
 import { supabase } from './client.js';
 import { fetchDoc } from './docs.js';
-import { loadImport, currentStudents } from '../importStore.js';
+import { loadImport, saveImport, currentStudents } from '../importStore.js';
+import { fixTimetable } from '../timetableStore.js';
+import { normalizeFiches } from '../rules/carnetSpecialty.js';
 import { readStored, writeStored } from '../persist.js';
 import { computeRoster, rosterDiff, teacherLabel } from '../rules/rosterCompute.js';
 import { CASH_ACCOUNTS } from '../components/CollectPayment.jsx';
@@ -23,7 +25,11 @@ export async function syncRoster({ confirm = false } = {}) {
   ]);
   if (error || !users || doc === undefined) return 'error';
   const prev = doc?.value ?? null;
-  const fiches = readStored('ent-s-fiches-agents') ?? {};
+  // données d'avant la correction des spécialités : corrigées une fois pour toutes (emploi du temps, fiches)
+  const imp0 = loadImport();
+  if (imp0?.timetable && fixTimetable(imp0.timetable) !== imp0.timetable) saveImport({ ...imp0, timetable: fixTimetable(imp0.timetable) });
+  const raw = readStored('ent-s-fiches-agents') ?? {}; const fiches = normalizeFiches(raw);
+  if (fiches !== raw) writeStored('ent-s-fiches-agents', fiches);
   const isStaff = (u) => (u.user_role ?? []).some((r) => !['ELEVE', 'PARENT'].includes(r.role));
   const staff = users.filter((u) => u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u), line: `${u.last_name} ${u.first_name}`.trim(), prof: (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') }));
   const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
