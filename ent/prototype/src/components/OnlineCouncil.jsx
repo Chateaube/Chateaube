@@ -111,8 +111,8 @@ export default function OnlineCouncil({ settings, role, go }) {
           </label>
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
-          <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape; margin: 8mm;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille</Button>
-          <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `La classe sur une page — ${cls} — ${TERM.label}`)}>Imprimer la classe sur une page</Button>
+          <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape; margin: 8mm;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille des professeurs</Button>
+          <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `Grille du bureau — ${cls} — ${TERM.label}`)}>Imprimer la grille du bureau (complète)</Button>
           <Button variant="secondary" onClick={() => setPrintAll(true)}>Imprimer tous les livrets</Button>
           <Button onClick={() => printOnly('.council-booklet', 'size: A4 portrait; margin: 10mm;', `Livret de bord — ${cls} — ${TERM.label}`, { binding: true })}>Imprimer le livret de bord</Button>
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
@@ -272,7 +272,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           </div>
         );
       })()}
-      <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} />
+      <ClassOnePage cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} entries={entries} vdcOf={(n) => gaOf(n).vdcNote} specs={specs} prev={prev} printName={printName} />
       <TeacherGrid cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} prev={prev} printName={printName} vdcOf={(n) => gaOf(n).vdcNote} />
     </div>
   );

@@ -306,16 +306,69 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
   );
 }
 
-/** La classe sur une page (à imprimer en paysage ou projeter en séance). */
-export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, generalStats, decisionOf, prev = null, printName = (n) => n }) {
-  const life = lifeOf();
+/** Grille du bureau (« la classe sur une page », paysage) : tout le livret de bord en un tableau —
+ *  notes, VdC, moyenne, évolution, absences J / NJ, retards, punitions et sanctions, propositions et remarques
+ *  des professeurs, proposition ou décision du conseil ; puis les relevés d'examen et le bilan. */
+const FLAG_SHORT = { EXEMPLAIRE: 'Exemplaire', ENCOURAGEMENTS: 'Encour.', BAVARD: 'Bavard', MANQUE_TRAVAIL: 'Manque trav.', AVERT_TRAVAIL: 'Avert. trav.', AVERT_COMPORTEMENT: 'Avert. cond.' };
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, generalStats, decisionOf, entries = [], vdcOf = null, specs = {}, prev = null, printName = (n) => n }) {
+  const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const td = { ...TD, border: '1px solid #555' };
+  const vdc = vdcOf && /^(6e|5e|4e|3e)/.test(cls) ? (n) => { const v = vdcOf(n); return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); } : null;
+  const vdcAll = vdc ? rows.map((r) => vdc(r.name)).filter((v) => v != null) : [];
+  const vdcClass = vdcAll.length ? Math.round((vdcAll.reduce((a, v) => a + v, 0) / vdcAll.length) * 10) / 10 : null;
+  const subs = [...subjects.filter(inGeneral), ...subjects.filter((x) => !inGeneral(x) && !/vie de classe|parcours d.?ouverture/i.test(x))];
+  const coefs = subs.map((x) => bacCoefFor(cls, x));
+  const evals = (x) => entries.filter((e) => e.subject === x).map((e) => e.count).join('+');
+  const gen = rows.map((r) => r.general).filter((v) => v != null); const under = gen.filter((v) => v < 10).length;
+  const tail = (vdc ? 1 : 0) + 1 + (prev ? 1 : 0) + 3 + 3;
+  const head = { ...td, borderColor: '#555', background: '#f1f1f1', ...EXACT };
+  const small = { ...td, color: MUTED, fontStyle: 'italic', fontSize: 8 };
   return (
-    <div className="council-onepage hidden"><div style={{ ...PRINT, fontSize: 9 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: `2px solid ${INK}`, paddingBottom: 2, marginBottom: 5 }}>
-        <span style={{ fontFamily: SERIF, fontSize: 18 }}>{cls}</span><span style={{ color: MUTED }}>{termLabel} · moyenne de la classe {fmtAvg(generalStats.avg)} · {rows.length} élèves</span>
+    <div className="council-onepage hidden"><div style={{ ...PRINT, fontSize: 8.5 }}>
+      <div style={{ border: '1.5px solid #000', padding: '5px 12px', borderRadius: 10, marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <b style={{ fontSize: 15 }}>Conseil de classe · {cls}</b>
+        <span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe <b>{fmtAvg(generalStats.avg)}</b> · {under} sous 10</span>
       </div>
-      <ClassGrid cls={cls} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} decisionOf={decisionOf} prev={prev} printName={printName} life={life} fontSize={9} />
-      <p style={{ marginTop: 4, fontSize: 8, color: MUTED }}>{LEGEND}</p>
+      <div style={{ ...BOX, overflow: 'hidden' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead>
+          <tr>{['N°', 'Élève'].map((h) => <th key={h} style={head}>{h}</th>)}{subs.map((x) => <th key={x} style={head}>{shortLabel(x)}{inGeneral(x) ? '' : '*'}</th>)}{vdc && <th style={head}>VdC*</th>}
+            {['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Punitions, sanctions', 'Propositions et remarques des professeurs', 'Conseil'].map((h) => <th key={h} style={head}>{h}</th>)}</tr>
+          {coefs.some((c) => c != null) && <tr><td style={small} /><td style={{ ...small, textAlign: 'left' }}>coef. bac</td>{coefs.map((c, k) => <td key={k} style={small}>{c ?? ''}</td>)}{Array.from({ length: tail }, (_, k) => <td key={`t${k}`} style={small} />)}</tr>}
+          {entries.length > 0 && <tr><td style={small} /><td style={{ ...small, textAlign: 'left' }}>évaluations</td>{subs.map((x) => <td key={x} style={small}>{evals(x)}</td>)}{Array.from({ length: tail }, (_, k) => <td key={`t${k}`} style={small} />)}</tr>}
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const a = life(r.name); const p = prev?.[r.name]; const d = decisionOf(r);
+            const disc = [a.colles && plural(a.colles, 'colle'), a.punitions && plural(a.punitions, 'punition'), a.objects?.length && plural(a.objects.reduce((n, [, c]) => n + c, 0), 'objet'), a.sanctions && plural(a.sanctions, 'sanction')].filter(Boolean);
+            const byFlag = Object.entries(r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: [...(o[f.flag] ?? []), shortLabel(f.subject)] }), {}));
+            const notes = r.flags.filter((f) => !f.flag && f.note);
+            return (
+              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', ...EXACT }}>
+                <td style={td}>{i + 1}</td>
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic' }}> · {delegateOf(r.name)}</span>}</td>
+                {subs.map((x) => <td key={x} style={td}>{r.avgs[x] === undefined ? '' : <Mark v={r.avgs[x]} />}</td>)}
+                {vdc && <td style={td}>{vdc(r.name) == null ? '' : <Mark v={vdc(r.name)} />}</td>}
+                <td style={td}><Mark v={r.general} bold /></td>
+                {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600 })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
+                <td style={td}>{a.justified || ''}</td>
+                <td style={td}>{a.unjustified ? (a.unjustified >= 4 ? <span style={pill(P_RED, { fontWeight: 700 })}>{a.unjustified}</span> : a.unjustified) : ''}</td>
+                <td style={td}>{a.late || ''}</td>
+                <td style={{ ...td, textAlign: 'left', fontSize: 8 }}>{disc.map((x) => <span key={x} style={/sanction/.test(x) ? pill(P_RED, { fontWeight: 700 }) : {}}>{x} </span>)}</td>
+                <td style={{ ...td, textAlign: 'left', fontSize: 8 }}>
+                  {byFlag.map(([id, who]) => <span key={id} style={{ marginRight: 4 }}><span style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}</span> {who.join(', ')}</span>)}
+                  {notes.length > 0 && <span>{notes.map((f) => `${shortLabel(f.subject)} : ${f.note}`).join(' / ')}</span>}
+                </td>
+                <td style={{ ...td, fontSize: 8 }}>{d ? <span style={pill(decisionTone(d), { fontStyle: 'italic' })}>{(DECISION[d] ?? d).replace('Avertissement', 'Avert.')}</span> : ''}</td>
+              </tr>
+            );
+          })}
+          <tr style={{ background: '#f1f1f1', fontWeight: 700, ...EXACT }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{subs.map((x) => <td key={x} style={td}>{fmtAvg(classAvg[x].avg)}</td>)}{vdc && <td style={td}>{fmtAvg(vdcClass)}</td>}<td style={td}>{fmtAvg(generalStats.avg)}</td>{Array.from({ length: tail - (vdc ? 1 : 0) - 1 }, (_, k) => <td key={k} style={td} />)}</tr>
+        </tbody>
+      </table></div>
+      <p style={{ marginTop: 3, fontSize: 7.5 }}>Pastille rose : sous 10, 4 demi-journées non justifiées ou plus, sanction · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. J / NJ : demi-journées justifiées / non justifiées · absences et retards provisoires (comptage en cours) · Conseil : décision, sinon proposition · Document interne.</p>
+      <FirstResultsGrid cls={cls} rows={rows} printName={printName} />
+      <BacBlancGrid cls={cls} rows={rows} specs={specs} printName={printName} />
     </div></div>
   );
 }
@@ -331,7 +384,7 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   // collège : vie de classe (note seule, saisie par la Direction au conseil) en dernière colonne
   const vdc = vdcOf && /^(6e|5e|4e|3e)/.test(cls) ? (n) => { const v = vdcOf(n); return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); } : null;
   const vdcAll = vdc ? rows.map((r) => vdc(r.name)).filter((v) => v != null) : [];
-  const vdcClass = vdcAll.length ? vdcAll.reduce((a, v) => a + v, 0) / vdcAll.length : null;
+  const vdcClass = vdcAll.length ? Math.round((vdcAll.reduce((a, v) => a + v, 0) / vdcAll.length) * 10) / 10 : null;
   const counted = [...subjects.filter(inGeneral), ...subjects.filter((x) => !inGeneral(x) && !/vie de classe|parcours d.?ouverture/i.test(x))];
   // Terminale : à côté de chaque matière, la note officielle de l'épreuve de 1re de la même matière (pas les autres),
   // avec son coefficient de 1re ; sous la matière, le coefficient attendu en Terminale
