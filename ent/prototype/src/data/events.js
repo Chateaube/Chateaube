@@ -32,6 +32,7 @@ export const PARCOURSUP_2027 = [
   { id: 'ps27-5', agenda: 'EXAMENS', date: '2027-06-10', end: '2027-09-09', allDay: true, title: 'Parcoursup : phase complémentaire', classes: TLE },
   { id: 'ps27-6', agenda: 'EXAMENS', date: '2027-07-10', allDay: true, title: 'Parcoursup : fin de la phase principale d\'admission', classes: TLE },
 ];
+const isObj = (v) => v != null && typeof v === 'object';
 const SEEDED = 'ent-k-parcoursup-2027-ajoute';
 // Conseils de classe du 1er trimestre : heure pour le personnel, date seule pour les élèves
 const LYCEE = ['2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
@@ -43,17 +44,17 @@ export const CONSEILS_T1 = [
 const SEEDED_CC = 'ent-k-conseils-t1-ajoute';
 /** Ajoute une fois les conseils du 1er trimestre à l'agenda de l'école (vraies données, Direction). */
 export function seedCouncils() {
-  if (!realData() || readStored(SEEDED_CC)) return false;
+  if (!realData() || isObj(readStored(SEEDED_CC))) return false; // ancien marqueur « true » : refusé par le serveur, réécrit
   const own = readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS];
   writeStored('ent-s-evenements', [...own, ...CONSEILS_T1.filter((e) => !own.some((o) => o.id === e.id))]);
-  writeStored(SEEDED_CC, true);
+  writeStored(SEEDED_CC, { at: new Date().toISOString() }); // le serveur n'accepte que des listes ou des fiches
   return true;
 }
 /** Ajoute une fois le calendrier Parcoursup aux événements de l'école (vraies données, Direction). */
 export function seedParcoursup() {
-  if (!realData() || readStored(SEEDED)) return false;
+  if (!realData() || isObj(readStored(SEEDED))) return false;
   const own = readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS];
   writeStored('ent-s-evenements', [...own, ...PARCOURSUP_2027.filter((e) => !own.some((o) => o.id === e.id))]);
-  writeStored(SEEDED, true);
+  writeStored(SEEDED, { at: new Date().toISOString() });
   return true;
 }
