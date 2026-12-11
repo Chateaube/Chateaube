@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SavedBadge from './components/SavedBadge.jsx';
 import IdleGuard from './components/IdleGuard.jsx';
+import RosterAutoSync from './components/RosterAutoSync.jsx';
 import NotesReceived from './components/NotesReceived.jsx';
 import NewPrograms from './components/NewPrograms.jsx';
 import StudentFaq from './components/StudentFaq.jsx';
@@ -530,7 +531,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}
+            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && <RosterAutoSync />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>

@@ -9,7 +9,7 @@ import GradebookModule from './GradebookModule.jsx';
 import AbsentAtTests from './AbsentAtTests.jsx';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored, writeStored } from '../persist.js';
-import { computeRoster } from '../rules/rosterCompute.js';
+import { computeRoster, teacherLabel } from '../rules/rosterCompute.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -63,12 +63,7 @@ export function notesWorkbook(rows) {
 }
 
 /** Matières partagées d'après la liste envoyée : [{ key, cls, subject, teachers: [{ id, name, hours }] }]. */
-/** Professeur sur le bulletin : civilité + prénom d'usage (« Mme Mirana »), d'après sa fiche. */
-export function teacherLabel(fiche, u) {
-  const civ = { Madame: 'Mme', Monsieur: 'M.', Mademoiselle: 'Mlle' }[fiche?.civility] ?? '';
-  const first = (fiche?.usual || String(fiche?.first || u?.first_name || '').trim().split(/\s+/)[0] || '').trim();
-  return `${civ} ${first}`.trim();
-}
+export { teacherLabel } from '../rules/rosterCompute.js';
 export function sharedSubjects(roster, fiches = {}) {
   const by = {};
   Object.entries(roster?.services ?? {}).forEach(([id, list]) => list.forEach((s) => s.classes.forEach((cls) => {
@@ -189,7 +184,7 @@ export default function NotesReceived({ settings, go }) {
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
       {NOUVEAU && data && roster && <MissingWork rows={rows} settings={settings} open={actFor} />}
 
-      <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves de votre import + matières et classes de chaque professeur. Une fiche sans enseignements est remplie toute seule depuis l'onglet 3 Personnel de votre import. À refaire après un nouvel import ou une fiche modifiée.">
+      <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves + matières et classes de chaque professeur. Envoyé tout seul après chaque changement (élève, fiche d'agent, emploi du temps) ; un retrait d'élève ou de classe vous est d'abord demandé. Le bouton reste là pour forcer un envoi.">
         <p className="text-sm text-slate-700">{roster ? <>Dernier envoi : <strong>{when(roster.sentAt)}</strong> · {roster.students.length} élèves</> : <strong className="text-amber-800">Pas encore envoyé : les professeurs ne voient aucune classe.</strong>}</p>
         {roster?.warnings?.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-amber-800">{roster.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         <Button className="mt-3" disabled={busy || !data} onClick={() => send(false)}>{busy ? 'Envoi…' : roster ? 'Renvoyer les classes' : 'Envoyer les classes aux professeurs'}</Button>

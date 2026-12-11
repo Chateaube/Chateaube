@@ -3101,3 +3101,12 @@ test('spécialité en Terminale STMG : liste des classes et notes réunies sous 
   assert.deepEqual(c.grades['Terminale STMG|Mathématiques'].X, { b: 9, a: 12 });
   assert.ok(!('Terminale STMG|Spécialité Mathématiques' in c.grades));
 });
+
+test('envoi automatique des classes : retraits repérés', async () => {
+  const { rosterDiff } = await import('../src/rules/rosterCompute.js');
+  const prev = { students: [{ cls: '5e', lastName: 'ANDRIA', firstName: 'Aina' }, { cls: '5e', lastName: 'BE', firstName: 'Mialy' }], services: { p: [{ subject: 'Maths', classes: ['5e', '4e'] }] }, names: { p: 'M. Andry' } };
+  const next = { students: [prev.students[0]], services: { p: [{ subject: 'Maths', classes: ['5e'] }] }, names: { p: 'M. Andry' } };
+  const d = rosterDiff(prev, next);
+  assert.equal(d.same, false); assert.deepEqual(d.removedStudents, ['BE Mialy (5e)']); assert.deepEqual(d.removedClasses, ['M. Andry : Maths en 4e']);
+  assert.equal(rosterDiff(prev, { ...prev, sentAt: 'x' }).same, true);
+});
