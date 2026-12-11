@@ -3,14 +3,13 @@ import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
 import { fetchDocs, fetchDoc } from '../online/docs.js';
-import { buildRoster, servicesFor, setCurrentRoster, isShareable, fetchRoster, ownerOf, writerOf } from '../online/roster.js';
+import { servicesFor, setCurrentRoster, isShareable, fetchRoster, ownerOf, writerOf } from '../online/roster.js';
 import { loadRemoteCarnet } from '../gradebookStore.js';
 import GradebookModule from './GradebookModule.jsx';
 import AbsentAtTests from './AbsentAtTests.jsx';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored, writeStored } from '../persist.js';
-import { matchTeacher, refineByTimetable, timetableAssignments, withScienceShare } from '../rules/teacherMatch.js';
-import { sameSubject, subjectForClass } from '../rules/timetableImport.js';
+import { computeRoster } from '../rules/rosterCompute.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -106,54 +105,11 @@ export default function NotesReceived({ settings, go }) {
 
   const send = async (recompute = false) => {
     if (!students.length) { setErr('Aucun élève importé sur cet appareil : importez d\'abord le modèle Excel (Réglages › Import), depuis cet ordinateur.'); return; }
-    // fiches sans enseignements : remplies depuis l'import (onglet 3 Personnel / emploi du temps), puis gardées sur la fiche
-    const list = loadImport()?.assignments ?? [];
-    const auto = {};
     if (recompute && !(await askConfirm('Recalculer les matières et classes de TOUTES les fiches depuis l\'import (onglet 3 + emploi du temps) ? Les corrections faites à la main sur les fiches seront remplacées.'))) return;
-    const slots = loadImport()?.timetable ?? [];
-    // tout le personnel (une personne de la Direction peut enseigner, ex. Arts plastiques) ; l'emploi du temps
-    // complète l'onglet 3 (professeur ou classe oubliés)
-    const sources = [...list, ...timetableAssignments(slots)];
-    const matched = new Set(); const added = [];
-    staff.forEach((t) => {
-      const m = matchTeacher(t.line, sources);
-      if (!m.teacher || !m.services.length) return;
-      matched.add(m.teacher);
-      const current = (fiches[t.id]?.services ?? []).filter((x) => x.subject && x.classes?.length);
-      const same = (a, b) => sameSubject(a, b) || sameSubject(b, a);
-      let next;
-      if (recompute || !current.length) next = refineByTimetable(m.services, m.teacher, slots);
-      else {
-        // fiche déjà remplie : on ajoute seulement ce que l'emploi du temps montre en plus (jamais de retrait)
-        next = current.map((x) => ({ ...x, classes: [...x.classes] }));
-        slots.filter((sl) => sl.teacherId === m.teacher && !/parcours d.?ouverture|vie de classe/i.test(sl.subject)).forEach((sl) => {
-          // une spécialité ne vaut qu'en 1re et Terminale générales : un cours de 5e ne s'y rattache pas
-          const ex = next.find((x) => same(x.subject, sl.subject) && subjectForClass(x.subject, sl.cls) === x.subject);
-          if (!ex) next.push({ subject: subjectForClass(sl.subject, sl.cls), classes: [sl.cls], hours: '' }); else if (!ex.classes.includes(sl.cls)) ex.classes.push(sl.cls);
-        });
-        // enseignement scientifique : classes de l'onglet 3 et partie physique-chimie sans créneau (1re générale)
-        m.services.filter((sv) => /enseignement scientifique/i.test(sv.subject)).forEach((sv) => {
-          const ex = next.find((x) => same(x.subject, sv.subject));
-          if (!ex) next.push({ subject: sv.subject, classes: [...(sv.classes ?? [])], hours: '' }); else (sv.classes ?? []).forEach((c) => { if (!ex.classes.includes(c)) ex.classes.push(c); });
-        });
-        next = withScienceShare(next, m.teacher, slots);
-      }
-      const pairs = (list) => list.flatMap((x) => x.classes.map((c) => `${x.subject} ${c}`));
-      const before = new Set(pairs(current)); const gained = pairs(next).filter((p) => !before.has(p));
-      if (gained.length || recompute) { auto[t.id] = { ...(fiches[t.id] ?? {}), services: next }; if (gained.length) added.push(`${t.name} : ${gained.join(', ')}`); }
-    });
-    const unmatched = [...new Set(timetableAssignments(slots).map((a) => a.name))].filter((n) => !matched.has(n));
-    const merged = { ...fiches, ...auto };
-    if (Object.keys(auto).length) { writeStored('ent-s-fiches-agents', merged); setFiches(merged); }
-    const sendTo = staff.filter((t) => t.prof || merged[t.id]?.services?.length);
-    // les classes déjà confiées à un seul professeur restent confiées
-    // élève arrivé en cours d'année (date d'entrée, sinon paiement de l'inscription) : le professeur se voit proposer
-    // « NN » pour les devoirs faits avant son arrivée
     const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
-    const withArrival = students.map((st) => ({ ...st, arrivedOn: arrivals.get(st.id) ?? (st.enteredOn > '2026-09-05' ? st.enteredOn : '') }));
-    // emploi du temps complet : chaque professeur voit celui des classes qu'il a en cours (rattrapages)
-    const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject: subjectForClass(subject, cls), ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
-    const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: data?.roster?.owners ?? {}, writers: data?.roster?.writers ?? {}, reopen: data?.roster?.reopen ?? {} };
+    const { roster, fiches: merged, changedFiches, added, unmatched } = computeRoster({ staff, students, fiches, slots: loadImport()?.timetable ?? [], assignments: loadImport()?.assignments ?? [], arrivals, prev: data?.roster, recompute });
+    if (changedFiches) { writeStored('ent-s-fiches-agents', merged); setFiches(merged); }
+    const sendTo = { length: Object.keys(roster.services).length };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;
     setBusy(true); setMsg(''); setErr('');
     const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: roster });
