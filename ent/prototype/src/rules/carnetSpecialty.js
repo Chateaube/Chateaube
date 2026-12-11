@@ -56,7 +56,9 @@ export function fixSpecialtyKeys(carnet) {
       const nk = `${m[1]}|${sub}${m[3] ?? ''}`;
       next ??= { ...map };
       // les deux existent (saisies sous les deux noms) : réunies, rien n'est écrasé
-      next[nk] = isEmpty(next[nk]) ? map[k] : mergeKeep(next[nk], map[k]); delete next[k];
+      // devoirs venus de « Droit » seul : partie Droit (4 devoirs de droit + 4 d'économie en Terminale STMG)
+      const moved = field === 'evaluations' && Array.isArray(map[k]) && /^droit$/i.test(m[2].trim()) ? map[k].map((e) => (e.part ? e : { ...e, part: 'DROIT' })) : map[k];
+      next[nk] = isEmpty(next[nk]) ? moved : mergeKeep(next[nk], moved); delete next[k];
     });
     if (next) { out[field] = next; changed = true; }
   });

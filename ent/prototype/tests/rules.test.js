@@ -3126,3 +3126,13 @@ test('un seul nom de matière selon la classe', async () => {
   assert.equal(subjectForClass('Spécialité Mathématiques', 'Terminale STMG'), 'Mathématiques');
   assert.equal(subjectForClass('Enseignement scientifique', '1re Générale'), 'Enseignement scientifique');
 });
+
+test('Terminale STMG : « Droit » rejoint « Droit et économie »', async () => {
+  const { subjectForClass } = await import('../src/rules/timetableImport.js');
+  const { fixSpecialtyKeys } = await import('../src/rules/carnetSpecialty.js');
+  assert.equal(subjectForClass('Droit', 'Terminale STMG'), 'Économie');
+  assert.equal(subjectForClass('Eco-droit', 'Terminale STMG'), 'Économie');
+  assert.equal(subjectForClass('Droit', '1re STMG'), 'Droit');
+  const c = fixSpecialtyKeys({ evaluations: { 'Terminale STMG|Droit': [{ id: 'd1' }], 'Terminale STMG|Économie': [{ id: 'e1', part: 'ECO' }] } });
+  assert.deepEqual(c.evaluations['Terminale STMG|Économie'], [{ id: 'e1', part: 'ECO' }, { id: 'd1', part: 'DROIT' }]);
+});
