@@ -311,6 +311,9 @@ export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAv
  *  des professeurs, proposition ou décision du conseil ; puis les relevés d'examen et le bilan. */
 const FLAG_SHORT = { EXEMPLAIRE: 'Exemplaire', ENCOURAGEMENTS: 'Encour.', BAVARD: 'Bavard', MANQUE_TRAVAIL: 'Manque trav.', AVERT_TRAVAIL: 'Avert. trav.', AVERT_COMPORTEMENT: 'Avert. cond.' };
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const shortRole = (d) => d.replace(/^délégué/, 'dél.').replace(/^suppléant/, 'supp.').replace(/\(e\)|e$/, '');
+/** Note d'une matière : en couleur seulement si elle compte dans la moyenne générale. */
+const SubMark = ({ v, counted = true }) => (v == null ? '' : counted ? <Mark tight v={v} /> : fmtAvg(v));
 export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, generalStats, decisionOf, entries = [], vdcOf = null, specs = {}, prev = null, printName = (n) => n }) {
   const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   const td = { ...TD, border: '1px solid #555' };
@@ -322,18 +325,26 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
   const evals = (x) => entries.filter((e) => e.subject === x).map((e) => e.count).join('+');
   const gen = rows.map((r) => r.general).filter((v) => v != null); const under = gen.filter((v) => v < 10).length;
   const tail = (vdc ? 1 : 0) + 1 + (prev ? 1 : 0) + 3 + 3;
-  const head = { ...td, borderColor: '#555', background: '#f1f1f1', ...EXACT };
+  const head = { ...td, borderColor: '#555', background: '#f1f1f1', fontSize: 7.5, letterSpacing: '-0.01em', ...EXACT };
+  // lignes de même hauteur (remarques sur 2 lignes au plus) tant que la classe tient sur la page
+  const EQUAL = rows.length <= 24;
   const small = { ...td, color: MUTED, fontStyle: 'italic', fontSize: 8 };
+  // colonnes égales : notes de même largeur, Abs. J / NJ / Ret. de même largeur
+  const marks = subs.length + (vdc ? 1 : 0) + 1 + (prev ? 1 : 0);
+  const W = { no: 2.5, name: 11, abs: 3, disc: 6.5, rem: 15, dec: 7 };
+  const markW = (100 - W.no - W.name - 3 * W.abs - W.disc - W.rem - W.dec) / marks;
   return (
     <div className="council-onepage hidden"><div style={{ ...PRINT, fontSize: 8.5 }}>
       <div style={{ border: '1.5px solid #000', padding: '5px 12px', borderRadius: 10, marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <b style={{ fontSize: 15 }}>Conseil de classe · {cls}</b>
         <span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe <b>{fmtAvg(generalStats.avg)}</b> · {under} sous 10</span>
       </div>
-      <div style={{ ...BOX, overflow: 'hidden' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <div style={{ ...BOX, overflow: 'hidden' }}><table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+        <colgroup><col style={{ width: `${W.no}%` }} /><col style={{ width: `${W.name}%` }} />{Array.from({ length: marks }, (_, k) => <col key={`m${k}`} style={{ width: `${markW}%` }} />)}
+          {[0, 1, 2].map((k) => <col key={`a${k}`} style={{ width: `${W.abs}%` }} />)}<col style={{ width: `${W.disc}%` }} /><col style={{ width: `${W.rem}%` }} /><col style={{ width: `${W.dec}%` }} /></colgroup>
         <thead>
           <tr>{['N°', 'Élève'].map((h) => <th key={h} style={head}>{h}</th>)}{subs.map((x) => <th key={x} style={head}>{shortLabel(x)}{inGeneral(x) ? '' : '*'}</th>)}{vdc && <th style={head}>VdC*</th>}
-            {['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Punitions, sanctions', 'Propositions et remarques des professeurs', 'Conseil'].map((h) => <th key={h} style={head}>{h}</th>)}</tr>
+            {['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Punitions', 'Propositions et remarques', 'Conseil'].map((h) => <th key={h} style={head}>{h}</th>)}</tr>
           {coefs.some((c) => c != null) && <tr><td style={small} /><td style={{ ...small, textAlign: 'left' }}>coef. bac</td>{coefs.map((c, k) => <td key={k} style={small}>{c ?? ''}</td>)}{Array.from({ length: tail }, (_, k) => <td key={`t${k}`} style={small} />)}</tr>}
           {entries.length > 0 && <tr><td style={small} /><td style={{ ...small, textAlign: 'left' }}>évaluations</td>{subs.map((x) => <td key={x} style={small}>{evals(x)}</td>)}{Array.from({ length: tail }, (_, k) => <td key={`t${k}`} style={small} />)}</tr>}
         </thead>
@@ -344,21 +355,21 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
             const byFlag = Object.entries(r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: [...(o[f.flag] ?? []), shortLabel(f.subject)] }), {}));
             const notes = r.flags.filter((f) => !f.flag && f.note);
             return (
-              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', ...EXACT }}>
+              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', ...(EQUAL ? { height: 26 } : {}), ...EXACT }}>
                 <td style={td}>{i + 1}</td>
-                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic' }}> · {delegateOf(r.name)}</span>}</td>
-                {subs.map((x) => <td key={x} style={td}>{r.avgs[x] === undefined ? '' : <Mark v={r.avgs[x]} />}</td>)}
-                {vdc && <td style={td}>{vdc(r.name) == null ? '' : <Mark v={vdc(r.name)} />}</td>}
-                <td style={td}><Mark v={r.general} bold /></td>
-                {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600 })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic' }}> ({shortRole(delegateOf(r.name))})</span>}</td>
+                {subs.map((x) => <td key={x} style={td}><SubMark v={r.avgs[x]} counted={inGeneral(x)} /></td>)}
+                {vdc && <td style={td}><SubMark v={vdc(r.name)} counted={false} /></td>}
+                <td style={td}><Mark tight v={r.general} bold /></td>
+                {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600, padding: '0 2px' })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
                 <td style={td}>{a.justified || ''}</td>
                 <td style={td}>{a.unjustified ? (a.unjustified >= 4 ? <span style={pill(P_RED, { fontWeight: 700 })}>{a.unjustified}</span> : a.unjustified) : ''}</td>
                 <td style={td}>{a.late || ''}</td>
                 <td style={{ ...td, textAlign: 'left', fontSize: 8 }}>{disc.map((x) => <span key={x} style={/sanction/.test(x) ? pill(P_RED, { fontWeight: 700 }) : {}}>{x} </span>)}</td>
-                <td style={{ ...td, textAlign: 'left', fontSize: 8 }}>
-                  {byFlag.map(([id, who]) => <span key={id} style={{ marginRight: 4 }}><span style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}</span> {who.join(', ')}</span>)}
+                <td style={{ ...td, textAlign: 'left', fontSize: 7.5, lineHeight: 1.25, padding: '1px 3px' }}><div style={EQUAL ? { maxHeight: '2.5em', overflow: 'hidden' } : {}}>
+                  {byFlag.map(([id, who]) => <span key={id} style={{ marginRight: 4 }}><span style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600, lineHeight: 1.25 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}</span> {who.join(', ')}</span>)}
                   {notes.length > 0 && <span>{notes.map((f) => `${shortLabel(f.subject)} : ${f.note}`).join(' / ')}</span>}
-                </td>
+                </div></td>
                 <td style={{ ...td, fontSize: 8 }}>{d ? <span style={pill(decisionTone(d), { fontStyle: 'italic' })}>{(DECISION[d] ?? d).replace('Avertissement', 'Avert.')}</span> : ''}</td>
               </tr>
             );
@@ -408,9 +419,8 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   const FIRST = { background: '#f7f7f7', ...EXACT };
   // colonnes égales : toutes les notes de même largeur, Abs. J, Abs. NJ et Ret. de même largeur
   const marks = cols.length + (vdc ? 1 : 0) + 1 + (prev ? 1 : 0);
-  const W = { no: 2.5, name: 12, abs: 3, rem: 15, free: 8 };
+  const W = { no: 2.5, name: 11, abs: 3, rem: 13, free: 7 };
   const markW = (100 - W.no - W.name - 3 * W.abs - W.rem - W.free) / marks;
-  const short = (d) => d.replace(/^délégué/, 'dél.').replace(/^suppléant/, 'supp.').replace(/\(e\)|e$/, '');
   return (
     <div className="council-print hidden"><div style={{ ...PRINT, fontSize: FS }}>
       <div style={{ border: '1.5px solid #000', color: '#000', padding: '6px 12px', borderRadius: 10, marginBottom: 6, ...EXACT, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -420,7 +430,7 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
         <colgroup><col style={{ width: `${W.no}%` }} /><col style={{ width: `${W.name}%` }} />{Array.from({ length: marks }, (_, k) => <col key={`m${k}`} style={{ width: `${markW}%` }} />)}
           {[0, 1, 2].map((k) => <col key={`a${k}`} style={{ width: `${W.abs}%` }} />)}<col style={{ width: `${W.rem}%` }} /><col style={{ width: `${W.free}%` }} /></colgroup>
         <thead>
-          <tr style={{ background: '#f1f1f1', color: '#000', fontSize: FS - 1, ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : { whiteSpace: 'nowrap', fontSize: `${shortLabel(c.sub).length > 5 ? 0.78 : shortLabel(c.sub).length > 4 ? 0.88 : 1}em` }) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555'}}>{h}</th>)}<th style={free} /></tr>
+          <tr style={{ background: '#f1f1f1', color: '#000', fontSize: FS - 3, letterSpacing: '-0.01em', ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : { whiteSpace: 'nowrap' }) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555'}}>{h}</th>)}<th style={free} /></tr>
           {coefs.some((c) => c != null) && <CoefRow coefs={vdc ? [...coefs, null] : coefs} fontSize={FS} lead={1} tail={5 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
         </thead>
         <tbody>
@@ -429,11 +439,11 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
             return (
               <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', height: ROW }}>
                 <td style={td}>{i + 1}</td>
-                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#000' }}> ({short(delegateOf(r.name))})</span>}</td>
-                {cols.map((c) => { if (!c.p) return <td key={c.sub} style={td}>{r.avgs[c.sub] === undefined ? '' : <Mark tight v={r.avgs[c.sub]} />}</td>;
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#000' }}> ({shortRole(delegateOf(r.name))})</span>}</td>
+                {cols.map((c) => { if (!c.p) return <td key={c.sub} style={td}><SubMark v={r.avgs[c.sub]} counted={inGeneral(c.sub)} /></td>;
                   const v = off && !off.out.includes(c.p.id) ? partMark(c.p, off.m) : null;
                   return <td key={`${c.sub}|${c.p.id}`} style={{ ...td, ...FIRST }}>{off?.out.includes(c.p.id) ? 'disp.' : v == null ? '' : <Mark tight v={Number(v)} />}</td>; })}
-                {vdc && <td style={td}>{vdc(r.name) == null ? '' : <Mark tight v={vdc(r.name)} />}</td>}
+                {vdc && <td style={td}><SubMark v={vdc(r.name)} counted={false} /></td>}
                 <td style={td}><Mark tight v={r.general} bold /></td>
                 {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600, padding: '0 2px', fontSize: '0.85em' })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
                 <td style={td}>{a.justified || ''}</td>
