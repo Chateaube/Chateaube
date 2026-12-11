@@ -60,11 +60,13 @@ export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjec
 /** Abréviation d'une matière pour l'en-tête de la grille. */
 export function shortLabel(label) {
   const l = String(label ?? '');
-  // spécialités de la voie générale : « Spécialité Mathématiques » → « Spé Math »
+  // spécialités de la voie générale : « Spécialité Mathématiques » → « Spé MATHS »
   if (/^sp[ée]cialit[ée]\s+/i.test(l)) return `Spé ${shortLabel(l.replace(/^sp[ée]cialit[ée]\s+/i, ''))}`;
-  const known = [[/^fran/i, 'Fra'], [/^math/i, 'Math'], [/histoire/i, 'H-G'], [/anglais/i, 'Ang'], [/espagnol/i, 'Esp'], [/^eps$|physique et sportive/i, 'EPS'],
-    [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'Philo'],
-    [/arts? plastiques?/i, 'Arts'], [/musique/i, 'Mus'], [/msgn|management, sciences de gestion/i, 'MSGN'], [/^mgt|management/i, 'Mgt'], [/sgn|sciences de gestion/i, 'SGN'], [/droit/i, 'Droit'],
-    [/[ée]conomie/i, 'Éco'], [/mercatique/i, 'Mercatique'], [/ses\b|sciences [ée]conomiques/i, 'SES'], [/techno/i, 'Techno'], [/vie de classe/i, 'VdC']];
+  // abréviations choisies par la Direction (décembre 2026)
+  const known = [[/^fran/i, 'FRS'], [/^math/i, 'MATHS'], [/histoire/i, 'H-G'], [/anglais/i, 'ANG'], [/espagnol/i, 'ESPA'], [/mandarin|chinois|\blv3\b/i, 'CHN'],
+    [/^eps$|physique et sportive/i, 'EPS'], [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'PHILO'],
+    [/arts? plastiques?/i, 'ARTS'], [/musique/i, 'MUS'], [/msgn|management, sciences de gestion/i, 'MSGN'], [/^mgt|management/i, 'MNGT'], [/sgn|sciences de gestion/i, 'SGN'],
+    [/^ses$|sciences [ée]conomiques/i, 'SES'], [/droit|[ée]conomie|^[ée]co\b/i, 'DRT - ECO'], [/mercatique|marketing/i, 'MKTG'], [/techno/i, 'TECHNO'], [/vie de classe/i, 'VdC'],
+    [/parcours d.?ouverture/i, 'PO']];
   return known.find(([re]) => re.test(l))?.[1] ?? l.slice(0, 6);
 }

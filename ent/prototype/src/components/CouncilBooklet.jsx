@@ -68,9 +68,9 @@ function lifeOf() {
   };
 }
 
-const BAC_SHORT = { PHI: 'Philo', SPE1: 'Spé 1', SPE2: 'Spé 2', GO: 'Grand oral', LVA: 'LVA', LVB: 'LVB', MSGN: 'MSGN', DE: 'Droit-éco', MA: 'Math' };
-const FIRST_SHORT = { FR_E: 'Fra écrit', FR_O: 'Fra oral', MA_EA: 'Math anticipées', SPE_AB: 'Spé abandonnée', SGN: 'SGN', MA: 'Math', HG: 'H-G', EMC: 'EMC', ES: 'ES', LVA: 'LVA', LVB: 'LVB' };
-const SPE_NAMES = { MATHS: 'Math', PC: 'PC', SVT: 'SVT', SES: 'SES' };
+const BAC_SHORT = { PHI: 'PHILO', SPE1: 'Spé 1', SPE2: 'Spé 2', GO: 'Grand oral', LVA: 'LVA', LVB: 'LVB', MSGN: 'MSGN', DE: 'DRT - ECO', MA: 'MATHS' };
+const FIRST_SHORT = { FR_E: 'FRS écrit', FR_O: 'FRS oral', MA_EA: 'MATHS anticipées', SPE_AB: 'Spé abandonnée', SGN: 'SGN', MA: 'MATHS', HG: 'H-G', EMC: 'EMC', ES: 'ES', LVA: 'LVA', LVB: 'LVB' };
+const SPE_NAMES = { MATHS: 'MATHS', PC: 'PC', SVT: 'SVT', SES: 'SES' };
 /** Terminale : relevé officiel des épreuves de 1re (épreuves anticipées et de fin de 1re), saisi dans Examens blancs. */
 function FirstResultsGrid({ cls, rows, printName = (n) => n }) {
   if (!/^(Terminale|Tle)/i.test(cls)) return null;

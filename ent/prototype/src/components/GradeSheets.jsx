@@ -25,8 +25,8 @@ import { printOnly } from '../print.js';
 // vers Excel (toutes les données : élèves, repères de classe, professeurs).
 
 const EDITED = todayFr();
-export const SHORT = { FR: 'Fra', MATHS: 'Math', HG: 'H-G', LVA: 'Ang', LVB: 'Esp', EPS: 'EPS', EMC: 'EMC', MGT: 'Mgt', SGN: 'SGN', DROIT: 'Droit', ECO: 'Éco', VDC: 'VdC',
-  PHILO: 'Philo', ANG: 'Ang', ESP: 'Esp', SPE_MATHS: 'Spé Math', SPE_PC: 'Spé PC', SPE_SVT: 'Spé SVT', ES: 'Ens. sci.' };
+export const SHORT = { FR: 'FRS', MATHS: 'MATHS', HG: 'H-G', LVA: 'ANG', LVB: 'ESPA', EPS: 'EPS', EMC: 'EMC', MGT: 'MNGT', SGN: 'SGN', DROIT: 'DRT - ECO', ECO: 'DRT - ECO', VDC: 'VdC',
+  PHILO: 'PHILO', ANG: 'ANG', ESP: 'ESPA', SPE_MATHS: 'Spé MATHS', SPE_PC: 'Spé PC', SPE_SVT: 'Spé SVT', ES: 'ES' };
 const tone = (v) => (v === null || v === undefined ? 'text-slate-400' : v < 10 ? 'text-red-700' : '');
 
 /** Moyennes d'une classe : données communes à l'écran, au papier et à Excel. */
