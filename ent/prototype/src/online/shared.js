@@ -252,7 +252,8 @@ async function sendDirty(known) {
     let map = known ?? await fetchAll();
     for (const k of [...dirty]) {
       const local = readLocal(k);
-      if (!writable(k) || local === undefined) { const n = readDirty(); n.delete(k); writeDirty(n); continue; }
+      // valeur simple (true, texte, nombre) : le serveur n'accepte que des listes ou des fiches ; on ne l'envoie pas
+      if (!writable(k) || local === undefined || local === null || typeof local !== 'object') { const n = readDirty(); n.delete(k); writeDirty(n); continue; }
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const restoring = readRestore().has(k);
         const srv = fromServer(map, k);

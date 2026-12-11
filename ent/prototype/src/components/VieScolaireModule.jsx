@@ -70,8 +70,8 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const [justifying, setJustifying] = useState(null);
   const [ticket, setTicket] = useState(null); // 'ABSENCE' | 'RETARD' | 'CONSTAT' : billet du carnet ou retard constaté
   const actor = ACTOR[role] ?? ACTOR.VIE_SCOLAIRE;
-  const addTicket = (row) => {
-    setRows([row, ...rows]); setTicket(null);
+  const addTicket = (row, again = false) => {
+    setRows([row, ...rows]); if (!again) setTicket(null);
     toast(`${row.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${sn(row.student)} enregistré${row.kind === 'ABSENCE' ? 'e' : ''}.`);
     logActivity({ who: actor, role, kind: 'JUSTIF', student: row.student, text: `${row.source === 'CONSTAT' ? 'Retard constaté' : `Billet ${row.kind === 'ABSENCE' ? 'd\'absence' : 'de retard'}${row.ticket ? ` n° ${row.ticket}` : ''}`} : ${row.slot}` });
   };
@@ -108,8 +108,8 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
   return (<>
     <div className="mb-3 flex flex-wrap gap-2">
-      <Button onClick={() => setTicket('ABSENCE')}>＋ Billet d'absence</Button>
-      <Button onClick={() => setTicket('RETARD')}>＋ Billet de retard</Button>
+      <Button onClick={() => setTicket('ABSENCE')}>＋ Absence</Button>
+      <Button onClick={() => setTicket('RETARD')}>＋ Retard</Button>
       <Button variant="secondary" onClick={() => setTicket('CONSTAT')}>＋ Retard constaté (sans carnet)</Button>
     </div>
     {ticket && <AbsenceTicketForm key={ticket} kind={ticket} by={meLabel(role)} onSave={addTicket} onCancel={() => setTicket(null)} />}

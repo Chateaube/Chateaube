@@ -23,6 +23,18 @@ export function subjectAt(timetable = [], cls, iso, time) {
   const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
   return timetable.find((c) => c.cls === cls && Number(c.weekday) === wd && c.start <= time && c.end > time)?.subject ?? '';
 }
+/** Cours en cours à cette heure-là (emploi du temps) : { subject, start, end } ou null. */
+export function slotAt(timetable = [], cls, iso, time) {
+  if (!iso || !cls || !time) return null;
+  const wd = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return timetable.find((c) => c.cls === cls && Number(c.weekday) === wd && c.start <= time && c.end > time) ?? null;
+}
+/** Minutes de retard : heure d'arrivée moins le début du cours (emploi du temps), sinon null. */
+export function lateMinutesAt(timetable, cls, iso, time) {
+  const s = slotAt(timetable, cls, iso, time); if (!s) return null;
+  const m = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
+  return Math.max(0, m(time) - m(s.start));
+}
 /** Relevé du 1er trimestre (papier) et absences aux évaluations : lignes du dossier de l'élève, reliées aux cours. */
 export function releveLife(name, { releve = {}, timetable = [] } = {}) {
   return (releve[name] ?? []).map((e) => {

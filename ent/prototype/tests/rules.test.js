@@ -3082,3 +3082,11 @@ test('agenda : heure réservée au personnel (conseils de classe)', async () => 
   assert.equal(pupil.allDay, true); assert.equal(pupil.start, undefined);
   assert.ok(!agendaItems({ events: CONSEILS_T1, cls: '5e' }).some((i) => i.id === 'e-cc26-t1-3'));
 });
+
+test('retard : cours et minutes d\'après l\'emploi du temps', async () => {
+  const { slotAt, lateMinutesAt } = await import('../src/rules/studentLife.js');
+  const tt = [{ cls: '5e', weekday: 4, start: '07:00', end: '08:00', subject: 'Maths' }];
+  assert.equal(slotAt(tt, '5e', '2026-12-10', '07:12').subject, 'Maths');
+  assert.equal(lateMinutesAt(tt, '5e', '2026-12-10', '07:12'), 12);
+  assert.equal(lateMinutesAt(tt, '5e', '2026-12-10', '09:00'), null);
+});
