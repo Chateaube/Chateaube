@@ -7,6 +7,26 @@ import { subjectForClass } from './timetableImport.js';
 const KEY = /^([^|]+)\|(Spécialité [^:]+)(:.*)?$/;
 const isEmpty = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
 
+/** Réunit deux valeurs : listes (par id), fiches (champ par champ) ; la première garde la priorité. */
+export function mergeKeep(a, b) {
+  if (Array.isArray(a) && Array.isArray(b)) { const ids = new Set(a.map((x) => x?.id ?? JSON.stringify(x))); return [...a, ...b.filter((x) => !ids.has(x?.id ?? JSON.stringify(x)))]; }
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const out = { ...b }; Object.entries(a).forEach(([k, v]) => { out[k] = k in b ? mergeKeep(v, b[k]) : v; }); return out;
+  }
+  return isEmpty(a) ? b : a;
+}
+/** Liste des classes envoyée avant la correction : « Spécialité X » ramenée à X hors 1re et Terminale générales. */
+export function normalizeRosterSubjects(roster) {
+  if (!roster?.services) return roster;
+  const services = Object.fromEntries(Object.entries(roster.services).map(([id, list]) => {
+    const regroup = {};
+    (list ?? []).forEach((sv) => (sv.classes ?? []).forEach((c) => { const sub = subjectForClass(sv.subject, c); const cur = (regroup[sub] ??= []); if (!cur.includes(c)) cur.push(c); }));
+    return [id, Object.entries(regroup).map(([subject, classes]) => ({ ...(list.find((x) => x.subject === subject) ?? {}), subject, classes }))];
+  }));
+  const timetable = roster.timetable?.map((sl) => ({ ...sl, subject: subjectForClass(sl.subject, sl.cls) }));
+  return { ...roster, services, ...(timetable ? { timetable } : {}) };
+}
+
 export function fixSpecialtyKeys(carnet) {
   if (!carnet || typeof carnet !== 'object') return carnet;
   let changed = false;
@@ -19,7 +39,8 @@ export function fixSpecialtyKeys(carnet) {
       const sub = subjectForClass(m[2], m[1]); if (sub === m[2]) return;
       const nk = `${m[1]}|${sub}${m[3] ?? ''}`;
       next ??= { ...map };
-      if (isEmpty(next[nk])) { next[nk] = map[k]; delete next[k]; }
+      // les deux existent (saisies sous les deux noms) : réunies, rien n'est écrasé
+      next[nk] = isEmpty(next[nk]) ? map[k] : mergeKeep(next[nk], map[k]); delete next[k];
     });
     if (next) { out[field] = next; changed = true; }
   });

@@ -3090,3 +3090,14 @@ test('retard : cours et minutes d\'après l\'emploi du temps', async () => {
   assert.equal(lateMinutesAt(tt, '5e', '2026-12-10', '07:12'), 12);
   assert.equal(lateMinutesAt(tt, '5e', '2026-12-10', '09:00'), null);
 });
+
+test('spécialité en Terminale STMG : liste des classes et notes réunies sous la matière', async () => {
+  const { normalizeRosterSubjects, fixSpecialtyKeys } = await import('../src/rules/carnetSpecialty.js');
+  const r = normalizeRosterSubjects({ services: { p: [{ subject: 'Spécialité Mathématiques', classes: ['Terminale STMG', 'Terminale Générale'] }, { subject: 'Mathématiques', classes: ['Terminale STMG'] }] } });
+  assert.deepEqual(r.services.p.map((s) => [s.subject, s.classes]), [['Mathématiques', ['Terminale STMG']], ['Spécialité Mathématiques', ['Terminale Générale']]]);
+  const c = fixSpecialtyKeys({ evaluations: { 'Terminale STMG|Mathématiques': [{ id: 'a' }], 'Terminale STMG|Spécialité Mathématiques': [{ id: 'b' }] },
+    grades: { 'Terminale STMG|Mathématiques': { X: { a: 12 } }, 'Terminale STMG|Spécialité Mathématiques': { X: { b: 9 } } } });
+  assert.deepEqual(c.evaluations['Terminale STMG|Mathématiques'].map((e) => e.id), ['a', 'b']);
+  assert.deepEqual(c.grades['Terminale STMG|Mathématiques'].X, { b: 9, a: 12 });
+  assert.ok(!('Terminale STMG|Spécialité Mathématiques' in c.grades));
+});
