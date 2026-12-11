@@ -264,7 +264,10 @@ async function sendDirty(known) {
           if (srv !== undefined) { writeLocal(k, srv); base[k] = srv; }
           const n = readDirty(); n.delete(k); writeDirty(n);
           refusedNote = 'Une modification non permise pour votre compte n\'a pas été enregistrée.';
-          try { window.dispatchEvent(new CustomEvent('ent-refused', { detail: /PROF_INTERDIT|row-level|permission/i.test(e.message ?? '') ? 'droits' : 'controle' })); } catch { /* hors navigateur */ }
+          // rubrique et raison gardées sur l'appareil (10 dernières) pour savoir ce qui a été refusé
+          const why = String(e.message ?? '').replace(/^.*?(PERTE_DONNEES|FORME_INVALIDE|TROP_GROS|PROF_INTERDIT)\s*:?\s*/i, '').slice(0, 160);
+          try { localStorage.setItem('ent-k-refus', JSON.stringify([{ at: new Date().toISOString(), key: k, why }, ...(JSON.parse(localStorage.getItem('ent-k-refus') ?? '[]') ?? [])].slice(0, 10))); } catch { /* stockage indisponible */ }
+          try { window.dispatchEvent(new CustomEvent('ent-refused', { detail: { kind: /PROF_INTERDIT|row-level|permission/i.test(e.message ?? '') ? 'droits' : 'controle', key: k, why } })); } catch { /* hors navigateur */ }
           break;
         }
         if (ok) {
