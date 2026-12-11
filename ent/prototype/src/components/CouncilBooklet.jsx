@@ -366,7 +366,7 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
           <tr style={{ background: '#f1f1f1', fontWeight: 700, ...EXACT }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{subs.map((x) => <td key={x} style={td}>{fmtAvg(classAvg[x].avg)}</td>)}{vdc && <td style={td}>{fmtAvg(vdcClass)}</td>}<td style={td}>{fmtAvg(generalStats.avg)}</td>{Array.from({ length: tail - (vdc ? 1 : 0) - 1 }, (_, k) => <td key={k} style={td} />)}</tr>
         </tbody>
       </table></div>
-      <p style={{ marginTop: 3, fontSize: 7.5 }}>Pastille rose : sous 10, 4 demi-journées non justifiées ou plus, sanction · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. J / NJ : demi-journées justifiées / non justifiées · absences et retards provisoires (comptage en cours) · Conseil : décision, sinon proposition · Document interne.</p>
+      <p style={{ marginTop: 3, fontSize: 7.5 }}>Rose : sous 10 · vert : 14 et plus · * hors moyenne générale · Abs. J / NJ : demi-journées justifiées / non justifiées · absences et retards provisoires.</p>
       <FirstResultsGrid cls={cls} rows={rows} printName={printName} />
       <BacBlancGrid cls={cls} rows={rows} specs={specs} printName={printName} />
     </div></div>
@@ -443,7 +443,7 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
           <tr style={{ background: '#f1f1f1', fontWeight: 700, ...EXACT }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{cols.map((c) => <td key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={c.p ? { ...td, ...FIRST } : td}>{c.p ? '' : fmtAvg(classAvg[c.sub].avg)}</td>)}{vdc && <td style={td}>{fmtAvg(vdcClass)}</td>}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /><td style={td} /><td style={td} /><td style={free} /></tr>
         </tbody>
       </table></div>
-      <p style={{ marginTop: 4, fontSize: FS - 2, color: '#000' }}>Pastille rose : sous 10 · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. J / NJ : demi-journées d'absence justifiées / non justifiées · absences et retards provisoires (comptage en cours){firstParts.length > 0 && cols.some((c) => c.p) ? ' · colonnes « bac 1re » : note officielle de l\'épreuve passée en 1re dans la matière, avec son coefficient de 1re ; sous chaque matière, le coefficient attendu en Terminale' : ''} · remarques sans le nom de la matière ni du professeur · Document interne au conseil de classe.</p>
+      <p style={{ marginTop: 4, fontSize: FS - 2, color: '#000' }}>Rose : sous 10 · vert : 14 et plus · * hors moyenne générale · Abs. J / NJ : demi-journées justifiées / non justifiées · absences et retards provisoires{firstParts.length > 0 && cols.some((c) => c.p) ? ' · bac 1re : note de l\'épreuve passée en 1re' : ''}.</p>
     </div></div>
   );
 }
