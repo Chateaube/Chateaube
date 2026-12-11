@@ -48,7 +48,7 @@ const pill = ([fg, bg], extra = {}) => ({ display: 'inline-block', background: b
 const BOX = { border: `1px solid ${HAIR}`, borderRadius: 8, ...EXACT };
 const toneOf = (v) => (v == null ? null : v < 10 ? P_RED : v >= 14 ? P_GREEN : null);
 /** Note dans une pastille douce (rouge sous 10, vert dès 14), sinon telle quelle. */
-const Mark = ({ v, bold = false, text }) => { const t = toneOf(v); const x = text ?? (v == null ? '' : fmtAvg(v)); return t ? <span style={pill(t, { fontWeight: 700 })}>{x}</span> : <span style={bold ? { fontWeight: 700 } : {}}>{x}</span>; };
+const Mark = ({ v, bold = false, text, tight = false }) => { const t = toneOf(v); const x = text ?? (v == null ? '' : fmtAvg(v)); return t ? <span style={pill(t, { fontWeight: 700, ...(tight ? { padding: '0 3px' } : {}) })}>{x}</span> : <span style={bold ? { fontWeight: 700 } : {}}>{x}</span>; };
 const decisionTone = (id) => (/AVERT/.test(id ?? '') ? P_RED : id ? P_GREEN : P_GREY);
 const cell = { borderBottom: `1px solid ${HAIR}`, padding: '2px 3px', textAlign: 'center' };
 const headCell = { ...cell, background: TINT, borderBottom: `1px solid ${HAIR}`, fontWeight: 700, color: ACCENT, fontSize: '0.92em', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' };
@@ -381,9 +381,11 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   // à droite, une colonne sans cadre pour les notes personnelles du professeur
   const n = rows.length;
   const FS = n <= 14 ? 12 : n <= 19 ? 11 : n <= 25 ? 10 : 9;
-  const ROW = Math.max(15, Math.min(34, Math.floor(430 / (n + 2))));
+  // toutes les lignes de la même hauteur : remarques sur 2 lignes au plus (1 seule pour les grandes classes)
+  const LINES = n <= 20 ? 2 : 1; const RFS = FS - 1;
+  const ROW = Math.max(Math.ceil(LINES * RFS * 1.25 + 6), Math.min(34, Math.floor(470 / (n + 2))));
   const td = { ...TD, border: '1px solid #555', padding: '2px 4px' };
-  const free = { width: '12%', border: 0, background: '#fff' };
+  const free = { border: 0, background: '#fff' };
   const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   // matières notées : celles de la moyenne générale, puis celles hors moyenne (arts plastiques, musique, CHN…) marquées *
   // (vie de classe et parcours d'ouverture : appréciation seulement, pas de colonne)
@@ -404,14 +406,21 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   const officialOf = (name) => { const k = Object.keys(exams?.official ?? {}).find((x) => fold(x) === fold(name)); return k ? { m: exams.official[k], out: dispensedOf(situationOf(exams.situations, k)) } : null; };
   const coefs = cols.map((c) => (c.p ? `1re : ${c.p.coef}` : bacCoefFor(cls, c.sub)));
   const FIRST = { background: '#f7f7f7', ...EXACT };
+  // colonnes égales : toutes les notes de même largeur, Abs. J, Abs. NJ et Ret. de même largeur
+  const marks = cols.length + (vdc ? 1 : 0) + 1 + (prev ? 1 : 0);
+  const W = { no: 2.5, name: 12, abs: 3, rem: 15, free: 8 };
+  const markW = (100 - W.no - W.name - 3 * W.abs - W.rem - W.free) / marks;
+  const short = (d) => d.replace(/^délégué/, 'dél.').replace(/^suppléant/, 'supp.').replace(/\(e\)|e$/, '');
   return (
     <div className="council-print hidden"><div style={{ ...PRINT, fontSize: FS }}>
       <div style={{ border: '1.5px solid #000', color: '#000', padding: '6px 12px', borderRadius: 10, marginBottom: 6, ...EXACT, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <b style={{ fontSize: FS + 6 }}>Conseil de classe · {cls}</b><span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe {fmtAvg(generalStats.avg)}</span>
       </div>
-      <div><table style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <div><table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
+        <colgroup><col style={{ width: `${W.no}%` }} /><col style={{ width: `${W.name}%` }} />{Array.from({ length: marks }, (_, k) => <col key={`m${k}`} style={{ width: `${markW}%` }} />)}
+          {[0, 1, 2].map((k) => <col key={`a${k}`} style={{ width: `${W.abs}%` }} />)}<col style={{ width: `${W.rem}%` }} /><col style={{ width: `${W.free}%` }} /></colgroup>
         <thead>
-          <tr style={{ background: '#f1f1f1', color: '#000', ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : {}) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555', ...(h.startsWith('Remarques') ? { width: '22%' } : {}) }}>{h}</th>)}<th style={free} /></tr>
+          <tr style={{ background: '#f1f1f1', color: '#000', fontSize: FS - 1, ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : { whiteSpace: 'nowrap', fontSize: `${shortLabel(c.sub).length > 5 ? 0.78 : shortLabel(c.sub).length > 4 ? 0.88 : 1}em` }) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555'}}>{h}</th>)}<th style={free} /></tr>
           {coefs.some((c) => c != null) && <CoefRow coefs={vdc ? [...coefs, null] : coefs} fontSize={FS} lead={1} tail={5 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
         </thead>
         <tbody>
@@ -420,22 +429,22 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
             return (
               <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', height: ROW }}>
                 <td style={td}>{i + 1}</td>
-                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#000' }}> · {delegateOf(r.name)}</span>}</td>
-                {cols.map((c) => { if (!c.p) return <td key={c.sub} style={td}>{r.avgs[c.sub] === undefined ? '' : <Mark v={r.avgs[c.sub]} />}</td>;
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#000' }}> ({short(delegateOf(r.name))})</span>}</td>
+                {cols.map((c) => { if (!c.p) return <td key={c.sub} style={td}>{r.avgs[c.sub] === undefined ? '' : <Mark tight v={r.avgs[c.sub]} />}</td>;
                   const v = off && !off.out.includes(c.p.id) ? partMark(c.p, off.m) : null;
-                  return <td key={`${c.sub}|${c.p.id}`} style={{ ...td, ...FIRST }}>{off?.out.includes(c.p.id) ? 'disp.' : v == null ? '' : <Mark v={Number(v)} />}</td>; })}
-                {vdc && <td style={td}>{vdc(r.name) == null ? '' : <Mark v={vdc(r.name)} />}</td>}
-                <td style={td}><Mark v={r.general} bold /></td>
-                {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600 })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
+                  return <td key={`${c.sub}|${c.p.id}`} style={{ ...td, ...FIRST }}>{off?.out.includes(c.p.id) ? 'disp.' : v == null ? '' : <Mark tight v={Number(v)} />}</td>; })}
+                {vdc && <td style={td}>{vdc(r.name) == null ? '' : <Mark tight v={vdc(r.name)} />}</td>}
+                <td style={td}><Mark tight v={r.general} bold /></td>
+                {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600, padding: '0 2px', fontSize: '0.85em' })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
                 <td style={td}>{a.justified || ''}</td>
                 <td style={td}>{a.unjustified || ''}</td>
                 <td style={td}>{a.late || ''}</td>
-                <td style={{ ...td, textAlign: 'left', fontSize: FS - 1, lineHeight: 1.25 }}>{(() => {
+                <td style={{ ...td, textAlign: 'left', fontSize: RFS, lineHeight: 1.25, padding: '1px 4px' }}><div style={{ maxHeight: `${LINES * 1.25}em`, overflow: 'hidden', ...(LINES === 1 ? { whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : {}) }}>{(() => {
                   // sans dire qui l'a écrit : ni matière ni professeur
                   const n = r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: (o[f.flag] ?? 0) + 1 }), {});
                   const notes = [...new Set(r.flags.filter((f) => !f.flag && f.note).map((f) => f.note.trim()))];
-                  return <>{Object.entries(n).map(([id, k]) => <span key={id} style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600, marginRight: 3 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}{k > 1 ? ` ×${k}` : ''}</span>)}{notes.join(' / ')}</>;
-                })()}</td>
+                  return <>{Object.entries(n).map(([id, k]) => <span key={id} style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600, marginRight: 3, lineHeight: 1.25 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}{k > 1 ? ` ×${k}` : ''}</span>)}{notes.join(' / ')}</>;
+                })()}</div></td>
                 <td style={free} />
               </tr>
             );
