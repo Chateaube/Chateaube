@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { siteName } from '../site.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { AGENDAS, agendaItems, agendasFor, closuresAsEvents, isExamClass, toIcs, overview } from '../rules/agenda.js';
-import { SCHOOL_EVENTS, seedParcoursup } from '../data/events.js';
+import { SCHOOL_EVENTS, seedParcoursup, seedCouncils } from '../data/events.js';
 import { shortSubject } from '../rules/timetableGrid.js';
 import { ONLINE } from '../online/client.js';
 import { currentRoster, servicesFor } from '../online/roster.js';
@@ -102,7 +102,7 @@ function DayAgenda({ visible: all, shown, setShown, available, today }) {
         <ul className="space-y-1.5">
           {list.map((i) => (
             <li key={i.id} className="flex items-start gap-2 rounded-lg border border-slate-100 px-2.5 py-2 text-sm">
-              <span className="w-[86px] shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}–${(i.end ?? '').replace(':', 'h')}`}</span>
+              <span className="w-[86px] shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}${i.end ? `–${i.end.replace(':', 'h')}` : ''}`}</span>
               <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{i.place && <span className="block text-xs text-slate-500">{i.place}</span>}</span>
               <span className="shrink-0"><Badge tone={AGENDAS[i.agenda].tone}>{FAMILY_LABEL[i.agenda] ?? AGENDAS[i.agenda].label}</Badge></span>
             </li>
@@ -142,7 +142,7 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
   const [shown, setShown] = useState(Object.keys(AGENDAS));
   // événements de l'école enregistrés ; les propositions des élèves publiées s'y ajoutent à l'affichage
   // Direction : le calendrier Parcoursup 2027 est ajouté une fois aux événements (modifiable ensuite)
-  useState(() => { if (role === 'DIRECTION') seedParcoursup(); });
+  useState(() => { if (role === 'DIRECTION') { seedParcoursup(); seedCouncils(); } });
   const [own, setOwn] = usePersistent('ent-s-evenements', () => [...SCHOOL_EVENTS]);
   const [, setTick] = useState(0);
   const events = [...own, ...publishedProposals().filter((p) => !own.some((e) => e.id === p.id))];
@@ -185,7 +185,7 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
             <button key={k} type="button" title={a.hint} aria-pressed={shown.includes(k)} onClick={() => setShown(shown.includes(k) ? shown.filter((x) => x !== k) : [...shown, k])}
               className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${shown.includes(k) ? 'bg-navy-50 text-navy-900 ring-navy-300' : 'bg-white text-slate-500 ring-slate-200 line-through'}`}>{shown.includes(k) ? '✓ ' : ''}{a.label}</button>
           ))}
-          {canAdd && <Button variant="secondary" className="ml-auto" onClick={() => setDraft({ title: '', date: '2026-10-20', start: '16:00', end: '17:00', place: '', cls: '', agenda: 'ECOLE' })}>＋ Événement</Button>}
+          {canAdd && <Button variant="secondary" className="ml-auto" onClick={() => setDraft({ title: '', date: today(), start: '16:00', end: '17:00', place: '', cls: '', more: [], agenda: 'ECOLE', staffTime: false })}>＋ Événement</Button>}
         </div>
         {draft && (
           <div className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -195,8 +195,15 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
             <span className="flex gap-2"><input type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" /><input type="time" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" /></span>
             <select value={draft.agenda} onChange={(e) => setDraft({ ...draft, agenda: e.target.value, cls: '' })} aria-label="Agenda" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">{['ECOLE', 'EXAMENS', 'EQUIPE'].map((k) => <option key={k} value={k}>{AGENDAS[k].label} ({AGENDAS[k].hint})</option>)}</select>
             <select value={draft.cls} onChange={(e) => setDraft({ ...draft, cls: e.target.value })} aria-label="Classe concernée" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"><option value="">{draft.agenda === 'EXAMENS' ? 'Toutes les classes d\'examen' : draft.agenda === 'EQUIPE' ? 'Tout le personnel' : 'Toute l\'école'}</option>{CLASSES.filter((c) => draft.agenda !== 'EXAMENS' || isExamClass(c)).map((c) => <option key={c}>{c}</option>)}</select>
+            {draft.cls && draft.agenda !== 'EQUIPE' && (
+              <div className="flex flex-wrap items-center gap-1 text-xs text-slate-600 sm:col-span-2 lg:col-span-3"><span>Autres classes :</span>
+                {CLASSES.filter((c) => c !== draft.cls && (draft.agenda !== 'EXAMENS' || isExamClass(c))).map((c) => { const on = (draft.more ?? []).includes(c); return (
+                  <button key={c} type="button" aria-pressed={on} onClick={() => setDraft({ ...draft, more: on ? draft.more.filter((x) => x !== c) : [...(draft.more ?? []), c] })} className={`rounded-full px-2 py-0.5 ring-1 ${on ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white ring-slate-300'}`}>{c}</button>); })}
+              </div>
+            )}
+            {draft.agenda !== 'EQUIPE' && <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2 lg:col-span-3"><input type="checkbox" checked={!!draft.staffTime} onChange={(e) => setDraft({ ...draft, staffTime: e.target.checked })} />Heure pour le personnel seulement (élèves et parents ne voient que la date)</label>}
             <span className="flex gap-2">
-              <Button disabled={!draft.title.trim()} onClick={() => { setOwn([...own, { id: `n${Date.now()}`, ...draft, title: draft.title.trim(), classes: draft.cls ? [draft.cls] : draft.agenda === 'EXAMENS' ? CLASSES.filter(isExamClass) : [] }]); setDraft(null); }}>Ajouter</Button>
+              <Button disabled={!draft.title.trim()} onClick={() => { const { cls: one, more, ...rest } = draft; setOwn([...own, { id: `n${Date.now()}`, ...rest, title: draft.title.trim(), classes: one ? [one, ...(more ?? [])] : draft.agenda === 'EXAMENS' ? CLASSES.filter(isExamClass) : [] }]); setDraft(null); }}>Ajouter</Button>
               <Button variant="secondary" onClick={() => setDraft(null)}>Annuler</Button>
             </span>
           </div>
@@ -214,7 +221,7 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
                 <ul className="space-y-1.5">
                   {visible.filter((i) => i.date === d).map((i) => (
                     <li key={i.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                      <span className="w-full shrink-0 tabular-nums text-slate-600 sm:w-24">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}–${(i.end ?? '').replace(':', 'h')}`}</span>
+                      <span className="w-full shrink-0 tabular-nums text-slate-600 sm:w-24">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}${i.end ? `–${i.end.replace(':', 'h')}` : ''}`}</span>
                       <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{i.place && <span className="block text-xs text-slate-500">{i.place}</span>}</span>
                       <Badge tone={AGENDAS[i.agenda].tone}>{AGENDAS[i.agenda].label}</Badge>
                     </li>

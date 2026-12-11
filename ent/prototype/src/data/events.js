@@ -33,6 +33,22 @@ export const PARCOURSUP_2027 = [
   { id: 'ps27-6', agenda: 'EXAMENS', date: '2027-07-10', allDay: true, title: 'Parcoursup : fin de la phase principale d\'admission', classes: TLE },
 ];
 const SEEDED = 'ent-k-parcoursup-2027-ajoute';
+// Conseils de classe du 1er trimestre : heure pour le personnel, date seule pour les élèves
+const LYCEE = ['2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
+export const CONSEILS_T1 = [
+  { id: 'cc26-t1-1', agenda: 'ECOLE', date: '2026-12-11', start: '12:15', end: '', staffTime: true, title: 'Conseil de classe — 6e et 5e', place: '', classes: ['6e', '5e'] },
+  { id: 'cc26-t1-2', agenda: 'ECOLE', date: '2026-12-11', start: '17:15', end: '', staffTime: true, title: 'Conseil de classe — 4e et 3e', place: '', classes: ['4e', '3e'] },
+  { id: 'cc26-t1-3', agenda: 'ECOLE', date: '2026-12-12', start: '08:00', end: '', staffTime: true, title: 'Conseil de classe — lycée', place: '', classes: LYCEE },
+];
+const SEEDED_CC = 'ent-k-conseils-t1-ajoute';
+/** Ajoute une fois les conseils du 1er trimestre à l'agenda de l'école (vraies données, Direction). */
+export function seedCouncils() {
+  if (!realData() || readStored(SEEDED_CC)) return false;
+  const own = readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS];
+  writeStored('ent-s-evenements', [...own, ...CONSEILS_T1.filter((e) => !own.some((o) => o.id === e.id))]);
+  writeStored(SEEDED_CC, true);
+  return true;
+}
 /** Ajoute une fois le calendrier Parcoursup aux événements de l'école (vraies données, Direction). */
 export function seedParcoursup() {
   if (!realData() || readStored(SEEDED)) return false;

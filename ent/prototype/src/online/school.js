@@ -11,7 +11,8 @@ export function buildSchool({ timetable = [], changes = [], calendar = null, eve
     timetable: timetable.map(({ id, weekday, start, end, cls, subject, part, teacherId, room, week }) => ({ id, weekday, start, end, cls, subject, ...(part ? { part } : {}), teacherId, room: room ?? '', ...(week ? { week } : {}) })),
     changes,
     calendar,
-    events: events.filter((e) => e.agenda !== 'EQUIPE'),
+    // heure réservée au personnel : les élèves ne reçoivent que la date
+    events: events.filter((e) => e.agenda !== 'EQUIPE').map((e) => (e.staffTime ? (({ start, end, ...x }) => ({ ...x, allDay: true }))(e) : e)),
     sentAt: new Date().toISOString(),
   };
 }

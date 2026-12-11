@@ -22,7 +22,7 @@ const EQUIPE = ['ent-eleves-verrou-v1', 'ent-import-v1', 'ent-profiles-v2', 'ent
   'ent-engagements-valides-v1', 'ent-fratries-v1', 'ent-engagements-catalogue-v1', 'ent-fiches-orientation-v1', 'ent-manuels-v2', 'ent-inventaire-v2', 'ent-cdi-v1',
   'ent-s-cdi-rappels', 'ent-s-reservations', 'ent-k-reprise-vie-scolaire', 'ent-journal-v1', 'ent-suggestions-v1',
   'ent-remontees-conseil-v1', 'ent-s-terminales-', 'ent-s-stages-', 'ent-s-conseil-passage', 'ent-themes-parcours-v1',
-  'ent-k-parcoursup-2027-ajoute', 'ent-avis-v1'];
+  'ent-k-parcoursup-2027-ajoute', 'ent-k-conseils-t1-ajoute', 'ent-avis-v1'];
 // partagés avec les professeurs : vie de classe (punitions, colles, passeport, objets, absences) et examens blancs
 const CLASSE = ['ent-s-sanctions', 'ent-passeport-v3', 'ent-objets-v1', 'ent-absences-eleves-v1', 'ent-surveillance-colles-v1', 'ent-examens-blancs-v3', 'ent-journal-profs-v1', 'ent-programmes-v1'];
 // ce que les professeurs écrivent (130_droits_professeurs.sql) : dans ces listes, leurs propres lignes seulement

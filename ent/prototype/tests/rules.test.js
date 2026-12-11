@@ -3073,3 +3073,12 @@ test('deux professeurs : les compétences alternent (le bulletin en garde 6, de 
   const c = combineTeachers([{ teacher: 'A', average: 12, competencies: ['a1', 'a2', 'a3', 'a4', 'a5'] }, { teacher: 'B', average: 14, competencies: ['b1', 'b2', 'b3', 'a1'] }]);
   assert.deepEqual(c.competencies.slice(0, 6), ['a1', 'b1', 'a2', 'b2', 'a3', 'b3']);
 });
+
+test('agenda : heure réservée au personnel (conseils de classe)', async () => {
+  const { CONSEILS_T1 } = await import('../src/data/events.js');
+  const staff = agendaItems({ events: CONSEILS_T1, staff: true }).find((i) => i.id === 'e-cc26-t1-1');
+  assert.equal(staff.start, '12:15'); assert.equal(staff.allDay, false);
+  const pupil = agendaItems({ events: CONSEILS_T1, cls: '5e' }).find((i) => i.id === 'e-cc26-t1-1');
+  assert.equal(pupil.allDay, true); assert.equal(pupil.start, undefined);
+  assert.ok(!agendaItems({ events: CONSEILS_T1, cls: '5e' }).some((i) => i.id === 'e-cc26-t1-3'));
+});

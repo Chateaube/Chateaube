@@ -33,7 +33,8 @@ export function agendaItems({ sessions = [], events = [], homework = [], cls = n
   const allowed = agendasFor({ staff, cls });
   return [
     ...sessions.filter((s) => forCls(s.cls)).map((s) => ({ id: `c-${s.id}`, agenda: 'COURS', date: s.date, start: s.start, end: s.end, title: `${s.subject} — ${s.cls}${{ ANNULE: ' (annulé)', DEPLACE: ' (déplacé)', AJOUT: ' (cours ajouté)' }[s.status] ?? ''}`, place: s.room, status: s.status })),
-    ...events.filter((e) => allowed.includes(agendaOf(e)) && (!cls || !e.classes.length || e.classes.includes(cls))).map((e) => ({ id: `e-${e.id}`, agenda: agendaOf(e), date: e.date, start: e.start, end: e.allDay ? e.end : e.end, allDay: !!e.allDay, title: e.title, place: e.place })),
+    // heure réservée au personnel (conseils de classe…) : élèves et parents ne voient que la date
+    ...events.filter((e) => allowed.includes(agendaOf(e)) && (!cls || !e.classes.length || e.classes.includes(cls))).map((e) => { const hide = !staff && e.staffTime; return { id: `e-${e.id}`, agenda: agendaOf(e), date: e.date, start: hide ? undefined : e.start, end: hide ? undefined : e.end, allDay: hide || !!e.allDay, title: e.title, place: e.place }; }),
     ...homework.filter((h) => h.due && h.todo && forCls(h.cls)).map((h) => ({ id: `d-${h.id}`, agenda: 'DEVOIRS', date: h.due, allDay: true, title: `${h.subject} (${h.cls}) : ${h.todo}` })),
   ].sort((a, b) => `${a.date}${a.start ?? '00:00'}`.localeCompare(`${b.date}${b.start ?? '00:00'}`));
 }
