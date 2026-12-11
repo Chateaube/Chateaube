@@ -127,8 +127,9 @@ export default function NotesReceived({ settings, go }) {
         // fiche déjà remplie : on ajoute seulement ce que l'emploi du temps montre en plus (jamais de retrait)
         next = current.map((x) => ({ ...x, classes: [...x.classes] }));
         slots.filter((sl) => sl.teacherId === m.teacher && !/parcours d.?ouverture|vie de classe/i.test(sl.subject)).forEach((sl) => {
-          const ex = next.find((x) => same(x.subject, sl.subject));
-          if (!ex) next.push({ subject: sl.subject, classes: [sl.cls], hours: '' }); else if (!ex.classes.includes(sl.cls)) ex.classes.push(sl.cls);
+          // une spécialité ne vaut qu'en 1re et Terminale générales : un cours de 5e ne s'y rattache pas
+          const ex = next.find((x) => same(x.subject, sl.subject) && subjectForClass(x.subject, sl.cls) === x.subject);
+          if (!ex) next.push({ subject: subjectForClass(sl.subject, sl.cls), classes: [sl.cls], hours: '' }); else if (!ex.classes.includes(sl.cls)) ex.classes.push(sl.cls);
         });
         // enseignement scientifique : classes de l'onglet 3 et partie physique-chimie sans créneau (1re générale)
         m.services.filter((sv) => /enseignement scientifique/i.test(sv.subject)).forEach((sv) => {

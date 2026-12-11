@@ -3,6 +3,7 @@
 // leurs spécialités partent : aucune autre donnée personnelle.
 import { fetchDoc, fetchDocs, saveDoc } from './docs.js';
 import { setRemoteImport, currentStudents } from '../importStore.js';
+import { subjectForClass } from '../rules/timetableImport.js';
 
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -13,7 +14,13 @@ export function buildRoster({ students = [], fiches = {}, teachers = [] }) {
   teachers.forEach((t) => {
     names[t.id] = t.name;
     if (t.first) firsts[t.id] = t.first; // prénom (bulletin)
-    const list = (fiches[t.id]?.services ?? []).filter((s) => s.subject && s.classes?.length).map((s) => ({ subject: s.subject, classes: [...s.classes] }));
+    // une spécialité n'existe qu'en 1re et Terminale générales : ailleurs (5e…), la matière de base (« Physique-Chimie »)
+    const regroup = {};
+    (fiches[t.id]?.services ?? []).filter((s) => s.subject && s.classes?.length).forEach((s) => s.classes.forEach((c) => {
+      const sub = subjectForClass(s.subject, c);
+      const cur = (regroup[sub] ??= []); if (!cur.includes(c)) cur.push(c);
+    }));
+    const list = Object.entries(regroup).map(([subject, classes]) => ({ subject, classes }));
     services[t.id] = list;
     if (!list.length) warnings.push(`${t.name} : aucune matière ni classe sur sa fiche`);
     list.forEach((s) => s.classes.filter((c) => !classes.has(c)).forEach((c) => warnings.push(`${t.name} : la classe « ${c} » n'a aucun élève dans l'import`)));

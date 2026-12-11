@@ -5,6 +5,7 @@
 import { supabase, ONLINE } from './client.js';
 import { siteLocalKeys } from '../site.js';
 import { merge3 } from './shared.js';
+import { fixSpecialtyKeys } from '../rules/carnetSpecialty.js';
 
 const PENDING = (key) => `ent-pending-${key}`;
 const listeners = new Set();
@@ -18,14 +19,14 @@ const emit = (key, s) => { state[key] = s; listeners.forEach((fn) => fn(key, s))
 export async function fetchDoc(key) {
   const { data, error } = await supabase.from('ent_doc').select('value, updated_at').eq('key', key).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { value: data.value, at: data.updated_at } : null;
+  return data ? { value: key.startsWith('carnet:') ? fixSpecialtyKeys(data.value) : data.value, at: data.updated_at } : null;
 }
 
 /** Tous les documents d'un type (Direction, secrétariat : tous les carnets). */
 export async function fetchDocs(kind) {
   const { data, error } = await supabase.from('ent_doc').select('key, owner, value, updated_at').eq('kind', kind);
   if (error) throw new Error(error.message);
-  return data ?? [];
+  return kind === 'CARNET' ? (data ?? []).map((d) => ({ ...d, value: fixSpecialtyKeys(d.value) })) : data ?? [];
 }
 
 /** Écriture gardée en attente sur l'appareil (si elle n'est pas encore confirmée). */

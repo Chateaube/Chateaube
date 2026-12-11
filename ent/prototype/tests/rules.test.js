@@ -1139,6 +1139,19 @@ test('passeport : 3 retards = une colle, ardoise remise à zéro chaque trimestr
   assert.equal(done.toGive.length, 0);
 });
 
+test('spécialité seulement en 1re et Terminale générales : liste des classes et notes reprises', async () => {
+  const { buildRoster } = await import('../src/online/roster.js');
+  const { fixSpecialtyKeys } = await import('../src/rules/carnetSpecialty.js');
+  const r = buildRoster({ students: [{ cls: '5e', lastName: 'A', firstName: 'B' }, { cls: 'Terminale Générale', lastName: 'C', firstName: 'D' }],
+    fiches: { t: { services: [{ subject: 'Spécialité Physique-Chimie', classes: ['5e', 'Terminale Générale'] }, { subject: 'Physique-Chimie', classes: ['4e'] }] } }, teachers: [{ id: 't', name: 'M. X' }] });
+  assert.equal(r.services.t.length, 2);
+  assert.ok(r.services.t.some((s) => s.subject === 'Physique-Chimie' && s.classes.includes('5e')));
+  assert.ok(!r.services.t.some((s) => s.subject.startsWith('Spécialité') && s.classes.includes('5e')));
+  const c = fixSpecialtyKeys({ evaluations: { '5e|Spécialité Physique-Chimie': [{ id: 'e1' }], 'Terminale Générale|Spécialité Physique-Chimie': [{ id: 'e2' }] }, flags: { '5e|Spécialité Physique-Chimie:A B': { ids: ['X'] } } });
+  assert.deepEqual(Object.keys(c.evaluations).sort(), ['5e|Physique-Chimie', 'Terminale Générale|Spécialité Physique-Chimie']);
+  assert.ok(c.flags['5e|Physique-Chimie:A B']);
+});
+
 test('emploi du temps : matière du cours à une heure donnée', async () => {
   const { subjectAt } = await import('../src/rules/studentLife.js');
   const tt = [{ cls: '4e', weekday: 3, start: '14:00', end: '15:00', subject: 'Chinois' }, { cls: '4e', weekday: 3, start: '15:00', end: '16:00', subject: 'Maths' }];
