@@ -320,11 +320,13 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
 }
 
 /** Grille imprimée pour les professeurs au conseil (paysage, en couleurs) : matières comptées dans la moyenne
- *  générale, moyenne générale, évolution, absences et retards, et une colonne vide pour la décision du conseil.
+ *  générale, moyenne générale, évolution, absences et retards,, et les matières hors moyenne (arts plastiques, musique…) marquées *.
  *  Sans orientation, vie scolaire détaillée ni appréciations (elles restent dans le livret de la Direction). */
 export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalStats, prev = null, printName = (n) => n }) {
   const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
-  const counted = subjects.filter(inGeneral);
+  // matières notées : celles de la moyenne générale, puis celles hors moyenne (arts plastiques, musique, CHN…) marquées *
+  // (vie de classe et parcours d'ouverture : appréciation seulement, pas de colonne)
+  const counted = [...subjects.filter(inGeneral), ...subjects.filter((x) => !inGeneral(x) && !/vie de classe|parcours d.?ouverture/i.test(x))];
   // Terminale : à côté de chaque matière, la note officielle de l'épreuve de 1re de la même matière (pas les autres),
   // avec son coefficient de 1re ; sous la matière, le coefficient attendu en Terminale
   const isTle = /^(Terminale|Tle)/i.test(cls);
@@ -344,8 +346,8 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
       </div>
       <div style={{ ...BOX, overflow: 'hidden' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
-          <tr style={{ background: P_BLUE[1], color: ACCENT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: HAIR }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: HAIR, ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : {}) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : shortLabel(c.sub)}</th>)}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.', 'Décision du conseil'].map((h) => <th key={h} style={{ ...td, borderColor: HAIR }}>{h}</th>)}</tr>
-          {coefs.some((c) => c != null) && <CoefRow coefs={coefs} fontSize={9} lead={1} tail={3 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
+          <tr style={{ background: P_BLUE[1], color: ACCENT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: HAIR }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: HAIR, ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : {}) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs.', 'Ret.'].map((h) => <th key={h} style={{ ...td, borderColor: HAIR }}>{h}</th>)}</tr>
+          {coefs.some((c) => c != null) && <CoefRow coefs={coefs} fontSize={9} lead={1} tail={2 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
         </thead>
         <tbody>
           {rows.map((r, i) => {
@@ -361,14 +363,13 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
                 {prev && <td style={td}>{p?.general != null && r.general != null && <span style={pill(r.general - p.general >= 0.5 ? P_GREEN : r.general - p.general <= -0.5 ? P_RED : P_GREY, { fontWeight: 600 })}>{arrow(r.general, p?.general)} {diff(r.general, p?.general)}</span>}</td>}
                 <td style={td}>{(a.justified + a.unjustified) || ''}</td>
                 <td style={td}>{a.late || ''}</td>
-                <td style={{ ...td, width: '22%' }} />
               </tr>
             );
           })}
-          <tr style={{ background: P_BLUE[1], fontWeight: 700 }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{cols.map((c) => <td key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={c.p ? { ...td, ...FIRST } : td}>{c.p ? '' : fmtAvg(classAvg[c.sub].avg)}</td>)}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /><td style={td} /></tr>
+          <tr style={{ background: P_BLUE[1], fontWeight: 700 }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{cols.map((c) => <td key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={c.p ? { ...td, ...FIRST } : td}>{c.p ? '' : fmtAvg(classAvg[c.sub].avg)}</td>)}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /></tr>
         </tbody>
       </table></div>
-      <p style={{ marginTop: 4, fontSize: 8, color: '#475569' }}>Pastille rose : sous 10 · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · Abs. : demi-journées d'absence{firstParts.length > 0 && cols.some((c) => c.p) ? ' · colonnes « bac 1re » : note officielle de l\'épreuve passée en 1re dans la matière, avec son coefficient de 1re ; sous chaque matière, le coefficient attendu en Terminale' : ''} · Document interne au conseil de classe.</p>
+      <p style={{ marginTop: 4, fontSize: 8, color: '#475569' }}>Pastille rose : sous 10 · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. : demi-journées d'absence{firstParts.length > 0 && cols.some((c) => c.p) ? ' · colonnes « bac 1re » : note officielle de l\'épreuve passée en 1re dans la matière, avec son coefficient de 1re ; sous chaque matière, le coefficient attendu en Terminale' : ''} · Document interne au conseil de classe.</p>
     </div></div>
   );
 }
