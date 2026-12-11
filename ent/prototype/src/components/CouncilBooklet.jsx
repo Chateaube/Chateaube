@@ -377,7 +377,13 @@ export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, general
  *  générale, moyenne générale, évolution, absences et retards,, et les matières hors moyenne (arts plastiques, musique…) marquées *.
  *  Sans orientation, vie scolaire détaillée ni appréciations (elles restent dans le livret de la Direction). */
 export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalStats, prev = null, printName = (n) => n, vdcOf = null }) {
-  const td = { ...TD, border: '1px solid #555' };
+  // lisible : police simple, taille selon le nombre d'élèves, lignes qui remplissent la page ;
+  // à droite, une colonne sans cadre pour les notes personnelles du professeur
+  const n = rows.length;
+  const FS = n <= 14 ? 12 : n <= 19 ? 11 : n <= 25 ? 10 : 9;
+  const ROW = Math.max(15, Math.min(34, Math.floor(430 / (n + 2))));
+  const td = { ...TD, border: '1px solid #555', padding: '2px 4px' };
+  const free = { width: '12%', border: 0, background: '#fff' };
   const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
   // matières notées : celles de la moyenne générale, puis celles hors moyenne (arts plastiques, musique, CHN…) marquées *
   // (vie de classe et parcours d'ouverture : appréciation seulement, pas de colonne)
@@ -399,20 +405,20 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   const coefs = cols.map((c) => (c.p ? `1re : ${c.p.coef}` : bacCoefFor(cls, c.sub)));
   const FIRST = { background: '#f7f7f7', ...EXACT };
   return (
-    <div className="council-print hidden"><div style={{ ...PRINT, fontSize: 9 }}>
+    <div className="council-print hidden"><div style={{ ...PRINT, fontSize: FS }}>
       <div style={{ border: '1.5px solid #000', color: '#000', padding: '6px 12px', borderRadius: 10, marginBottom: 6, ...EXACT, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <b style={{ fontSize: 15 }}>Conseil de classe · {cls}</b><span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe {fmtAvg(generalStats.avg)}</span>
+        <b style={{ fontSize: FS + 6 }}>Conseil de classe · {cls}</b><span>{termLabel}{t.council ? ` · ${t.council}` : ''} · {rows.length} élèves · moyenne de la classe {fmtAvg(generalStats.avg)}</span>
       </div>
-      <div style={{ ...BOX, overflow: 'hidden' }}><table style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <div><table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
-          <tr style={{ background: '#f1f1f1', color: '#000', ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : {}) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}</tr>
-          {coefs.some((c) => c != null) && <CoefRow coefs={vdc ? [...coefs, null] : coefs} fontSize={9} lead={1} tail={4 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
+          <tr style={{ background: '#f1f1f1', color: '#000', ...EXACT }}>{['N°', 'Élève'].map((h) => <th key={h} style={{ ...td, borderColor: '#555' }}>{h}</th>)}{cols.map((c) => <th key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={{ ...td, borderColor: '#555', ...(c.p ? { ...FIRST, fontWeight: 400, fontStyle: 'italic', fontSize: '0.9em' } : {}) }}>{c.p ? <>{FIRST_SHORT[c.p.id] ?? shortLabel(c.p.subject)}<br />bac 1re</> : `${shortLabel(c.sub)}${inGeneral(c.sub) ? '' : '*'}`}</th>)}{vdc && <th style={{ ...td, borderColor: '#555' }}>VdC*</th>}{['Moy. G.', ...(prev ? ['Évol.'] : []), 'Abs. J', 'Abs. NJ', 'Ret.', 'Remarques des professeurs'].map((h) => <th key={h} style={{ ...td, borderColor: '#555', ...(h.startsWith('Remarques') ? { width: '22%' } : {}) }}>{h}</th>)}<th style={free} /></tr>
+          {coefs.some((c) => c != null) && <CoefRow coefs={vdc ? [...coefs, null] : coefs} fontSize={FS} lead={1} tail={5 + (prev ? 1 : 0)} label={isTle ? 'coef. Tle (bac 1re)' : 'coef. bac'} />}
         </thead>
         <tbody>
           {rows.map((r, i) => {
             const a = life(r.name); const p = prev?.[r.name]; const off = isTle ? officialOf(r.name) : null;
             return (
-              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', height: 20 }}>
+              <tr key={r.name} style={{ background: r.general != null && r.general < 10 ? '#fcf4f3' : '#fff', height: ROW }}>
                 <td style={td}>{i + 1}</td>
                 <td style={{ ...td, textAlign: 'left', whiteSpace: 'nowrap', fontWeight: 600 }}>{printName(r.name)}{delegateOf(r.name) && <span style={{ fontWeight: 400, fontStyle: 'italic', color: '#000' }}> · {delegateOf(r.name)}</span>}</td>
                 {cols.map((c) => { if (!c.p) return <td key={c.sub} style={td}>{r.avgs[c.sub] === undefined ? '' : <Mark v={r.avgs[c.sub]} />}</td>;
@@ -424,19 +430,20 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
                 <td style={td}>{a.justified || ''}</td>
                 <td style={td}>{a.unjustified || ''}</td>
                 <td style={td}>{a.late || ''}</td>
-                <td style={{ ...td, textAlign: 'left', fontSize: 8 }}>{(() => {
+                <td style={{ ...td, textAlign: 'left', fontSize: FS - 1, lineHeight: 1.25 }}>{(() => {
                   // sans dire qui l'a écrit : ni matière ni professeur
                   const n = r.flags.filter((f) => f.flag).reduce((o, f) => ({ ...o, [f.flag]: (o[f.flag] ?? 0) + 1 }), {});
                   const notes = [...new Set(r.flags.filter((f) => !f.flag && f.note).map((f) => f.note.trim()))];
                   return <>{Object.entries(n).map(([id, k]) => <span key={id} style={pill(FLAG[id]?.tone === 'red' ? P_RED : FLAG[id]?.tone === 'green' ? P_GREEN : P_AMBER, { fontWeight: 600, marginRight: 3 })}>{FLAG_SHORT[id] ?? FLAG[id]?.label ?? id}{k > 1 ? ` ×${k}` : ''}</span>)}{notes.join(' / ')}</>;
                 })()}</td>
+                <td style={free} />
               </tr>
             );
           })}
-          <tr style={{ background: '#f1f1f1', fontWeight: 700, ...EXACT }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{cols.map((c) => <td key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={c.p ? { ...td, ...FIRST } : td}>{c.p ? '' : fmtAvg(classAvg[c.sub].avg)}</td>)}{vdc && <td style={td}>{fmtAvg(vdcClass)}</td>}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /><td style={td} /><td style={td} /></tr>
+          <tr style={{ background: '#f1f1f1', fontWeight: 700, ...EXACT }}><td style={td} /><td style={{ ...td, textAlign: 'left' }}>Moyenne de classe</td>{cols.map((c) => <td key={c.p ? `${c.sub}|${c.p.id}` : c.sub} style={c.p ? { ...td, ...FIRST } : td}>{c.p ? '' : fmtAvg(classAvg[c.sub].avg)}</td>)}{vdc && <td style={td}>{fmtAvg(vdcClass)}</td>}<td style={td}>{fmtAvg(generalStats.avg)}</td>{prev && <td style={td} />}<td style={td} /><td style={td} /><td style={td} /><td style={td} /><td style={free} /></tr>
         </tbody>
       </table></div>
-      <p style={{ marginTop: 4, fontSize: 8, color: '#000' }}>Pastille rose : sous 10 · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. J / NJ : demi-journées d'absence justifiées / non justifiées · absences et retards provisoires (comptage en cours){firstParts.length > 0 && cols.some((c) => c.p) ? ' · colonnes « bac 1re » : note officielle de l\'épreuve passée en 1re dans la matière, avec son coefficient de 1re ; sous chaque matière, le coefficient attendu en Terminale' : ''} · remarques sans le nom de la matière ni du professeur · Document interne au conseil de classe.</p>
+      <p style={{ marginTop: 4, fontSize: FS - 2, color: '#000' }}>Pastille rose : sous 10 · pastille verte : 14 et plus · ligne rosée : moyenne générale sous 10 · * hors moyenne générale · Abs. J / NJ : demi-journées d'absence justifiées / non justifiées · absences et retards provisoires (comptage en cours){firstParts.length > 0 && cols.some((c) => c.p) ? ' · colonnes « bac 1re » : note officielle de l\'épreuve passée en 1re dans la matière, avec son coefficient de 1re ; sous chaque matière, le coefficient attendu en Terminale' : ''} · remarques sans le nom de la matière ni du professeur · Document interne au conseil de classe.</p>
     </div></div>
   );
 }
