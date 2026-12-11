@@ -512,11 +512,18 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         ) : evaluations.length > 0 && (
           <>
             <Button className="mt-4 w-full" disabled={!check.ok || partsBlock || adjErrors.length > 0 || !competencies.length || dispOutsideEps > 0} onClick={() => setValidated(true)}>Valider les notes du trimestre</Button>
+            {(() => {
+              // ce qui empêche de valider, dit en clair sous le bouton
+              const why = [check.missing > 0 && `${evaluations.length + other} évaluation(s) sur ${min} demandées`, check.pending.length > 0 && `${check.pending.length} saisie(s) à corriger`,
+                check.empty.length > 0 && `${check.empty.length} case(s) vide(s)`, !competencies.length && 'aucune compétence pour le bulletin (onglet « Compétences du bulletin »)',
+                partsBlock && 'parties ou compétences de chaque partie manquantes', adjErrors.length > 0 && 'bonus / malus à corriger', dispOutsideEps > 0 && '« DISP » ou « INAP » hors EPS'].filter(Boolean);
+              return why.length > 0 && <p className="mt-2 text-xs text-amber-800">Validation impossible pour l'instant : {why.join(' ; ')}.</p>;
+            })()}
             {/* Direction (carnet ouvert depuis Notes reçues) : valider malgré un nombre de notes insuffisant
                 (matière commencée en cours de trimestre, par exemple) ; le conseil voit le nombre de notes */}
-            {!teacherView && (check.missing > 0 || partsBlock) && !check.pending.length && !check.empty.length && !adjErrors.length && !dispOutsideEps && (
-              <Button variant="secondary" className="mt-2 w-full" onClick={async () => { if (await askConfirm(`Valider avec ${evaluations.length + other} note(s) au lieu de ${min} ? Le conseil de classe verra le nombre de notes.`, { okLabel: 'Valider quand même' })) setValidated(true); }}>
-                Valider quand même (Direction) — moins de notes que le minimum</Button>
+            {!teacherView && (check.missing > 0 || partsBlock || !competencies.length) && !check.pending.length && !check.empty.length && !adjErrors.length && !dispOutsideEps && (
+              <Button variant="secondary" className="mt-2 w-full" onClick={async () => { if (await askConfirm(check.missing > 0 ? `Valider avec ${evaluations.length + other} note(s) au lieu de ${min} ? Le conseil de classe verra le nombre de notes.` : 'Valider sans tout ce qui est demandé (compétences ou parties) ? Le bulletin n\'affichera pas de compétence pour cette matière.', { okLabel: 'Valider quand même' })) setValidated(true); }}>
+                Valider quand même (Direction)</Button>
             )}
           </>
         )}
