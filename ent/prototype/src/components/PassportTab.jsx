@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
-import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
+import { NEW_STUDENTS, CLASSES, classOf } from '../data/schoollife.js';
 import { latesForColles } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel } from '../rules/discipline.js';
@@ -74,6 +74,17 @@ export default function PassportTab({ role, toast }) {
     if (isTeacher) { toast(`Oubli noté pour ${sn(student)} : la vie scolaire et la Direction le reçoivent.`); return; }
     toast(`Oubli noté pour ${sn(student)}. ${due ? (isTeacher ? 'Une heure de colle est due ; la CPE en fixe la date.' : 'Une heure de colle est à donner.') : carnet ? `Pas encore de colle : nouvel élève, colle au ${carnetPerColle(true)}e oubli du carnet.` : 'Pas de colle demandée.'}`);
   };
+  // toute l'école : colles à donner, données en un clic (créneau proposé), une ou toutes celles de la liste
+  const giveMany = (items) => {
+    let colles = data.colles; const stamp = Date.now();
+    items.forEach(({ student: s, g, hours }, k) => {
+      const when = nextColleSlot(s, colles, hours, TODAY) ?? '';
+      colles = [...colles, { id: `c${stamp}${k}`, student: s, date: TODAY, status: 'A_FAIRE', by, kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours, when }];
+      logActivity({ who: by, role, kind: 'COLLE', student: s, text: `Colle de ${hours} h : ${g.reason}` });
+    });
+    update({ ...data, colles });
+    toast(items.length === 1 ? `Colle de ${items[0].hours} h pour ${sn(items[0].student)} ; ${familiesTold()}.` : `${items.length} colles données ; ${familiesTold()}.`);
+  };
   const give = (entry) => {
     const e = colleErrors({ ...entry, student, colles: data.colles });
     setErr(e); if (e.length) return;
@@ -106,6 +117,7 @@ export default function PassportTab({ role, toast }) {
     );
   }
   return (
+    <div className="space-y-5">
     <div className="grid gap-5 xl:grid-cols-[1fr_400px] xl:items-start">
       <Card title="Passeport de vie scolaire" subtitle={`Carnet de liaison oublié = 1 h de colle (nouvel élève : 2 oublis) · autres oublis : colle si demandée · ${LATES_PER_COLLE} retards = une colle de 1 ou 2 h`}>
         <ClassStudentPicker value={student} onChange={setStudent} />
@@ -178,6 +190,44 @@ export default function PassportTab({ role, toast }) {
         )}
       </div>
     </div>
+    <ColleQueue data={data} onGive={giveMany} onOpen={setStudent} />
+    </div>
+  );
+}
+
+/** Colles à donner de toute l'école, filtrées par classe : un clic donne la colle au prochain créneau libre. */
+function ColleQueue({ data, onGive, onOpen }) {
+  const [cls, setCls] = useState('');
+  const classes = Object.keys(CLASSES);
+  const rows = useMemo(() => {
+    const lates = latesForColles();
+    const profiles = new Map(loadProfiles().map((x) => [`${x.lastName} ${x.firstName}`, x]));
+    const isNew = (s) => { const e = profiles.get(s)?.enteredOn; const k = e ? seniority(e) : null; return k ? k.isNew : NEW_STUDENTS.includes(s); };
+    return classes.flatMap((c) => (CLASSES[c] ?? []).flatMap((s) => passport(s, { attendance: lates, ...data }, { isNew: isNew(s), today: TODAY }).toGive.map((g) => ({ student: s, cls: c, g }))));
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = cls ? rows.filter((r) => r.cls === cls) : rows;
+  const count = (c) => rows.filter((r) => r.cls === c).length;
+  return (
+    <Card title={`Colles à donner${rows.length ? ` (${rows.length})` : ''}`} subtitle={`Toute l'école · un clic donne la colle au prochain créneau libre (${colleSlotsLabel()})`}>
+      <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+        <button type="button" onClick={() => setCls('')} className={`rounded-full px-2.5 py-1 ${!cls ? 'bg-navy-900 text-white' : 'bg-slate-100'}`}>Toutes ({rows.length})</button>
+        {classes.filter(count).map((c) => <button key={c} type="button" onClick={() => setCls(c)} className={`rounded-full px-2.5 py-1 ${cls === c ? 'bg-navy-900 text-white' : 'bg-slate-100'}`}>{c} ({count(c)})</button>)}
+      </div>
+      {shown.length === 0 ? <p className="text-sm text-slate-500">Aucune colle à donner{cls ? ` en ${cls}` : ''}.</p> : (
+        <>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {shown.map((r, i) => (
+              <li key={`${r.student}-${i}`} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="min-w-0 flex-1"><button type="button" onClick={() => onOpen(r.student)} className="font-medium text-navy-900 hover:underline">{sn(r.student)}</button> <span className="text-xs text-slate-500">{r.cls}</span>
+                  <span className="block text-xs text-slate-600">{r.g.reason}</span></span>
+                {r.g.choices.map((h) => <Button key={h} variant={h === r.g.hours ? 'primary' : 'secondary'} className="!py-1 text-xs" onClick={() => onGive([{ student: r.student, g: r.g, hours: h }])}>Donner {h} h</Button>)}
+              </li>
+            ))}
+          </ul>
+          {shown.length > 1 && <div className="mt-3"><Button variant="secondary" className="text-xs" onClick={() => onGive(shown.map((r) => ({ student: r.student, g: r.g, hours: r.g.hours })))}>Tout donner{cls ? ` en ${cls}` : ''} ({shown.length}, 1 h chacune)</Button></div>}
+        </>
+      )}
+    </Card>
   );
 }
 
