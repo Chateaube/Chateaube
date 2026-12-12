@@ -3139,3 +3139,11 @@ test('Terminale STMG : « Droit » rejoint « Droit et économie »', async () =
   const c = fixSpecialtyKeys({ evaluations: { 'Terminale STMG|Droit': [{ id: 'd1' }], 'Terminale STMG|Économie': [{ id: 'e1', part: 'ECO' }] } });
   assert.deepEqual(c.evaluations['Terminale STMG|Économie'], [{ id: 'e1', part: 'ECO' }, { id: 'd1', part: 'DROIT' }]);
 });
+
+test('Abréviations droit / économie : séparées en 1re STMG, réunies en Terminale STMG', async () => {
+  const { shortLabel } = await import('../src/rules/onlineCouncil.js');
+  assert.equal(shortLabel('Droit', '1re STMG'), 'DRT');
+  assert.equal(shortLabel('Économie', '1re STMG'), 'ECO');
+  assert.equal(shortLabel('Économie', 'Terminale STMG'), 'DRT - ECO');
+  assert.equal(shortLabel('Droit et économie', 'Terminale STMG'), 'DRT - ECO');
+});

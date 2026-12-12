@@ -144,7 +144,7 @@ export default function OnlineCouncil({ settings, role, go }) {
             <thead>
               <tr className="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
                 <th className="sticky left-0 z-10 bg-slate-50 px-4 py-2 text-left font-medium">Élève</th>
-                {subjects.map((s) => <th key={s} className="px-1.5 py-2 text-center font-medium" title={s}>{shortLabel(s)}</th>)}
+                {subjects.map((s) => <th key={s} className="px-1.5 py-2 text-center font-medium" title={s}>{shortLabel(s, cls)}</th>)}
                 <th className="px-2 py-2 text-center font-semibold text-navy-900">Moy. G.</th>
                 <th className="px-2 py-2 text-left font-medium">Avis des enseignants</th>
                 <th className="px-3 py-2 text-left font-medium">Décision</th>

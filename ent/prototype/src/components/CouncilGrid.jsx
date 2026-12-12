@@ -23,7 +23,7 @@ import { studentLabel as sn } from '../studentNames.js';
 
 const FLAG = Object.fromEntries(COUNCIL_FLAGS.map((f) => [f.id, f]));
 const DECISION = Object.fromEntries(COUNCIL_DECISIONS.map((d) => [d.id, d]));
-const SHORT = { FR: 'FRS', MATHS: 'MATHS', HG: 'H-G', LVA: 'ANG', LVB: 'ESPA', EPS: 'EPS', EMC: 'EMC', MGT: 'MNGT', SGN: 'SGN', DROIT: 'DRT - ECO', ECO: 'DRT - ECO', VDC: 'VdC' };
+const SHORT = { FR: 'FRS', MATHS: 'MATHS', HG: 'H-G', LVA: 'ANG', LVB: 'ESPA', EPS: 'EPS', EMC: 'EMC', MGT: 'MNGT', SGN: 'SGN', DROIT: 'DRT', ECO: 'ECO', VDC: 'VdC' };
 // Avancement des saisies par matière (démo)
 const ENTRY_STATUS = { LVB: 'En cours (3 / 4 notes)', MUS: 'En cours (2 / 4 notes)' };
 const tone = (v) => (v === null ? 'text-slate-400' : v < 10 ? 'text-red-700' : v >= 14 ? 'text-emerald-700' : 'text-slate-800');

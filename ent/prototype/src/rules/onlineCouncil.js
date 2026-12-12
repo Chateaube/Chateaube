@@ -60,10 +60,15 @@ export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjec
 }
 
 /** Abréviation d'une matière pour l'en-tête de la grille. */
-export function shortLabel(label) {
+export function shortLabel(label, cls) {
   const l = String(label ?? '');
   // spécialités de la voie générale : « Spécialité Mathématiques » → « Spé MATHS »
-  if (/^sp[ée]cialit[ée]\s+/i.test(l)) return `Spé ${shortLabel(l.replace(/^sp[ée]cialit[ée]\s+/i, ''))}`;
+  if (/^sp[ée]cialit[ée]\s+/i.test(l)) return `Spé ${shortLabel(l.replace(/^sp[ée]cialit[ée]\s+/i, ''), cls)}`;
+  // droit et économie : deux matières en 1re STMG (DRT, ECO), une seule en Terminale STMG (« Économie » dans l'ENT : DRT - ECO)
+  const f = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const tle = /^(terminale|tle)/i.test(String(cls ?? ''));
+  if (f === 'droit') return tle ? 'DRT - ECO' : 'DRT';
+  if (/^(economie|eco)$/.test(f)) return cls && !tle ? 'ECO' : 'DRT - ECO';
   // abréviations choisies par la Direction (décembre 2026)
   const known = [[/^fran/i, 'FRS'], [/^math/i, 'MATHS'], [/histoire/i, 'H-G'], [/anglais/i, 'ANG'], [/espagnol/i, 'ESPA'], [/mandarin|chinois|\blv3\b/i, 'CHN'],
     [/^eps$|physique et sportive/i, 'EPS'], [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'PHILO'],

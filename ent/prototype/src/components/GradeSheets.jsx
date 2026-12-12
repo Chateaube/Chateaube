@@ -25,7 +25,7 @@ import { printOnly } from '../print.js';
 // vers Excel (toutes les données : élèves, repères de classe, professeurs).
 
 const EDITED = todayFr();
-export const SHORT = { FR: 'FRS', MATHS: 'MATHS', HG: 'H-G', LVA: 'ANG', LVB: 'ESPA', EPS: 'EPS', EMC: 'EMC', MGT: 'MNGT', SGN: 'SGN', DROIT: 'DRT - ECO', ECO: 'DRT - ECO', VDC: 'VdC',
+export const SHORT = { FR: 'FRS', MATHS: 'MATHS', HG: 'H-G', LVA: 'ANG', LVB: 'ESPA', EPS: 'EPS', EMC: 'EMC', MGT: 'MNGT', SGN: 'SGN', DROIT: 'DRT', ECO: 'ECO', VDC: 'VdC',
   PHILO: 'PHILO', ANG: 'ANG', ESP: 'ESPA', SPE_MATHS: 'Spé MATHS', SPE_PC: 'Spé PC', SPE_SVT: 'Spé SVT', ES: 'ES' };
 const tone = (v) => (v === null || v === undefined ? 'text-slate-400' : v < 10 ? 'text-red-700' : '');
 
@@ -174,7 +174,7 @@ function OnlineGradeSheets({ settings }) {
   if (!data) return <Card title="Grilles de notes"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
   if (!data.roster || !cls) return <Card title="Grilles de notes"><p className="text-sm text-slate-700">Les classes n'ont pas encore été envoyées aux professeurs (Notes reçues › Envoyer les classes).</p></Card>;
   const classes = rosterClasses(data.roster);
-  const subjects = council.subjects.map((label) => ({ id: label, label, short: shortLabel(label), inAverage: inGeneral(label), coef: 1 }));
+  const subjects = council.subjects.map((label) => ({ id: label, label, short: shortLabel(label, cls), inAverage: inGeneral(label), coef: 1 }));
   const sheetAll = averagesSheet({ subjects, rows: council.rows.map((r) => ({ name: r.name, avgs: r.avgs })) });
   // détail : une grille par professeur et par matière de la classe, avec ses devoirs
   const details = Object.keys(data.roster.services ?? {}).flatMap((tid) => servicesFor(data.roster, tid).filter((sv) => sv.cls === cls).map((sv) => {
