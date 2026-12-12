@@ -27,7 +27,7 @@ export default function StudentList({ role, onOpen, embedded = false, rowAction 
   const [order, setOrder] = useState(() => { try { return localStorage.getItem('ent-ordre-eleves') || 'ALPHA'; } catch { return 'ALPHA'; } });
   const gone = profiles.filter((p) => !p.deleted && (p.leftOn || p.duplicateOf)).length;
   const list = useMemo(() => { const l = filterStudents(profiles.filter((p) => !p.deleted && (showGone || !(p.leftOn || p.duplicateOf))), { cls, query }); return order === 'NUM' ? byNumber(l) : l; }, [profiles, cls, query, showGone, order]);
-  const title = `Liste des élèves${cls ? ` — ${cls}` : ''} · 2026-2027 · Chateaubriand ${brand().city}`;
+  const title = `Liste des élèves${cls ? ` — ${cls}` : ''} · 2026-2027 · Lycée Chateaubriand ${brand().city}`;
   // CPE : consultation seulement (appeler une famille), sans impression ni export
   const readOnly = role === 'VIE_SCOLAIRE';
   const canCodes = !readOnly;
