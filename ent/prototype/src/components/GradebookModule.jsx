@@ -915,9 +915,15 @@ export default function GradebookModule({ settings, go, role }) {
     </div>
   );
   const appOnly = service.mode === 'APPRECIATION_SEULE';
-  // même matière, même année (Tle STMG et Tle Générale, 1re STMG et 1re Générale) : mêmes compétences
+  // même matière, même année (Tle STMG et Tle Générale, 1re STMG et 1re Générale) : partage des compétences possible
+  // seulement pour un programme commun aux deux séries (français, philosophie, histoire-géographie, langues, EPS, EMC) ;
+  // jamais pour les mathématiques ni les spécialités (programmes différents). Partage décoché par défaut : le
+  // professeur le coche lui-même, sinon chaque classe garde ses propres compétences.
   const yearOf = (cls) => levelOf(cls).split(' ')[0];
-  const siblings = SERVICES.filter((x) => x.id !== service.id && x.subject === service.subject && yearOf(x.cls) === yearOf(service.cls));
+  const COMMON = /^(fran|philo|hist|hg|lv|lang|angl|espa|allem|chin|eps|educ|emc|enseignement moral)/i;
+  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const siblings = COMMON.test(fold(service.subject)) ? SERVICES.filter((x) => x.id !== service.id && x.subject === service.subject && yearOf(x.cls) === yearOf(service.cls)) : [];
+  const isLinked = unlinked[serviceId] === false;
   // matière partagée dont l'appréciation est écrite par l'autre professeur : pas d'étape « Appréciations »
   const noApp = Boolean(service.noAppreciation);
   const currentStep = appOnly ? 'appreciations' : noApp && step === 'appreciations' ? 'notes' : step;
@@ -1038,9 +1044,9 @@ export default function GradebookModule({ settings, go, role }) {
             : <AppreciationsStep {...props} go={go} comments={tComments} setComments={setTComments} flags={tFlags} setFlags={setTFlags} />}
         </>)}
         {currentStep === 'competences' && <CompetenciesStep service={service} settings={settings} evaluations={props.evaluations} mine={tComps[serviceId] ?? []}
-          siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={!unlinked[serviceId]}
+          siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={isLinked}
           setLinked={(on) => setUnlinked({ ...unlinked, [serviceId]: !on })}
-          setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(unlinked[serviceId] ? {} : Object.fromEntries(siblings.map((x) => [x.id, v]))) })} />}
+          setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(isLinked ? Object.fromEntries(siblings.map((x) => [x.id, v])) : {}) })} />}
       </>)}
       {!appOnly && !NOUVEAU && (
         <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="tablist">
@@ -1054,9 +1060,9 @@ export default function GradebookModule({ settings, go, role }) {
       )}
       {!(NOUVEAU && !appOnly) && currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} comments={tComments} setComments={setTComments} />}
       {!(NOUVEAU && !appOnly) && currentStep === 'competences' && <CompetenciesStep service={service} settings={settings} evaluations={props.evaluations} mine={tComps[serviceId] ?? []}
-        siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={!unlinked[serviceId]}
+        siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={isLinked}
         setLinked={(on) => setUnlinked({ ...unlinked, [serviceId]: !on })}
-        setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(unlinked[serviceId] ? {} : Object.fromEntries(siblings.map((x) => [x.id, v]))) })} />}
+        setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(isLinked ? Object.fromEntries(siblings.map((x) => [x.id, v])) : {}) })} />}
       {!(NOUVEAU && !appOnly) && currentStep === 'appreciations' && <AppreciationsStep {...props} go={go} comments={tComments} setComments={setTComments} flags={tFlags} setFlags={setTFlags} />}
       </fieldset>
     </div>
