@@ -63,7 +63,7 @@ function Transcript({ session, student, extra, official, situation = 'NORMAL' })
   return (
     <div className="mx-auto mb-6 w-full max-w-[760px] bg-white p-8 text-[11px] text-black shadow-soft print:mb-0 print:shadow-none" style={{ breakAfter: 'page', fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex items-start justify-between gap-6">
-        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city}`} className="w-[200px]" />
+        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city}`} style={{ width: 200 * brand().logoScale }} />
         <div className="text-right">
           <p className="text-[15px] font-bold uppercase tracking-wide">Relevé de notes</p>
           <p className="font-semibold">{exam.official}</p>
