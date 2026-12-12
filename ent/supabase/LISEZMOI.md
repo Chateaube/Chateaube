@@ -92,7 +92,7 @@ calendrier Parcoursup. Les notes s'ouvrent le 17 décembre ; les autres rubrique
    Examens blancs (saisie des notes de leurs matières), Grilles de notes, Vie de l'école (lecture).
 
 ## 12. Mise à jour 9 — ouverture de Tana (une seule fois)
-1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles).
+1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles, ou 25 si les mises à jour 12 et 13 sont déjà installées).
 2. Fonction des comptes : remplacer son code par `functions/comptes/index.ts` (Edge Functions › la fonction
    des comptes › Code → coller → Deploy). Elle range chaque nouveau compte sur son site.
 3. Effet : la Direction (Mme Ratsimbazafy, Mme Lo) voit les deux sites, avec le sélecteur Tamatave / Tana en haut ;

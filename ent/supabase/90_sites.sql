@@ -58,5 +58,5 @@ CREATE POLICY doc_tana_equipe ON ent_doc FOR ALL TO authenticated
   USING (kind = 'PARTAGE' AND key LIKE 'partage:TANA:%' AND key NOT LIKE 'partage:TANA:gestion:%' AND ent_has_role_at('TANA', 'DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'))
   WITH CHECK (kind = 'PARTAGE' AND key LIKE 'partage:TANA:%' AND key NOT LIKE 'partage:TANA:gestion:%' AND ent_has_role_at('TANA', 'DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'));
 
--- Vérification : 21 règles ; la Direction a les deux sites
+-- Vérification : 21 règles (25 si les mises à jour 12 et 13 sont déjà installées) ; la Direction a les deux sites
 SELECT count(*) AS regles FROM pg_policies WHERE tablename = 'ent_doc';
