@@ -150,3 +150,9 @@ Le serveur refuse désormais, pour les rubriques partagées : une liste remplac�
 2. À partir du 2e trimestre, chaque devoir validé par un professeur part sur le compte des élèves concernés,
    même si les autres matières ne sont pas encore validées. Le professeur n'écrit que sa matière, dans ses classes.
 
+
+## 21. Mise à jour 18 — vues protégées (une seule fois, après la 17)
+1. SQL Editor › New query → coller `180_vues_protegees.sql` → Run. En bas : `vues_non_protegees` = **0**, et la liste doit finir par 180.
+2. Corrige l'alerte « Security Definer View » du Security Advisor (v_published_grades et les autres vues) : chaque vue
+   lit désormais avec les droits de la personne connectée. Avant, n'importe quel compte connecté pouvait les lire
+   par l'API. L'application ne se sert d'aucune de ces vues : rien ne change pour les utilisateurs.
