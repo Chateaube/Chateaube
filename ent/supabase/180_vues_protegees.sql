@@ -6,12 +6,25 @@
 --  montrent (notes publiées, comptes des familles…), même si l'application ne s'en sert pas.
 --  Ici, chaque vue du schéma public lit désormais avec les droits de la personne connectée (security_invoker) :
 --  elle ne montre que ce que les règles des tables autorisent. L'application ne lit aucune de ces vues :
---  rien ne change pour elle. Ne modifie ni n'efface aucune donnée.
+--  rien ne change pour elle.
+--  Alerte « Function Search Path Mutable » : chaque fonction du schéma public reçoit un chemin de recherche fixe
+--  (public, extensions), pour qu'aucun objet créé ailleurs ne puisse se substituer aux tables qu'elle utilise.
+--  Ne modifie ni n'efface aucune donnée ; peut être relancé sans risque.
 -- =============================================================================
 
 DO $$ DECLARE v text; BEGIN
   FOR v IN SELECT viewname FROM pg_views WHERE schemaname = 'public' LOOP
     EXECUTE format('ALTER VIEW public.%I SET (security_invoker = true)', v);
+  END LOOP;
+END $$;
+
+-- fonctions de l'école sans chemin de recherche fixe (les fonctions des extensions ne sont pas touchées)
+DO $$ DECLARE f regprocedure; BEGIN
+  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p')
+             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+             AND NOT coalesce(array_to_string(p.proconfig, ',') LIKE '%search_path=%', false) LOOP
+    EXECUTE format('ALTER FUNCTION %s SET search_path = public, extensions, pg_temp', f);
   END LOOP;
 END $$;
 
@@ -44,7 +57,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION ent_installed_all() FROM PUBLIC;
 
--- Vérification : 0 vue non protégée, et la liste des mises à jour installées doit finir par 180
+-- Vérification : 0 vue non protégée, 0 fonction sans chemin fixe, et la liste des mises à jour installées doit finir par 180
 SELECT count(*) AS vues_non_protegees FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'v' AND NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false);
+SELECT count(*) AS fonctions_sans_chemin_fixe FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  AND NOT coalesce(array_to_string(p.proconfig, ',') LIKE '%search_path=%', false);
 SELECT ent_installed_all() AS installees;
