@@ -39,7 +39,8 @@ const CANON = { 'physique-chimie': 'Physique-Chimie', 'physique chimie': 'Physiq
   svt: 'SVT', 'sciences de la vie et de la terre': 'SVT', ses: 'SES', 'sciences economiques et sociales': 'SES',
   mathematiques: 'Mathématiques', maths: 'Mathématiques', math: 'Mathématiques', 'enseignement scientifique': 'Enseignement scientifique' };
 const ONLY_SPE = new Set(['Physique-Chimie', 'SVT', 'SES']);
-const DROIT_ECO = /^(droit|economie|eco|droit et economie|economie et droit|eco[\s-]*droit|droit[\s-]*eco(nomie)?)$/;
+// « Droit », « Économie », « Droit et économie », « Économie-droit », « Eco/Droit », « DE »… : une seule matière en Terminale STMG
+const DROIT_ECO = /^(de|(droit|eco(nomie)?)([\s&/,.+-]+(et\s+)?(droit|eco(nomie)?))*)$/;
 const foldS = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const isGenCycle = (cls) => /g[ée]n[ée]rale/i.test(String(cls ?? '')) && /^(1re|1ère|premi|terminale|tle)/i.test(String(cls ?? ''));
 export const subjectForClass = (subject, cls) => {

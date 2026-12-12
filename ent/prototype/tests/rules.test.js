@@ -3132,6 +3132,9 @@ test('Terminale STMG : « Droit » rejoint « Droit et économie »', async () =
   const { fixSpecialtyKeys } = await import('../src/rules/carnetSpecialty.js');
   assert.equal(subjectForClass('Droit', 'Terminale STMG'), 'Économie');
   assert.equal(subjectForClass('Eco-droit', 'Terminale STMG'), 'Économie');
+  assert.equal(subjectForClass('Économie-droit', 'Terminale STMG'), 'Économie');
+  assert.equal(subjectForClass('Droit / Économie', 'Tle STMG'), 'Économie');
+  assert.equal(subjectForClass('Économie', '1re STMG'), 'Économie');
   assert.equal(subjectForClass('Droit', '1re STMG'), 'Droit');
   const c = fixSpecialtyKeys({ evaluations: { 'Terminale STMG|Droit': [{ id: 'd1' }], 'Terminale STMG|Économie': [{ id: 'e1', part: 'ECO' }] } });
   assert.deepEqual(c.evaluations['Terminale STMG|Économie'], [{ id: 'e1', part: 'ECO' }, { id: 'd1', part: 'DROIT' }]);

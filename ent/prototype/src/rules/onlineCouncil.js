@@ -1,3 +1,4 @@
+import { subjectForClass } from './timetableImport.js';
 // Grille du conseil de classe à partir des carnets en ligne des professeurs (Direction et secrétariat) :
 // moyennes par matière (ES : une seule colonne, 50/50), moyenne générale (grille seulement, jamais sur le
 // bulletin), avis des enseignants, état des saisies (nombre de notes, validation) et proposition de décision.
@@ -26,7 +27,8 @@ export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjec
     .sort((a, b) => String(a.s.arrivedOn ?? '').localeCompare(String(b.s.arrivedOn ?? '')) || a.i - b.i).map(({ s }) => nameOf(s));
   const bySubject = {};
   Object.keys(roster?.services ?? {}).forEach((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).forEach((s) => {
-    (bySubject[s.subject] ??= []).push({ tid, teacher: roster.names?.[tid] ?? '', service: s, carnet: carnets[tid] ?? null });
+    // même matière sous deux noms (« Droit », « Économie »…) : une seule colonne
+    (bySubject[subjectForClass(s.subject, cls)] ??= []).push({ tid, teacher: roster.names?.[tid] ?? '', service: s, carnet: carnets[tid] ?? null });
   }));
   const subjects = orderSubjects(Object.keys(bySubject).map((label) => ({ label })), subjectOrder).map((x) => x.label);
   // état des saisies : un par professeur et par matière
