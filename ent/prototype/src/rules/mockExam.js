@@ -260,17 +260,19 @@ export function bacSummary(kind, { official, blanc, classMarks, situation = 'NOR
  * Coefficient au bac d'une matière du bulletin (repère pour le conseil de classe de 1re et Terminale ; la
  * moyenne générale du bulletin reste non pondérée). Mêmes coefficients que les examens blancs ci-dessus.
  * 1re générale : une spécialité compte 8 si elle est abandonnée en fin de 1re, 16 si elle est gardée.
- * 1re STMG : management et droit-économie sont évalués en Terminale (pas de coefficient en 1re).
+ * 1re STMG : management et droit-économie sont évalués en Terminale (pas de coefficient en 1re) ;
+ * mathématiques : 3 (fin de 1re) + 2 (épreuve anticipée).
  */
 const COEF_TABLES = {
   TLE_G: [[/physique et sportive|^eps$/, 6], [/philo/, 8], [/math|physique|svt|vie et de la terre|economiques et sociales|\bses\b/, 16], [/histoire/, 3], [/^emc$|moral et civique/, 1],
     [/enseignement scientifique/, 3], [/anglais/, 3], [/espagnol/, 3]],
   TLE_STMG: [[/physique et sportive|^eps$/, 6], [/philo/, 4], [/management|msgn|mercatique/, 16], [/droit|economie/, 16], [/histoire/, 3], [/^emc$|moral et civique/, 1],
     [/math/, 3], [/anglais/, 3], [/espagnol/, 3]],
-  '1RE_G': [[/physique et sportive|^eps$/, null], [/^fran/, 10], [/math|physique|svt|vie et de la terre|economiques et sociales|\bses\b/, '8 ou 16'], [/histoire/, 3], [/^emc$|moral et civique/, 1],
+  // mathématiques du tronc commun : épreuve anticipée (coef. 2)
+  '1RE_G': [[/physique et sportive|^eps$/, null], [/^fran/, 10], [/^math/, 2], [/math|physique|svt|vie et de la terre|economiques et sociales|\bses\b/, '8 ou 16'], [/histoire/, 3], [/^emc$|moral et civique/, 1],
     [/enseignement scientifique/, 3], [/anglais/, 3], [/espagnol/, 3]],
   '1RE_STMG': [[/physique et sportive|^eps$/, null], [/^fran/, 10], [/sciences de gestion|\bsgn\b/, 8], [/management|droit|economie/, null], [/histoire/, 3], [/^emc$|moral et civique/, 1],
-    [/math/, 3], [/anglais/, 3], [/espagnol/, 3]],
+    [/math/, '3 + 2'], [/anglais/, 3], [/espagnol/, 3]],
 };
 export function bacCoefFor(cls, subject) {
   const c = String(cls ?? '');
