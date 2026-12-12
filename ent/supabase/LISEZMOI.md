@@ -95,7 +95,8 @@ calendrier Parcoursup. Les notes s'ouvrent le 17 décembre ; les autres rubrique
 1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles, ou 25 si les mises à jour 12 et 13 sont déjà installées).
 2. Fonction des comptes : remplacer son code par `functions/comptes/index.ts` (Edge Functions › la fonction
    des comptes › Code → coller → Deploy). Elle range chaque nouveau compte sur son site.
-3. Effet : la Direction (Mme Ratsimbazafy, Mme Lo) voit les deux sites, avec le sélecteur Tamatave / Tana en haut ;
+3. Effet : les comptes Direction voient les deux sites, avec le sélecteur Tamatave / Tana en haut (Mme Ratsimbazafy,
+   cheffe d'établissement des deux sites ; Mme Lo, directrice adjointe à Tamatave, qui intervient à distance pour Tana) ;
    tous les autres comptes existants restent sur Tamatave et ne voient jamais Tana.
 4. Sur Tana (sélecteur), Gestion des agents › « Nouvel agent à Tana » : Économe (caisse, dépenses, salaires,
    trésorerie, inscriptions) ou BVS (vie scolaire). Ces comptes ne voient que Tana.

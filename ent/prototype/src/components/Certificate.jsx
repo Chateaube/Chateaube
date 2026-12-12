@@ -6,6 +6,7 @@ import { printOnly } from '../print.js';
 import { addSignatureRequest } from '../signatureStore.js';
 import { today } from '../clock.js';
 import { brand } from '../siteBrand.js';
+import { activeSite } from '../site.js';
 
 // Certificat de scolarité selon la matrice de l'établissement : une demi-page A4,
 // imprimé en 1 ou 2 exemplaires selon la demande de l'élève (2 exemplaires = une page découpée).
@@ -16,6 +17,9 @@ export const SIGNATORIES = [
   { id: 'ADJOINTE', intro: 'Sheena Lo Thion Kao, Directrice Adjointe de Chateaubriand', title: 'La Directrice Adjointe,', name: 'Sheena Lo' },
   { id: 'CHEFFE', intro: 'Cheffe d\'établissement de Chateaubriand', title: 'La Cheffe d\'Établissement,', name: '' },
 ];
+// Signataires du site ouvert : à Tana, seule la Cheffe d'établissement (Mme Ratsimbazafy, cheffe des deux sites) ;
+// la Directrice adjointe l'est à Tamatave seulement.
+export const signatoriesHere = () => (activeSite() === 'TANA' ? SIGNATORIES.filter((s) => s.id === 'CHEFFE') : SIGNATORIES);
 
 const SITES = [
   [`CHATEAUBRIAND ${brand().city.toUpperCase()}`, brand().address, brand().phone, brand().mail],
@@ -24,7 +28,7 @@ const SITES = [
 
 // Avec signatureUrl : document signé numériquement par la Direction ; stampUrl : tampon numérique
 // (envoi par e-mail) ; sur papier, le secrétariat tamponne à la main. Le code permet de vérifier le document.
-export function CertificateSheet({ profile: p, signatory = SIGNATORIES[0], signatureUrl, stampUrl, code, date = TODAY }) {
+export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0], signatureUrl, stampUrl, code, date = TODAY }) {
   const y = schoolYearOf(TODAY);
   return (
     <div className="certificate grid h-[148mm] w-full max-w-[210mm] grid-cols-[34%_1fr] gap-6 bg-white px-[10mm] py-[8mm] text-[11.5px] leading-snug text-black"
@@ -64,7 +68,7 @@ export function CertificateButton({ profile, role = 'BUREAU' }) {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const [copies, setCopies] = useState(1);
-  const [sig, setSig] = useState(SIGNATORIES[0].id);
+  const [sig, setSig] = useState(signatoriesHere()[0].id);
   const signatory = SIGNATORIES.find((s) => s.id === sig);
   const missing = [!profile.birthDate && 'date de naissance', !profile.sex && 'sexe (né / née)', !profile.birthPlace && 'lieu de naissance'].filter(Boolean);
   return (
@@ -79,7 +83,7 @@ export function CertificateButton({ profile, role = 'BUREAU' }) {
               </label>
               <label className="flex items-center gap-2">Signataire
                 <select value={sig} onChange={(e) => setSig(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1">
-                  {SIGNATORIES.map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}
+                  {signatoriesHere().map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}
                 </select>
               </label>
               <span className="flex gap-2">
