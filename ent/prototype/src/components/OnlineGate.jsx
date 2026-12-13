@@ -75,9 +75,22 @@ function Shell({ title, children }) {
 const ESPACES = { administration: 'Espace administration', professeurs: 'Espace professeurs', eleves: 'Espace élèves', parents: 'Espace parents' }; // anciens liens
 const espace = (() => { try { return new URLSearchParams(window.location.search).get('espace'); } catch { return null; } })();
 
+// Page d'accueil du site (chateaubriand.pro) : son formulaire « Connexion » passe l'identifiant et le code par
+// sessionStorage (même site, même onglet), lus une seule fois ici puis effacés ; « Code oublié ? » ouvre ?oubli.
+const takeHandoff = () => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(HANDOFF) ?? 'null'); sessionStorage.removeItem(HANDOFF);
+    return v && typeof v.login === 'string' && typeof v.code === 'string' && Date.now() - Number(v.at) < 60_000 ? v : null;
+  } catch { return null; }
+};
+const HANDOFF = 'ent-connexion-accueil';
+const wantsForgot = (() => { try { return new URLSearchParams(window.location.search).has('oubli'); } catch { return false; } })();
+
 function Login({ onDone }) {
   const [login, setLogin] = useState(''); const [code, setCodeValue] = useState('');
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [forgot, setForgot] = useState(false); const [sent, setSent] = useState(false);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [forgot, setForgot] = useState(wantsForgot); const [sent, setSent] = useState(false);
+  const submit = async (l, c) => { setBusy(true); setErr(''); try { await signIn(l, c); onDone(); } catch (x) { setErr(x.message); } setBusy(false); };
+  useEffect(() => { const h = takeHandoff(); if (h) { setLogin(h.login); setCodeValue(h.code); submit(h.login, h.code); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (forgot) return (
     <Shell title="Code oublié">
       {sent ? <p role="status" className="text-sm text-slate-700">Si cet identifiant a une adresse e-mail, un lien vient d'y être envoyé : ouvrez-le pour choisir un nouveau code. Sans adresse e-mail, demandez un nouveau code à la Direction.</p> : (
@@ -92,7 +105,7 @@ function Login({ onDone }) {
   return (
     <Shell title={ESPACES[espace] ?? 'Connexion'}>
       {espace === 'parents' && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Le portail des familles ouvre le 17 décembre : les identifiants sont remis avec les bulletins.</p>}
-      <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await signIn(login, code); onDone(); } catch (x) { setErr(x.message); } setBusy(false); }}>
+      <form onSubmit={(e) => { e.preventDefault(); submit(login, code); }}>
         <label className="block text-sm font-medium text-slate-700">Identifiant<input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" className={field} /></label>
         <label className="mt-3 block text-sm font-medium text-slate-700">Code<CodeInput value={code} onChange={setCodeValue} autoComplete="current-password" /></label>
         {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
@@ -133,6 +146,7 @@ export default function OnlineGate({ children }) {
   const refresh = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setState({ step: 'login' }); return; }
+    try { sessionStorage.removeItem(HANDOFF); } catch { /* déjà connecté : rien à reprendre de la page d'accueil */ }
     let acc = await loadAccount().catch((e) => ({ failed: true, message: e?.message }));
     if (acc?.failed) { setState({ step: 'failed', message: acc.message }); return; }
     if (!acc || acc.orphan) { setState({ step: 'orphan' }); return; }
