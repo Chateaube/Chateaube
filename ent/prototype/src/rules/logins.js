@@ -26,10 +26,10 @@ export function splitGuardianName(g) {
 
 /** Messages de bienvenue par défaut, joints aux accès, selon le profil (modifiables par la Direction). */
 export const WELCOMES = {
-  PROFESSEUR: 'Bienvenue sur l\'ENT de l\'École Chateaubriand ! Vous y trouverez dès aujourd\'hui la saisie des notes ; les autres rubriques ouvriront petit à petit. Si quelque chose ne fonctionne pas ou vous pose question, n\'hésitez pas à nous le dire.',
-  PERSONNEL: 'Bienvenue sur l\'ENT de l\'École Chateaubriand ! Vous y retrouverez les outils de votre poste ; les rubriques ouvriront petit à petit. Si quelque chose ne fonctionne pas ou vous pose question, n\'hésitez pas à nous le dire.',
+  PROFESSEUR: 'Bienvenue sur l\'ENT du Lycée Chateaubriand ! Vous y trouverez dès aujourd\'hui la saisie des notes ; les autres rubriques ouvriront petit à petit. Si quelque chose ne fonctionne pas ou vous pose question, n\'hésitez pas à nous le dire.',
+  PERSONNEL: 'Bienvenue sur l\'ENT du Lycée Chateaubriand ! Vous y retrouverez les outils de votre poste ; les rubriques ouvriront petit à petit. Si quelque chose ne fonctionne pas ou vous pose question, n\'hésitez pas à nous le dire.',
   ELEVE: 'Bienvenue sur ton portail élève ! Tu y trouveras ton emploi du temps, l\'agenda de l\'école et ton orientation ; les autres rubriques ouvriront petit à petit. Si quelque chose ne fonctionne pas, parles-en à la Direction.',
-  PARENT: 'Bienvenue sur le portail des familles de l\'École Chateaubriand ! Vous y suivrez la scolarité de votre enfant : notes, assiduité et documents de l\'école.',
+  PARENT: 'Bienvenue sur le portail des familles du Lycée Chateaubriand ! Vous y suivrez la scolarité de votre enfant : notes, assiduité et documents de l\'école.',
 };
 export const DEFAULT_WELCOME = WELCOMES.PROFESSEUR;
 /** Profil d'un compte pour le message : professeur, élève, parent, sinon personnel (Direction, secrétariat, CPE…). */

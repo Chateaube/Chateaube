@@ -8,7 +8,7 @@ export function Card({ title, subtitle, action, children, className = '', fold =
   const [closed, setClosed] = React.useState(() => (key ? foldStore(key) : false));
   const toggle = () => { setClosed(!closed); foldStore(key, !closed); };
   return (
-    <section className={`min-w-0 rounded-2xl border border-slate-200/70 bg-white shadow-soft ${className}`}>
+    <section className={`min-w-0 rounded-[20px] border border-slate-200 bg-white shadow-soft ${className}`}>
       {(title || action) && (
         <header className={`flex flex-wrap items-start justify-between gap-2 px-5 pt-4 ${closed ? 'pb-4' : 'pb-1'}`}>
           <div className="min-w-0">
@@ -80,7 +80,7 @@ export function Button({ variant = 'primary', className = '', ...props }) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-navy-100 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-navy-100 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );

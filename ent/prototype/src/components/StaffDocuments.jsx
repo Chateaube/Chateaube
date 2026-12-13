@@ -72,7 +72,7 @@ export function ContractSheet({ agent: a, headName, number, date = today() }) {
         {teacher && <p>L'activité d'enseignement étant liée au calendrier scolaire, aucune heure de cours n'est due pendant les vacances scolaires ni en juillet et août.</p>}
       </Art>
       <Art n={3} title="LIEU DE TRAVAIL">
-        <p>{P} exerce ses fonctions sur le site de {brand().city} de l'École Chateaubriand, {brand().address}.</p>
+        <p>{P} exerce ses fonctions sur le site de {brand().city} du Lycée Chateaubriand, {brand().address}.</p>
       </Art>
       <Art n={4} title="MISSIONS">
         {teacher ? (svc.length ? (

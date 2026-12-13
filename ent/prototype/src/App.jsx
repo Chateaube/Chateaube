@@ -353,7 +353,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, []);
   // Ambiance retenue par l'établissement : Océan (dégradé bleu)
-  const theme = 'ocean';
+  const theme = 'ecole';
   useEffect(() => { document.documentElement.dataset.theme = theme; }, []);
   // Site affiché : la Direction passe de Tamatave à Tana (chaque site a ses propres données, cf. site.js) ;
   // l'Économe et le BVS de Tana restent sur Tana, le reste de l'équipe sur Tamatave
@@ -518,7 +518,7 @@ export default function App() {
           <button className="flex shrink-0 items-center gap-2.5" onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm"><img src={pillar} alt="" className="h-full" /></span>
             <span className="hidden text-left leading-tight sm:block">
-              <span className="block font-display text-[15px] font-semibold tracking-wide">CHATEAUBRIAND</span>
+              <span className="block font-display text-[15px] font-semibold tracking-tight">Lycée Chateaubriand</span>
               {profile !== 'ENSEIGNANT' && <span className="block text-[11px]" style={{ color: 'var(--topbar-muted)' }}>{(activeSite() === 'TANA' && myself?.title) || PROFILES[profile].title}</span>}
             </span>
           </button>

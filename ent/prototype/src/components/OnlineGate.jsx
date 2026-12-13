@@ -13,7 +13,7 @@ import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
 
 // Version en ligne : rien ne s'affiche sans connexion. Identifiant + code ; « code oublié » envoie un lien à
 // l'adresse du compte ; à la première connexion (code provisoire remis par la Direction), on choisit son code.
-const field = 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base';
+const field = 'mt-1 w-full rounded-xl border border-[#dfe3f0] bg-[#f4f6fc] px-3 py-2.5 text-base focus:border-[#00159D] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#00159D]/15';
 /** Champ de code avec l'œil : afficher ou masquer ce qu'on tape. */
 function CodeInput({ value, onChange, autoComplete }) {
   const [shown, setShown] = useState(false);
@@ -30,40 +30,40 @@ function CodeInput({ value, onChange, autoComplete }) {
 // Écran d'accueil de l'ENT (chateaubriand.pro) : à gauche l'école et les quatre espaces, à droite la connexion.
 // Un seul écran, sans défilement sur ordinateur ; sur téléphone, la connexion vient en premier.
 const SPACES = [
-  ['Administration', '', '#ffcf2e', 'M4 10 12 5l8 5zM6 11v7M10 11v7M14 11v7M18 11v7M4 20h16'],
-  ['Professeurs', '', '#f25c5c', 'M4 5h16v11H4zM8 9h8M8 12h5M10 20h4'],
-  ['Élèves', 'Emploi du temps, agenda, vie scolaire, orientation', '#6cb8f0', 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5'],
-  ['Parents', 'Notes, assiduité, documents · ouverture le 17 décembre', '#a99cf2', 'M8 7a3 3 0 1 0 0 .1M17 9a2.5 2.5 0 1 0 0 .1M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 3.5-4.5S21 17.5 21 20'],
+  ['Administration', '', ['#e6e9fa', '#00159D'], 'M4 10 12 5l8 5zM6 11v7M10 11v7M14 11v7M18 11v7M4 20h16'],
+  ['Professeurs', '', ['#e6e7ec', '#10132e'], 'M4 5h16v11H4zM8 9h8M8 12h5M10 20h4'],
+  ['Élèves', 'Emploi du temps, agenda, vie scolaire, orientation', ['#e0f4ff', '#0B6FA8'], 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5'],
+  ['Parents', 'Notes, assiduité, documents · ouverture le 17 décembre', ['#f0f1f4', '#4a4f63'], 'M8 7a3 3 0 1 0 0 .1M17 9a2.5 2.5 0 1 0 0 .1M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 3.5-4.5S21 17.5 21 20'],
 ];
 function Shell({ title, children }) {
   return (
     <div className="grid min-h-screen bg-white lg:h-screen lg:grid-cols-[1.15fr_1fr]">
-      <section className="order-2 flex flex-col justify-between gap-6 bg-[#eeebfb] px-6 py-8 lg:order-1 lg:px-14 lg:py-10" aria-label="L'école">
+      <section className="order-2 flex flex-col justify-between gap-6 bg-[#00159D] px-6 py-8 lg:order-1 lg:px-14 lg:py-10" aria-label="L'école">
         <div className="flex items-center gap-3">
           <img src="icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
-          <div><p className="font-display text-xl font-bold leading-none text-[#2b1a8f]">Chateaubriand</p><p className="text-xs font-semibold text-[#6d5fc7]">École · Collège · Lycée — Tamatave</p></div>
+          <div><p className="font-display text-xl font-bold leading-none text-white">Lycée Chateaubriand</p><p className="text-xs font-semibold uppercase tracking-wide text-white/70">Tananarive · Tamatave</p></div>
         </div>
         <div>
-          <h2 className="font-display text-3xl font-bold leading-tight text-[#2b1a8f] lg:text-5xl">Accédez à votre espace</h2>
-          <p className="mt-3 max-w-md text-[#6d5fc7]">Un seul identifiant et un seul code, remis par l'école : chacun arrive dans son espace.</p>
+          <h2 className="font-display text-3xl font-bold leading-tight text-white lg:text-5xl">Accédez à votre espace</h2>
+          <p className="mt-3 max-w-md text-white/80">Un seul identifiant et un seul code, remis par l'école : chacun arrive dans son espace.</p>
           <ul className="mt-6 grid max-w-xl grid-cols-2 gap-3">
             {SPACES.map(([t, d, bg, icon]) => (
-              <li key={t} className="rounded-xl border-t-4 bg-white p-3 text-[#2b1a8f] shadow-sm lg:p-4" style={{ borderColor: bg }}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: bg }}>
+              <li key={t} className="rounded-[20px] bg-white p-3 text-[#10132e] shadow-sm lg:p-4">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: bg[0], color: bg[1] }}>
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
                 </span>
                 <p className="mt-2 font-display text-base font-bold lg:text-lg">{t}</p>
-                {d && <p className="text-xs leading-snug text-[#6d5fc7]">{d}</p>}
+                {d && <p className="text-xs leading-snug text-[#555a78]">{d}</p>}
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-xs text-[#6d5fc7]">27 Rue Nationale, Toamasina · <a href="tel:+261345122778" className="underline">+261 34 51 227 78</a> · chateaubetamatave@gmail.com</p>
+        <p className="text-xs text-white/70"><a href="../" className="underline">chateaubriand.pro</a> · Tananarive · Tamatave</p>
       </section>
       <section className="order-1 flex items-center justify-center px-4 py-10 lg:order-2" aria-label="Connexion">
         <div className="w-full max-w-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#6d5fc7]">ENT Chateaubriand</p>
-          <h1 className="mb-5 font-display text-2xl font-bold text-[#2b1a8f]">{title}</h1>
+          <p className="text-xs font-bold uppercase tracking-wide text-[#00159D]">ENT Chateaubriand</p>
+          <h1 className="mb-5 font-display text-2xl font-bold text-[#10132e]">{title}</h1>
           {children}
         </div>
       </section>
