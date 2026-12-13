@@ -465,7 +465,7 @@ export default function App() {
         return (
           <div key={g.group}>
             <button type="button" onClick={() => setCollapsed({ ...collapsed, [g.group]: isOpen })} aria-expanded={isOpen}
-              className="flex min-h-6 w-full items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:text-navy-900">
+              className="flex min-h-6 w-full items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-navy-500 hover:text-navy-700">
               <span>{g.group}{!isOpen && n > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-[10px] text-slate-900">{n}</span>}</span>
               <span className={`transition ${isOpen ? '' : '-rotate-90'}`}>▾</span>
             </button>

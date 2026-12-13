@@ -13,12 +13,12 @@ export function Card({ title, subtitle, action, children, className = '', fold =
         <header className={`flex flex-wrap items-start justify-between gap-2 px-5 pt-4 ${closed ? 'pb-4' : 'pb-1'}`}>
           <div className="min-w-0">
             {title && (key ? (
-              <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">
+              <h2 className="font-display text-[1.05rem] font-bold tracking-tight text-slate-900">
                 <button type="button" onClick={toggle} aria-expanded={!closed} title={closed ? 'Déplier' : 'Replier'} className="inline-flex items-center gap-1.5 text-left hover:text-navy-700">
                   <span aria-hidden="true" className={`inline-block text-xs text-slate-400 transition-transform ${closed ? '-rotate-90' : ''}`}>▾</span>{title}
                 </button>
               </h2>
-            ) : <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">{title}</h2>)}
+            ) : <h2 className="font-display text-[1.05rem] font-bold tracking-tight text-slate-900">{title}</h2>)}
             {subtitle && !closed && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
           {!closed && action}
@@ -29,18 +29,18 @@ export function Card({ title, subtitle, action, children, className = '', fold =
   );
 }
 
-const TONES = {
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200',
-  navy: 'bg-navy-50 text-navy-700 ring-navy-100',
+const TONES = { // pastilles de la page d'accueil : nuances de bleu et de gris ; vert et rouge gardent leur sens
+  slate: 'bg-[#F0F1F4] text-[#4a4f63] ring-transparent',
+  navy: 'bg-[#E6E9FA] text-[#00159D] ring-transparent',
   green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-200',
+  amber: 'bg-[#E6E7EC] text-[#10132e] ring-transparent',
   red: 'bg-red-50 text-red-700 ring-red-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
+  violet: 'bg-[#E0F4FF] text-[#0B6FA8] ring-transparent',
 };
 
 export function Badge({ tone = 'slate', children, className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONES[tone]} ${className}`}>
       {children}
     </span>
   );
@@ -80,7 +80,7 @@ export function Button({ variant = 'primary', className = '', ...props }) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-navy-100 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-navy-100 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
