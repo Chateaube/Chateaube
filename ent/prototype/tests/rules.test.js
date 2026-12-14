@@ -3299,3 +3299,12 @@ test('date de publication : bornée à la fin de saisie du trimestre, avertissem
   assert.equal(publishCheck({ date: '2026-11-20', publishOn: '2026-11-28' }, close).warning, '');
   assert.match(publishCheck({ date: '2026-11-01', publishOn: '2026-12-05' }, close).warning, /34 jours/);
 });
+
+test('réimport des élèves : une case vide du fichier n\'efface rien, sans matricule chacun reste distinct', async () => {
+  const { mergeStudents } = await import('../src/rules/studentMerge.js');
+  const prev = [{ lastName: 'A', firstName: 'a', birthDate: '2014-01-01', number: 'TMV26-001', enteredOn: '2026-09-01', phones: ['034'] }];
+  const out = mergeStudents(prev, [{ lastName: 'A', firstName: 'a', birthDate: '2014-01-01', number: '', enteredOn: '', phones: [], cls: '5e' },
+    { lastName: 'B', firstName: 'b', birthDate: '2014-02-02', number: '' }, { lastName: 'C', firstName: 'c', birthDate: '2014-03-03', number: '' }]);
+  assert.equal(out.length, 3);
+  assert.deepEqual([out[0].number, out[0].enteredOn, out[0].phones[0], out[0].cls], ['TMV26-001', '2026-09-01', '034', '5e']);
+});

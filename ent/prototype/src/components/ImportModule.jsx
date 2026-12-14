@@ -118,19 +118,8 @@ function TemplateZone({ onBook, onEdu, extras }) {
 const fmt = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re Générale', '1re STMG', 'Terminale Générale', 'Terminale STMG'];
 
-const studentId = (x) => `${x.lastName} ${x.firstName} ${x.birthDate ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
-/** Fusion d'un réimport : les fiches du fichier remplacent les mêmes élèves, les autres sont gardées. */
-// Même matricule = même élève, même si le nom a été corrigé (ex. JUSTIN → MAURICE) ; sinon : nom + date de naissance.
-export function mergeStudents(previous, incoming) {
-  const byId = new Map(previous.map((x) => [studentId(x), x]));
-  const byNumber = new Map(previous.filter((x) => x.number).map((x) => [x.number, studentId(x)]));
-  incoming.forEach((x) => {
-    const k = (x.number && byNumber.get(x.number)) || studentId(x); // sans matricule (Tana) : nom, prénom, date de naissance
-    const old = byId.get(k);
-    byId.set(k, { ...old, ...x, number: x.number || old?.number || '' }); // un matricule déjà donné n'est jamais effacé
-  });
-  return [...byId.values()];
-}
+import { studentId, mergeStudents } from '../rules/studentMerge.js';
+export { mergeStudents };
 
 export default function ImportModule({ role = 'DIRECTION' }) {
   const [storage, setStorage] = useState(null); // 'LOCAL' ou 'MEMORY' après un import
