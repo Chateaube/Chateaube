@@ -29,6 +29,7 @@ import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
 import { saveFile } from '../download.js';
 import { officialCompetencies } from '../data/officialCompetencies.js';
+import { epsCompetenciesFor, isEps } from '../rules/epsCompetencies.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, termById, termOfDate, termClosed } from '../rules/terms.js';
 
@@ -589,6 +590,8 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
         {cParts.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Choisissez « Droit » ou « Économie » pour chaque compétence : il en faut au moins une de chaque. Le bulletin affiche « Droit : … » ou « Économie : … ».</p>}
         <p className="mt-3 text-xs text-slate-500">Pas de bilan individuel par compétence : l'appréciation globale en tient lieu.</p>
       </Card>
+      <div className="space-y-5">
+      {isEps(service.subject) && <EpsFromGrades evaluations={evaluations} level={levelOf(service.cls)} mine={mine} setMine={setMine} />}
       <Card title="Compétences proposées" subtitle={`${service.subject} · ${levelOf(service.cls)} — base de l'établissement et bulletins 2025-2026 ; cliquez « + » pour en reprendre une`}
         action={proposals.length > 1 && <Button variant="secondary" className="!py-1 text-xs" onClick={() => setMine([...mine, ...proposals])}>Tout reprendre</Button>}>
         {base.length === 0 ? <p className="text-sm text-slate-500">Pas de compétences de l'an dernier pour cette matière à ce niveau (matière nouvelle ou bulletin non transmis).</p>
@@ -613,7 +616,38 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
             </div>
           )}
       </Card>
+      </div>
     </div>
+  );
+}
+
+/** EPS : compétences des seules activités notées ce trimestre (d'après les intitulés des devoirs du carnet). */
+function EpsFromGrades({ evaluations = [], level, mine, setMine }) {
+  const groups = epsCompetenciesFor(evaluations, level);
+  const have = new Set(mine.map((c) => c.trim().toLowerCase()));
+  const left = groups.flatMap((g) => g.items).filter((c) => !have.has(c.toLowerCase()));
+  return (
+    <Card title="D'après vos notes du trimestre" subtitle="Seulement les activités notées dans votre carnet ; formulations du programme officiel"
+      action={left.length > 1 && <Button className="!py-1 text-xs" onClick={() => setMine([...mine, ...left])}>Tout reprendre</Button>}>
+      {!groups.length ? <p className="text-sm text-slate-600">Aucune activité reconnue dans les intitulés de vos devoirs. Nommez-les par l'activité (ex. « Vitesse », « Endurance », « Basket ») pour voir les compétences correspondantes.</p> : (
+        <div className="space-y-3">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <p className="mb-1 text-xs font-semibold text-slate-500">{g.label}</p>
+              <ul className="space-y-1">
+                {g.items.map((c) => (
+                  <li key={c} className="flex items-start justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
+                    <span className={have.has(c.toLowerCase()) ? 'text-emerald-700' : 'text-slate-700'}>{c}</span>
+                    {have.has(c.toLowerCase()) ? <span className="shrink-0 text-xs text-emerald-700">reprise ✓</span>
+                      : <Button variant="ghost" className="shrink-0 !px-2 !py-0.5 text-xs" aria-label={`Reprendre : ${c}`} onClick={() => setMine([...mine, c])}>＋</Button>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 

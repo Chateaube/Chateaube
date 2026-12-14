@@ -3163,3 +3163,13 @@ test('notes des élèves : même ordre que le bulletin', () => {
   assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Anglais'), s('Français'), s('EPS')]).map((x) => x.subject), ['Français', 'Anglais', 'Mathématiques', 'EPS']);
   assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Français')], ['Mathématiques', 'Français']).map((x) => x.subject), ['Mathématiques', 'Français']);
 });
+
+import { epsCompetenciesFor } from '../src/rules/epsCompetencies.js';
+test('EPS : compétences des seules activités notées, plus exigeantes selon le niveau', () => {
+  const ev = (title) => ({ title });
+  const t1 = epsCompetenciesFor([ev('Endurance'), ev('Basket — match'), ev('Endurance 2')], '4e');
+  assert.deepEqual(t1.map((g) => g.id), ['ENDURANCE', 'BASKET']);
+  assert.deepEqual(epsCompetenciesFor([ev('Course de vitesse 50 m'), ev('Demi-fond 800 m')], '6e').map((g) => g.id), ['VITESSE', 'ENDURANCE']);
+  assert.match(epsCompetenciesFor([ev('Endurance')], 'Tle G')[0].items[1], /VMA/);
+  assert.equal(epsCompetenciesFor([ev('DS n°1')], '3e').length, 0);
+});
