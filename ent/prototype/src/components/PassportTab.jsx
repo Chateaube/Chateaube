@@ -44,12 +44,14 @@ const DEMO = {
   ],
 };
 export const loadPassport = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? demoOr(DEMO, { forgets: [], colles: [] }); } catch { return demoOr(DEMO, { forgets: [], colles: [] }); } };
-// toute nouvelle colle reçoit son heure de saisie : elle n'apparaît chez la famille qu'au prochain envoi (8 h, 14 h, 17 h)
+// toute nouvelle colle ou tout nouvel oubli reçoit son heure de saisie : elle n'apparaît chez la famille qu'au prochain envoi (8 h, 14 h, 17 h)
 const stampNew = (d) => {
-  let prev; try { prev = new Map((JSON.parse(localStorage.getItem(KEY))?.colles ?? []).map((c) => [c.id, c.at ?? null])); } catch { prev = new Map(); }
+  let old; try { old = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { old = {}; }
   const at = new Date().toISOString();
   // déjà enregistrée : on garde son heure (ou son absence d'heure) ; nouvelle : heure de maintenant
-  return d?.colles ? { ...d, colles: d.colles.map((c) => (c.at ? c : prev.has(c.id) ? (prev.get(c.id) ? { ...c, at: prev.get(c.id) } : c) : { ...c, at })) } : d;
+  const stamp = (list, before) => { const prev = new Map((before ?? []).map((x) => [x.id, x.at ?? null])); return list.map((x) => (x.at ? x : prev.has(x.id) ? (prev.get(x.id) ? { ...x, at: prev.get(x.id) } : x) : { ...x, at })); };
+  if (!d) return d;
+  return { ...d, ...(d.colles ? { colles: stamp(d.colles, old.colles) } : {}), ...(d.forgets ? { forgets: stamp(d.forgets, old.forgets) } : {}) };
 };
 export const savePassport = (d) => { try { localStorage.setItem(KEY, JSON.stringify(stampNew(d))); } catch { /* stockage indisponible */ } };
 const save = savePassport;

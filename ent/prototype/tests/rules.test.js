@@ -3230,3 +3230,16 @@ test('punitions et colles : visibles par la famille au premier envoi (8 h, 14 h,
   const at14 = lifeOf('A', data, t('14:01'));
   assert.equal(at14.mesures.length, 2); assert.equal(at14.colles.length, 1);
 });
+
+test('vie scolaire de l\'élève : lignes courtes et filtre par trimestre', async () => {
+  const { lifeLine, lifeInTerm } = await import('../src/rules/studentLife.js');
+  const { termOfDate } = await import('../src/rules/terms.js');
+  const short = (x) => (x.startsWith('Management') ? 'MSGN' : x === 'Mathématiques' ? 'Maths' : x);
+  assert.deepEqual(lifeLine('Matin · Mathématiques 9h45–10h45, Management, sciences de gestion et numérique 10h45–11h45', { short }), { when: 'Matin', courses: ['Maths', 'MSGN'] });
+  assert.deepEqual(lifeLine('Management, sciences de gestion et numérique 7h30–9h30, Économie 9h45–11h45', { short, late: true }), { when: '', courses: ['MSGN'] });
+  assert.deepEqual(lifeLine('07h35 (+5 min) · Management, sciences de gestion et numérique', { short, late: true }), { when: '07h35 (+5 min)', courses: ['MSGN'] });
+  const life = { absences: [{ date: '2026-12-09' }, { date: '2026-09-10' }], retards: [], oublis: [], mesures: [], colles: [{ when: '2026-12-16T13:00' }], objets: [] };
+  const t2 = lifeInTerm(life, 'T2', termOfDate);
+  assert.equal(t2.absences.length, 1); assert.equal(t2.colles.length, 1);
+  assert.equal(lifeInTerm(life, 'ALL', termOfDate).absences.length, 2);
+});
