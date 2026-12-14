@@ -4,10 +4,14 @@
 // que sa matière, dans ses classes. Seuls les devoirs validés partent ; une matière part même si les autres
 // professeurs n'ont pas encore validé.
 import { supabase } from './client.js';
-import { fetchDoc, fetchDocs } from './docs.js';
+import { fetchDoc, fetchDocs, saveDoc } from './docs.js';
+import { buildCouncil, rosterClasses, councilSummaryKey } from '../rules/onlineCouncil.js';
+import { termCarnets } from '../termView.js';
+import { TERM } from '../data/grades.js';
 import { currentRoster, servicesFor } from './roster.js';
 import { TERMS, termById, termOfDate, carnetForTerm, bulletinTermAt } from '../rules/terms.js';
-import { buildClassNotes, sameStudent, studentName } from '../rules/studentNotes.js';
+import { buildClassNotes, sameStudent, studentName, inBulletinOrder } from '../rules/studentNotes.js';
+import { savedBulletinOrder } from '../bulletinOrderStore.js';
 import { isUngraded } from '../rules/grading.js';
 
 const sent = {}; // service → ce qui a déjà été envoyé (on n'envoie que ce qui change)
@@ -50,8 +54,9 @@ export function queueLiveNotes(accountId, carnet, today = new Date().toISOString
 }
 
 /** Notes lues par l'élève : la fiche garde une partie par matière (et par professeur). */
-export function liveNotesView(nl) {
-  const subjects = Object.values(nl?.bySubject ?? {}).filter((x) => x && (x.evals?.length || x.avg != null)).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));
+export function liveNotesView(nl, order = []) {
+  // ordre du bulletin : celui des notes publiées par la Direction s'il est connu, sinon l'ordre de l'école
+  const subjects = inBulletinOrder(Object.values(nl?.bySubject ?? {}).filter((x) => x && (x.evals?.length || x.avg != null)), order);
   return subjects.length ? { term: nl.term, subjects, partial: true, general: null, classGeneral: null, publishedAt: nl.publishedAt } : null;
 }
 
@@ -62,9 +67,10 @@ export function liveNotesView(nl) {
  * Matières validées seulement ; seules les fiches qui changent sont réécrites.
  */
 const sameNotes = (a, b) => JSON.stringify({ ...(a ?? {}), publishedAt: 0 }) === JSON.stringify({ ...(b ?? {}), publishedAt: 0 });
-export async function republishTermNotes(today = new Date().toISOString().slice(0, 10)) {
+const pause = () => new Promise((r) => setTimeout(r, 0)); // laisse l'écran respirer (téléphone) entre deux classes
+export async function republishTermNotes(today = new Date().toISOString().slice(0, 10), pre = null) {
   const term = bulletinTermAt(today);
-  const [carnets, rosterDoc, docs] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster'), fetchDocs('ELEVE')]);
+  const [carnets, rosterDoc, docs] = await Promise.all([pre?.carnets ?? fetchDocs('CARNET'), pre?.rosterDoc ?? fetchDoc('roster'), fetchDocs('ELEVE')]);
   if (!docs.some((d) => d.value?.notes)) return 0; // notes pas encore ouvertes (ou retirées) : rien
   const roster = rosterDoc?.value; if (!roster) return 0;
   const byOwner = Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)]));
@@ -72,7 +78,8 @@ export async function republishTermNotes(today = new Date().toISOString().slice(
   let n = 0;
   for (const d of docs) {
     const st = students.find((x) => sameStudent(d.value, x)); if (!st) continue;
-    const notes = (cache[st.cls] ??= buildClassNotes({ cls: st.cls, students, roster, carnets: byOwner, termLabel: term.label, onlyValidated: true }))[studentName(st)] ?? null;
+    if (!cache[st.cls]) await pause();
+    const notes = (cache[st.cls] ??= buildClassNotes({ cls: st.cls, students, roster, carnets: byOwner, termLabel: term.label, onlyValidated: true, subjectOrder: savedBulletinOrder() }))[studentName(st)] ?? null;
     if (!notes?.subjects?.length || sameNotes(d.value?.notes, notes)) continue;
     const { error } = await supabase.from('ent_doc').update({ value: { ...d.value, notes: { ...notes, publishedAt: new Date().toISOString() } } }).eq('key', d.key);
     if (!error) n += 1;
@@ -80,8 +87,45 @@ export async function republishTermNotes(today = new Date().toISOString().slice(
   return n;
 }
 let termTimer = null;
+/*
+ * Pour la CPE (appréciations générales) : par classe, la moyenne générale et la moyenne de vie de classe de chaque
+ * élève, calculées sur l'appareil de la Direction comme dans la grille du conseil. Rien d'autre : ni les notes, ni
+ * les autres matières. Une fiche « conseil:resume|<classe> », réécrite seulement si elle change.
+ */
+const summarySent = {};
+export async function publishCouncilSummaries(pre = null) {
+  const [carnets, rosterDoc] = await Promise.all([pre?.carnets ?? fetchDocs('CARNET'), pre?.rosterDoc ?? fetchDoc('roster')]);
+  const roster = rosterDoc?.value; if (!roster) return 0;
+  const byOwner = Object.fromEntries(termCarnets(carnets).map((c) => [c.owner, c.value]));
+  let n = 0;
+  for (const cls of rosterClasses(roster)) {
+    await pause();
+    const { rows, subjects } = buildCouncil({ cls, roster, carnets: byOwner });
+    const vdc = subjects.find((sub) => /vie de classe/i.test(sub));
+    const value = { cls, term: TERM.label, rows: rows.map((r) => ({ name: r.name, general: r.general ?? null, vdc: vdc ? r.avgs[vdc] ?? null : null })) };
+    const sig = JSON.stringify(value);
+    if (summarySent[cls] === sig) continue;
+    saveDoc(councilSummaryKey(cls), 'CONSEIL', null, { ...value, at: new Date().toISOString() }, { delay: 0 });
+    summarySent[cls] = sig; n += 1;
+  }
+  return n;
+}
+
 export function startTermNotes() {
   if (termTimer) return;
-  const run = () => republishTermNotes().catch(() => {}); // hors ligne : nouvel essai au tour suivant
-  run(); termTimer = setInterval(run, 10 * 60 * 1000);
+  // Travail lourd (tous les carnets, toutes les classes) : carnets téléchargés une seule fois pour les deux calculs,
+  // jamais au moment où l'ENT s'ouvre, jamais quand l'onglet est caché, et moins souvent sur téléphone.
+  const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches;
+  let busy = false;
+  const run = async () => {
+    if (busy || (typeof document !== 'undefined' && document.hidden)) return;
+    busy = true;
+    try {
+      const [carnets, rosterDoc] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster')]);
+      await publishCouncilSummaries({ carnets, rosterDoc }).catch(() => {});
+      await republishTermNotes(undefined, { carnets, rosterDoc }).catch(() => {});
+    } catch { /* hors ligne : nouvel essai au tour suivant */ } finally { busy = false; }
+  };
+  setTimeout(run, phone ? 3 * 60 * 1000 : 45 * 1000);
+  termTimer = setInterval(run, (phone ? 30 : 10) * 60 * 1000);
 }

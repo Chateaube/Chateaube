@@ -43,13 +43,13 @@ const compsFor = (key, level) => (COMPETENCY_HISTORY[`${key}|${level}`]?.[0]?.it
 const demoBirth = (i) => `2009-${String((i % 12) + 1).padStart(2, '0')}-${String(((i * 7) % 27) + 1).padStart(2, '0')}`;
 
 // Mise en page du bulletin (Direction) : marges identiques des quatre côtés (1,3 cm par défaut) et, en bas
-// de chaque page imprimée, « CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ. »
+// de chaque page imprimée, en bas à gauche, en gris discret, « CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ. »
 const MM = 3.7795; // pixels CSS par millimètre
 const marginOf = (settings) => settings.bulletin?.marginMm ?? 13;
 const pageW = (m) => Math.round((210 - 2 * m) * MM);
 const pageH = (m) => Math.round((297 - 2 * m) * MM);
 export const bulletinPage = (m) => `size: A4 portrait; margin: ${m}mm;
-  @bottom-center { content: "CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ."; font-family: Poppins, sans-serif; font-size: 7pt; color: #475569; }`;
+  @bottom-left { content: "CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ."; font-family: Poppins, sans-serif; font-size: 6pt; color: #a3a3a3; vertical-align: top; }`;
 
 function buildPremiereSTMG(settings) {
   const excluded = settings.grading.excludedSubjects;

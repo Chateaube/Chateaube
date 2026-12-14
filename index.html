@@ -1,14 +1,390 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ENT — École Chateaubriand Tamatave</title>
-  <meta name="description" content="Espace numérique de l'École Collège Lycée Chateaubriand de Tamatave : administration, professeurs, élèves et parents." />
-  <link rel="canonical" href="https://chateaubriand.pro/ent/" />
-  <link rel="icon" href="ent/icon-192.png" />
-  <meta http-equiv="refresh" content="0; url=ent/" />
-  <script>location.replace('ent/' + location.search + location.hash);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lycée Chateaubriand — Tananarive · Tamatave</title>
+<meta name="description" content="Lycée Chateaubriand, Tananarive et Tamatave : une scolarité basée sur les programmes français depuis 1994.">
+<link rel="canonical" href="https://chateaubriand.pro/">
+<link rel="icon" href="embleme.png">
+<script>
+  // liens des e-mails de connexion (nouveau code, invitation) qui arrivent ici : on les passe à l'ENT
+  if (/access_token|type=recovery|type=invite|error_description/.test(location.hash) || /[?&](code|espace)=/.test(location.search)) location.replace('ent/' + location.search + location.hash);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bleu: #00159D; --bleu-fonce: #000f72; --bleu-clair: #2a3cc0; --bleu-voile: #eef0fb;
+    /* identité de l'école : bleus, gris, noir — pas de jaune */
+    --or: #7FB2FF; --corail: #10132e; --ciel: #5EC4FF; --lavande: #8a8fa8;
+    --or-voile: #E6E9FA; --or-encre: #00159D;
+    --corail-voile: #E6E7EC; --corail-encre: #10132e;
+    --ciel-voile: #E0F4FF; --ciel-encre: #0B6FA8;
+    --lavande-voile: #F0F1F4; --lavande-encre: #4a4f63;
+    --fond: #f4f6fc; --carte: #fff; --trait: #dfe3f0;
+    --encre: #10132e; --encre-douce: #555a78; --encre-pale: #8a8fa8;
+    --sans: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+    --large: 1200px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body { margin: 0; background: var(--fond); color: var(--encre); font-family: var(--sans); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  .cadre { max-width: var(--large); margin: 0 auto; padding: 0 24px; }
+  .section { padding: 88px 0; }
+  .surtitre { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--bleu); margin: 0 0 12px; }
+  .surtitre::before { content: ""; width: 22px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--bleu), var(--ciel)); }
+  h2.titre { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; letter-spacing: -.025em; line-height: 1.1; margin: 0 0 14px; }
+  .chapo { font-size: 18px; color: var(--encre-douce); max-width: 640px; margin: 0; }
+  .bouton { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px; font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; border: 0; transition: background .15s, transform .15s; }
+  .bouton svg { transition: transform .15s; }
+  .bouton:hover svg { transform: translateX(3px); }
+  .bouton.or { background: #fff; color: var(--bleu); }
+  .bouton.or:hover { background: var(--bleu-voile); }
+  .bouton.clair { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+  .bouton.clair:hover { background: rgba(255,255,255,.2); }
+  .bouton.bleu { background: var(--bleu); color: #fff; }
+  .bouton.bleu:hover { background: var(--bleu-fonce); }
+  .bouton:focus-visible, .lien:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+
+  /* ---------- En-tête ---------- */
+  .entete { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--trait); }
+  .entete .cadre { display: flex; align-items: center; gap: 24px; height: 72px; }
+  .marque { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--bleu); }
+  .marque img { width: 26px; }
+  .marque-nom { font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
+  .marque-sous { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--encre-pale); margin-top: 2px; }
+  .menu { display: flex; gap: 4px; margin-left: auto; }
+  .menu a { padding: 8px 12px; border-radius: 8px; font-size: 15px; font-weight: 600; color: var(--encre-douce); text-decoration: none; }
+  .menu a:hover { color: var(--bleu); background: var(--bleu-voile); }
+  .entete .bouton { height: 42px; padding: 0 16px; font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+
+  /* ---------- Bandeau ---------- */
+  .bandeau { position: relative; overflow: hidden; isolation: isolate; background: var(--bleu); color: #fff; border-radius: 0 0 48px 48px; }
+  .bandeau::before { content: ""; position: absolute; z-index: -1; width: 760px; height: 760px; right: -240px; top: -320px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, var(--bleu-clair), transparent 66%); }
+  .bandeau::after { content: ""; position: absolute; z-index: -1; width: 560px; height: 560px; left: -240px; bottom: -300px; border-radius: 50%; border: 80px solid rgba(255,255,255,.05); }
+  .point { position: absolute; z-index: -1; border-radius: 50%; }
+  .p1 { width: 14px; height: 14px; background: var(--or); top: 16%; left: 47%; }
+  .p2 { width: 9px; height: 9px; background: rgba(255,255,255,.5); top: 90%; left: 2%; }
+  .p3 { width: 18px; height: 18px; background: var(--ciel); bottom: 12%; left: 44%; }
+  .p4 { width: 9px; height: 9px; background: var(--lavande); top: 9%; right: 6%; }
+  .p5 { width: 12px; height: 12px; background: var(--or); bottom: 20%; right: 3%; }
+  .bandeau .cadre { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-top: 72px; padding-bottom: 88px; }
+  .pastille { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 6px 12px 6px 8px; border-radius: 999px; background: rgba(255,255,255,.12); margin: 0 0 20px; }
+  .pastille::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--or); }
+  h1 { font-size: clamp(40px, 5vw, 66px); font-weight: 800; line-height: 1.03; letter-spacing: -.035em; margin: 0 0 20px; }
+  .surligne { position: relative; white-space: nowrap; }
+  .surligne::after { content: ""; position: absolute; left: -2px; right: -4px; bottom: .06em; height: .2em; z-index: -1; background: var(--or); border-radius: 4px; transform: rotate(-1deg); }
+  .bandeau .intro { font-size: 19px; line-height: 1.6; color: rgba(255,255,255,.84); margin: 0 0 28px; max-width: 540px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+  .chiffres { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .chiffres li { padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); font-size: 13px; line-height: 1.25; color: rgba(255,255,255,.85); }
+  .chiffres b { display: block; font-size: 17px; font-weight: 800; color: #fff; }
+
+  /* carte de connexion ENT */
+  .ent { background: var(--carte); color: var(--encre); border-radius: 24px; padding: 32px 30px 26px; box-shadow: 0 30px 70px -30px rgba(0, 5, 50, .6); }
+  .ent h2 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 4px; }
+  .ent .sous { font-size: 14.5px; color: var(--encre-douce); margin: 0 0 22px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 0 0 7px; }
+  .champ { position: relative; margin-bottom: 16px; }
+  input { width: 100%; height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--encre); background: var(--fond); border: 1.5px solid transparent; border-radius: 12px; transition: border-color .15s, box-shadow .15s, background .15s; }
+  input:hover { border-color: var(--trait); }
+  input:focus { outline: none; background: #fff; border-color: var(--bleu); box-shadow: 0 0 0 4px rgba(0, 21, 157, .12); }
+  .champ-code input { padding-right: 52px; }
+  .oeil { position: absolute; right: 5px; bottom: 4px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--encre-pale); cursor: pointer; }
+  .oeil:hover { color: var(--bleu); background: var(--bleu-voile); }
+  .ent .bouton { width: 100%; justify-content: center; margin-top: 4px; }
+  .ent-pied { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 16px; font-size: 13.5px; color: var(--encre-douce); }
+  .lien { font: inherit; font-weight: 700; color: var(--bleu); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .espaces { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--trait); list-style: none; }
+  .espaces li { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+  .espaces .or { background: var(--or-voile); color: var(--or-encre); }
+  .espaces .corail { background: var(--corail-voile); color: var(--corail-encre); }
+  .espaces .ciel { background: var(--ciel-voile); color: var(--ciel-encre); }
+  .espaces .lavande { background: var(--lavande-voile); color: var(--lavande-encre); }
+
+  /* ---------- Actualités ---------- */
+  .tete-section { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 36px; }
+  .grille-actus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+  .actu { display: flex; flex-direction: column; background: var(--carte); border: 1px solid var(--trait); border-radius: 20px; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+  .actu:hover { transform: translateY(-3px); box-shadow: 0 20px 40px -24px rgba(0, 21, 157, .35); }
+  .actu-image { aspect-ratio: 16 / 10; object-fit: cover; width: 100%; background: var(--bleu-voile); }
+  .actu-sans-image { aspect-ratio: 16 / 10; display: grid; place-items: center; background: var(--bleu); position: relative; overflow: hidden; }
+  .actu-sans-image img { width: 54px; opacity: .95; }
+  .actu-sans-image::after { content: ""; position: absolute; width: 220px; height: 220px; right: -70px; bottom: -90px; border-radius: 50%; background: radial-gradient(circle, var(--bleu-clair), transparent 70%); }
+  .actu-corps { padding: 20px 22px 22px; display: flex; flex-direction: column; flex: 1; }
+  .actu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--encre-pale); margin-bottom: 10px; }
+  .etiq { font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .actu h3 { font-size: 19px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; margin: 0 0 8px; }
+  .actu p { font-size: 15px; color: var(--encre-douce); margin: 0 0 14px; }
+  .actu .lien { margin-top: auto; align-self: flex-start; text-decoration: none; font-size: 14px; }
+
+  /* ---------- Atouts ---------- */
+  .blanc { background: #fff; }
+  .grille-atouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 40px; }
+  .atout { padding: 24px; border-radius: 20px; background: var(--fond); }
+  .ico { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; margin-bottom: 16px; }
+  .ico svg { width: 22px; height: 22px; }
+  .ico.or { background: var(--or-voile); color: var(--or-encre); }
+  .ico.corail { background: var(--corail-voile); color: var(--corail-encre); }
+  .ico.ciel { background: var(--ciel-voile); color: var(--ciel-encre); }
+  .ico.lavande { background: var(--lavande-voile); color: var(--lavande-encre); }
+  .atout h3 { font-size: 17px; font-weight: 800; margin: 0 0 6px; }
+  .atout p { font-size: 14.5px; color: var(--encre-douce); margin: 0; }
+
+  /* ---------- Établissements ---------- */
+  .grille-etab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 40px; }
+  .etab { position: relative; overflow: hidden; padding: 32px; border-radius: 24px; background: var(--carte); border: 1px solid var(--trait); }
+  .etab::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; }
+  .etab.tana::before { background: linear-gradient(var(--bleu), var(--ciel)); }
+  .etab.tama::before { background: linear-gradient(var(--bleu), var(--ciel)); }
+  .etab h3 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 4px; }
+  .etab .depuis { font-size: 14px; font-weight: 600; color: var(--bleu); margin: 0 0 14px; }
+  .etab p { margin: 0 0 6px; color: var(--encre-douce); font-size: 15px; }
+  .etab a { color: var(--encre); text-decoration: none; border-bottom: 1px solid var(--trait); font-weight: 600; }
+  .etab a:hover { color: var(--bleu); border-color: var(--bleu); }
+
+  /* ---------- Admissions ---------- */
+  .admission { position: relative; overflow: hidden; isolation: isolate; margin: 0 auto; border-radius: 32px; background: var(--encre); color: #fff; padding: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
+  .admission::after { content: ""; position: absolute; z-index: -1; width: 360px; height: 360px; right: -100px; top: -160px; border-radius: 50%; background: radial-gradient(circle, var(--bleu-clair), transparent 70%); }
+  .admission h2 { font-size: clamp(26px, 3vw, 36px); font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+  .admission p { margin: 0; font-size: 16px; color: rgba(255,255,255,.75); max-width: 560px; }
+  .admission .bouton { background: #fff; color: var(--bleu); }
+
+  /* ---------- Pied ---------- */
+  .pied { background: var(--bleu-fonce); color: rgba(255,255,255,.7); padding: 48px 0 32px; margin-top: 88px; font-size: 14px; }
+  .pied .cadre { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; }
+  .pied .marque { color: #fff; }
+  .pied .marque-sous { color: rgba(255,255,255,.6); }
+  .pied p { margin: 0; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1024px) {
+    .grille-atouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grille-actus { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .menu { display: none; }
+    .entete .bouton { margin-left: auto; }
+    .bandeau .cadre { grid-template-columns: 1fr; gap: 36px; padding-top: 40px; padding-bottom: 56px; }
+    .section { padding: 64px 0; }
+  }
+  @media (max-width: 640px) {
+    .cadre { padding: 0 16px; }
+    .entete .cadre { height: 64px; gap: 12px; }
+    .marque-sous { display: none; }
+    .marque-nom { font-size: 16px; white-space: nowrap; }
+    .p1, .p4 { display: none; }
+    .bandeau { border-radius: 0 0 32px 32px; }
+    .grille-actus, .grille-atouts, .grille-etab { grid-template-columns: 1fr; }
+    .ent { padding: 24px 20px; }
+    .etab, .admission { padding: 26px 22px; }
+    .admission { border-radius: 24px; }
+  }
+</style>
 </head>
-<body><p><a href="ent/">Ouvrir l'espace numérique de l'École Chateaubriand</a></p></body>
+<body>
+
+<header class="entete">
+  <div class="cadre">
+    <a class="marque" href="#">
+      <img src="embleme.png" alt="">
+      <div><div class="marque-nom">Lycée Chateaubriand</div><div class="marque-sous">Tananarive · Tamatave</div></div>
+    </a>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="#actualites">Actualités</a>
+      <a href="#ecole">L'école</a>
+      <a href="#etablissements">Nos établissements</a>
+      <a href="#admissions">Admissions</a>
+    </nav>
+    <a class="bouton bleu" href="#connexion">Espace ENT</a>
+  </div>
+</header>
+
+<section class="bandeau">
+  <span class="point p1"></span><span class="point p2"></span><span class="point p3"></span><span class="point p4"></span><span class="point p5"></span>
+  <div class="cadre">
+    <div>
+      <p class="pastille">Programmes français depuis 1994</p>
+      <h1>Apprendre avec <span class="surligne">exigence</span> et bienveillance</h1>
+      <p class="intro">Un cadre structuré et un suivi attentif de chaque élève, jusqu'au baccalauréat.</p>
+      <div class="actions">
+        <a class="bouton or" href="#admissions">Inscrire mon enfant
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="bouton clair" href="#ecole">Découvrir l'école</a>
+      </div>
+      <ul class="chiffres">
+        <li><b>2 établissements</b>un même réseau</li>
+        <li><b>DNB · EA · Bac</b>général et STMG</li>
+      </ul>
+    </div>
+
+    <div class="ent" id="connexion">
+      <p class="surtitre">ENT Chateaubriand</p>
+      <h2>Connexion</h2>
+      <p class="sous">Avec l'identifiant et le code remis par l'école.</p>
+      <div id="deja-connecte" hidden>
+        <p class="sous">Vous êtes déjà connecté sur cet appareil.</p>
+        <a class="bouton bleu" href="ent/">Ouvrir mon espace
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <form id="form-connexion">
+        <div class="champ">
+          <label for="identifiant">Identifiant</label>
+          <input id="identifiant" name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="champ champ-code">
+          <label for="code">Code</label>
+          <input id="code" name="code" type="password" autocomplete="current-password" required>
+          <button class="oeil" type="button" aria-label="Afficher le code" aria-pressed="false" onclick="
+            const c = document.getElementById('code'); const v = c.type === 'password';
+            c.type = v ? 'text' : 'password'; this.setAttribute('aria-pressed', v);
+            this.setAttribute('aria-label', v ? 'Masquer le code' : 'Afficher le code');">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <button class="bouton bleu" type="submit">Se connecter
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="ent-pied">
+        <a class="lien" href="ent/?oubli">Code oublié ?</a>
+        <span>Adressez-vous à la Direction.</span>
+      </div>
+      <ul class="espaces" aria-label="Espaces disponibles">
+        <li class="or">Administration</li><li class="corail">Professeurs</li><li class="ciel">Élèves</li><li class="lavande">Parents</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="actualites">
+  <div class="cadre">
+    <div class="tete-section">
+      <div>
+        <p class="surtitre">Actualités</p>
+        <h2 class="titre">La vie de l'école</h2>
+        <p class="chapo">Sorties, examens, événements : ce qui se passe dans nos deux établissements.</p>
+      </div>
+    </div>
+    <div class="grille-actus" id="liste-actus"></div>
+  </div>
+</section>
+
+<section class="section blanc" id="ecole">
+  <div class="cadre">
+    <p class="surtitre">L'école</p>
+    <h2 class="titre">Pourquoi choisir Chateaubriand ?</h2>
+    <p class="chapo">Plus de trente ans d'expérience à Madagascar.</p>
+    <div class="grille-atouts">
+      <div class="atout">
+        <div class="ico or"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM8 7h7M8 11h5"/></svg></div>
+        <h3>Programme français</h3>
+        <p>Les programmes officiels de l'Éducation nationale, enseignés jusqu'à la Terminale.</p>
+      </div>
+      <div class="atout">
+        <div class="ico corail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></div>
+        <h3>Préparation aux examens</h3>
+        <p>DNB, épreuves anticipées et Bac, avec deux examens blancs par an en conditions réelles.</p>
+      </div>
+      <div class="atout">
+        <div class="ico ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></div>
+        <h3>Orientation</h3>
+        <p>Stages en 3ᵉ et 2nde, forums, accompagnement Parcoursup et Études en France.</p>
+      </div>
+      <div class="atout">
+        <div class="ico lavande"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg></div>
+        <h3>Filières au lycée</h3>
+        <p>Bac général (Maths, PC, SVT) et Bac technologique STMG, spécialité Mercatique.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="etablissements">
+  <div class="cadre">
+    <p class="surtitre">Nos établissements</p>
+    <h2 class="titre">Un même réseau, deux villes</h2>
+    <div class="grille-etab">
+      <div class="etab tana">
+        <h3>Tananarive</h3>
+        <p class="depuis">Depuis 1994 · de la maternelle à la Terminale</p>
+        <p>Lot II R 5 Betongolo, 101 Tananarive</p>
+        <p><a href="tel:+261341698287">+261 34 16 982 87</a> · <a href="mailto:chateaube@yahoo.fr">chateaube@yahoo.fr</a></p>
+      </div>
+      <div class="etab tama">
+        <h3>Tamatave</h3>
+        <p class="depuis">Depuis 2021 · de la 6ᵉ à la Terminale</p>
+        <p>27 Rue Nationale, 501 Tamatave</p>
+        <p><a href="tel:+261345122778">+261 34 51 227 78</a> · <a href="mailto:chateaubetamatave@gmail.com">chateaubetamatave@gmail.com</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="admissions">
+  <div class="cadre">
+    <div class="admission">
+      <div>
+        <h2>Inscriptions et admissions</h2>
+        <p>Admission sur dossier et test, avec une réponse sous 24 à 72 h. Contactez l'établissement de votre choix pour connaître les places disponibles.</p>
+      </div>
+      <a class="bouton bleu" href="#etablissements">Nous contacter
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<footer class="pied">
+  <div class="cadre">
+    <div class="marque">
+      <img src="embleme-blanc.png" alt="">
+      <div><div class="marque-nom">Lycée Chateaubriand</div><div class="marque-sous">Tananarive · Tamatave</div></div>
+    </div>
+    <p>© 2026 Lycée Chateaubriand</p>
+  </div>
+</footer>
+
+<script>
+  // Connexion : l'identifiant et le code passent à l'ENT (même site, cet onglet seulement), qui se connecte
+  // aussitôt avec ses propres vérifications (essais limités, premier code à changer…), puis les efface.
+  (function () {
+    try { if (localStorage.getItem('ent-auth')) { document.getElementById('deja-connecte').hidden = false; document.getElementById('form-connexion').hidden = true; } } catch (e) {}
+    document.getElementById('form-connexion').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var login = document.getElementById('identifiant').value.trim(), code = document.getElementById('code').value;
+      try { sessionStorage.setItem('ent-connexion-accueil', JSON.stringify({ login: login, code: code, at: Date.now() })); } catch (x) {}
+      location.href = 'ent/';
+    });
+  })();
+</script>
+<script src="actualites.js"></script>
+<script>
+  // Affiche les articles du fichier actualites.js
+  const COULEURS = { "Information": "ciel", "Examens": "corail", "Orientation": "lavande", "Sortie": "or" };
+  const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+  const texte = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dateFr = d => { const [a, m, j] = String(d).split("-").map(Number); return a && m && j ? `${j} ${MOIS[m - 1]} ${a}` : a && m ? `${MOIS[m - 1]} ${a}` : texte(d); };
+
+  const liste = (typeof ACTUALITES !== "undefined" ? ACTUALITES : [])
+    .slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 4);
+
+  document.getElementById("liste-actus").innerHTML = liste.map(a => {
+    const c = COULEURS[a.categorie] || "or";
+    const visuel = a.image
+      ? `<img class="actu-image" src="images/${encodeURI(a.image)}" alt="" loading="lazy">`
+      : `<div class="actu-sans-image"><img src="embleme-blanc.png" alt=""></div>`;
+    const suite = a.lien ? `<a class="lien" href="${texte(a.lien)}" target="_blank" rel="noopener">Voir la publication →</a>` : "";
+    return `<article class="actu">${visuel}
+      <div class="actu-corps">
+        <div class="actu-meta"><span class="etiq" style="background:var(--${c}-voile);color:var(--${c}-encre)">${texte(a.categorie)}</span>
+          <span>${dateFr(a.date)}</span>${a.etab ? `<span>· ${texte(a.etab)}</span>` : ""}</div>
+        <h3>${texte(a.titre)}</h3>
+        <p>${texte(a.texte)}</p>${suite}
+      </div></article>`;
+  }).join("");
+</script>
+</body>
 </html>

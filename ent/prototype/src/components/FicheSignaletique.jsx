@@ -160,7 +160,7 @@ export function FicheForm({ studentKey, profile, account, accountName, onSigned,
       <Block title="Informations scolaires">
         <div className="grid grid-cols-2 gap-2">
           <Field label="Classe actuelle">{input('cls')}</Field>
-          <Field label="Entrée à l'École Chateaubriand">{input('enteredOn', { type: 'month' })}</Field>
+          <Field label="Entrée au Lycée Chateaubriand">{input('enteredOn', { type: 'month' })}</Field>
         </div>
         <Field label="Établissement précédent (nouveaux élèves)">{input('previousSchool')}</Field>
         <Field label="Pourquoi Chateaubriand ?"><textarea rows={2} value={f.why} onChange={(e) => set({ why: e.target.value })} className={inputCls} /></Field>

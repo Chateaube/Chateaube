@@ -1,5 +1,5 @@
 -- =============================================================================
---  ENT Chateaubriand — Mise à jour 18 : vues protégées (à lancer une fois, après 170)
+--  ENT Chateaubriand — Mise à jour 21 : vues protégées (à lancer une fois, après 200)
 --  Alerte Supabase « Security Definer View » (v_published_grades, v_account_statement…) : une vue de PostgreSQL
 --  lit les tables avec les droits de son créateur, sans les règles d'accès (RLS) de la personne connectée.
 --  Toute personne connectée (élève, parent compris) pouvait donc lire par l'adresse de l'API ce que ces vues
@@ -28,7 +28,7 @@ DO $$ DECLARE f regprocedure; BEGIN
   END LOOP;
 END $$;
 
--- suivi des mises à jour (150) : 180 s'ajoute à la liste
+-- suivi des mises à jour (150) : 210 s'ajoute à la liste
 CREATE OR REPLACE FUNCTION ent_installed_all() RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   WITH f(n, ok) AS (VALUES
@@ -49,7 +49,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     ('150', to_regprocedure('ent_installed()') IS NOT NULL),
     ('160', EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'ent_doc_check')),
     ('170', to_regprocedure('ent_publish_notes(text,text,jsonb)') IS NOT NULL),
-    ('180', NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    ('180', EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'ent_me' AND proconfig IS NOT NULL AND NOT has_function_privilege('anon', oid, 'EXECUTE'))),
+    ('190', to_regprocedure('ent_prof_classes()') IS NOT NULL),
+    ('200', EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ent_doc' AND policyname = 'doc_conseil_cpe_write')),
+    ('210', NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                         WHERE n.nspname = 'public' AND c.relkind = 'v'
                           AND NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false)))
   )
@@ -57,7 +60,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION ent_installed_all() FROM PUBLIC;
 
--- Vérification : 0 vue non protégée, 0 fonction sans chemin fixe, et la liste des mises à jour installées doit finir par 180
+-- Vérification : 0 vue non protégée, 0 fonction sans chemin fixe, et la liste des mises à jour installées doit finir par 210
 SELECT count(*) AS vues_non_protegees FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'v' AND NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false);
 SELECT count(*) AS fonctions_sans_chemin_fixe FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

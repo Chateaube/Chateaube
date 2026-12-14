@@ -264,7 +264,7 @@ function MonthlyCashExport({ movements }) {
       )}>
       <div className="cash-report">
         <div className="print-only mb-3 hidden">
-          <p className="text-lg font-semibold">École Chateaubriand {siteName()} — caisse de {label.toLowerCase()}</p>
+          <p className="text-lg font-semibold">Lycée Chateaubriand {siteName()} — caisse de {label.toLowerCase()}</p>
           <p className="text-xs">Édité le {todayFr()} par le secrétariat · {r.movements.length} mouvements</p>
         </div>
         <div className="overflow-x-auto">

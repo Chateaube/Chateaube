@@ -5,7 +5,7 @@ import { accord, schoolYearOf, classLongName, frDate } from '../rules/documents.
 import { printOnly } from '../print.js';
 import { addSignatureRequest } from '../signatureStore.js';
 import { today } from '../clock.js';
-import { brand } from '../siteBrand.js';
+import { brand, BRANDS } from '../siteBrand.js';
 import { activeSite } from '../site.js';
 
 // Certificat de scolarité selon la matrice de l'établissement : une demi-page A4,
@@ -21,10 +21,8 @@ export const SIGNATORIES = [
 // la Directrice adjointe l'est à Tamatave seulement.
 export const signatoriesHere = () => (activeSite() === 'TANA' ? SIGNATORIES.filter((s) => s.id === 'CHEFFE') : SIGNATORIES);
 
-const SITES = [
-  [`CHATEAUBRIAND ${brand().city.toUpperCase()}`, brand().address, brand().phone, brand().mail],
-  ['CHATEAUBRIAND TANANARIVE', 'Lot II R 5 Betongolo, 101 Antananarivo', '+261 34 16 982 87', 'chateaube@yahoo.fr'],
-];
+// les deux sites, celui du document en premier
+const SITES = [brand(), ...Object.values(BRANDS).filter((b) => b !== brand())].map((b) => ['LYCÉE CHATEAUBRIAND', b.address, b.phone, b.mail]);
 
 // Avec signatureUrl : document signé numériquement par la Direction ; stampUrl : tampon numérique
 // (envoi par e-mail) ; sur papier, le secrétariat tamponne à la main. Le code permet de vérifier le document.
@@ -37,7 +35,7 @@ export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0],
         <img src={logo} alt="Lycée Chateaubriand" className="w-[52mm]" />
         <p className="mt-8 text-[9.5px]">Une scolarité basée sur<br />les programmes français depuis 1994</p>
         {SITES.map(([n, a, t, m]) => (
-          <p key={n} className="mt-6 text-[9.5px] leading-tight text-navy-700">{n}<br />{a}<br />{t}<br />{m}</p>
+          <p key={a} className="mt-6 text-[9.5px] leading-tight text-navy-700">{n}<br />{a}<br />{t}<br />{m}</p>
         ))}
       </div>
       <div className="flex flex-col">

@@ -7,7 +7,8 @@ import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
 import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
 import { COUNCIL_DECISIONS, fmtAvg } from '../rules/grading.js';
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
-import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack } from '../rules/generalAppreciation.js';
+import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack, gaSheetRows, gaCorrections } from '../rules/generalAppreciation.js';
+import { readXlsx, sheetRows } from '../xlsxRead.js';
 import { checkAppreciation, autoFix } from '../rules/appreciation.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
@@ -35,7 +36,7 @@ export default function OnlineCouncil({ settings, role, go }) {
   const [cls, setCls] = useState(null);
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(null);
-  const [gaNote, setGaNote] = useState(''); const [gaError, setGaError] = useState('');
+  const [gaNote, setGaNote] = useState(''); const [gaMsg, setGaMsg] = useState(''); const [gaError, setGaError] = useState('');
   const [sync, setSync] = useState(null);
   const [printAll, setPrintAll] = useState(false); // livrets de toutes les classes, imprimés d'un coup
   useEffect(() => { if (!printAll) return; printOnly('.council-booklets-all', 'size: A4 portrait; margin: 10mm;', `Livrets de bord — ${TERM.label}`, { binding: true }); setPrintAll(false); }, [printAll]);
@@ -94,6 +95,24 @@ export default function OnlineCouncil({ settings, role, go }) {
     ['Moyenne de classe', ...subjects.map((s) => classAvg[s].avg ?? ''), generalStats.avg ?? ''],
   ] }]));
 
+  // appréciations générales à corriger dans Excel : export de toutes les classes, réimport direct (texte remplacé et validé)
+  const gaStudents = rosterClasses(data.roster).flatMap((c) => (data.roster.students ?? []).filter((s) => s.cls === c).map(nameOf)
+    .sort((a, b) => a.localeCompare(b, 'fr')).map((n) => ({ key: councilKey(c, n), cls: c, student: n })));
+  const exportGa = () => saveFile(`appreciations-generales-${TERM.id}.xlsx`, buildXlsx([{ name: 'Appréciations générales', rows: gaSheetRows(gaStudents, data.ga) }]));
+  const importGa = async (file) => {
+    setGaMsg('');
+    try {
+      const book = await readXlsx(await file.arrayBuffer());
+      const known = new Set(gaStudents.map((x) => x.key));
+      const list = Object.values(book).flatMap((sheet) => gaCorrections(sheetRows(sheet ?? []), data.ga)).filter((x) => known.has(x.key));
+      if (!list.length) { setGaMsg('Aucune appréciation changée dans le fichier.'); return; }
+      if (!window.confirm(`${list.length} appréciation(s) générale(s) vont être remplacées par le texte du fichier et validées (bulletin). Continuer ?`)) return;
+      setData((d) => ({ ...d, ga: { ...d.ga, ...Object.fromEntries(list.map((x) => [x.key, x.entry])) } }));
+      list.forEach((x) => saveDoc(x.key, 'CONSEIL', null, { ...x.entry, cls: x.cls, student: x.student }, { delay: 0 }));
+      setGaMsg(`${list.length} appréciation(s) générale(s) corrigée(s) et validée(s) : le bulletin les reprend telles quelles.`);
+    } catch (e) { setGaMsg(`Fichier illisible (${e.message}).`); }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -111,6 +130,8 @@ export default function OnlineCouncil({ settings, role, go }) {
           </label>
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
+          {isDirection && <Button variant="secondary" onClick={exportGa}>Appréciations générales à corriger (Excel)</Button>}
+          {isDirection && <label className="cursor-pointer rounded-xl px-3 py-2 text-sm font-medium text-navy-700 ring-1 ring-navy-200">Réimporter les appréciations corrigées<input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importGa(f); }} /></label>}
           <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape; margin: 8mm;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille des professeurs</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `Grille du bureau — ${cls} — ${TERM.label}`)}>Imprimer la grille du bureau (complète)</Button>
           <Button variant="secondary" onClick={() => setPrintAll(true)}>Imprimer tous les livrets</Button>
@@ -118,6 +139,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
         </div>
       </div>
+      {gaMsg && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 print:hidden">{gaMsg}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:hidden">
         <Stat label="Moyenne générale de la classe" value={fmtAvg(generalStats.avg)} hint={generalStats.avg == null ? '' : `de ${fmtAvg(generalStats.min)} à ${fmtAvg(generalStats.max)}`} />
@@ -202,7 +224,7 @@ export default function OnlineCouncil({ settings, role, go }) {
       {row && (
         <div className="grid gap-5 xl:grid-cols-[1fr_320px] xl:items-start print:hidden">
           <Card title="Avis du conseil : décision et appréciation générale"
-            subtitle={isDirection ? `Tapées par vous ou par le secrétariat · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Direction, puis envoyez-les-lui pour validation'}>
+            subtitle={isDirection ? `Tapées par vous, le secrétariat ou la CPE · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Direction, puis envoyez-les-lui pour validation'}>
             {isDirection && toValidate.length > 0 && (
               <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">À valider : {toValidate.map((n) => <button key={n} type="button" onClick={() => setCurrent(n)} className="font-medium underline">{n}</button>)}</p>
             )}
@@ -215,13 +237,13 @@ export default function OnlineCouncil({ settings, role, go }) {
                 {COUNCIL_DECISIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
             </label>
-            {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
+            {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.by && <span className="ml-2 text-slate-500">tapée par {{ DIRECTION: 'la Direction', BUREAU: 'le secrétariat', VIE_SCOLAIRE: 'la CPE' }[entry.by] ?? entry.by}</span>}{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
             <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => act(() => setGa(name, saveText(entry, e.target.value, role)))}
               aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             {gaError && <p className="mt-1 text-sm text-red-700">{gaError}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               <Button variant="secondary" disabled={!appText.trim() || autoFix(appText) === appText.trim()} onClick={() => act(() => setGa(name, saveText(entry, autoFix(appText), role)))}>Corriger la forme</Button>
-              {!isDirection && <Button disabled={!appText.trim() || entry.status === 'A_VALIDER'} onClick={() => act(() => setGa(name, submit(entry, 'BUREAU')))}>{entry.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
+              {!isDirection && <Button disabled={!appText.trim() || entry.status === 'A_VALIDER'} onClick={() => act(() => setGa(name, submit(entry, role)))}>{entry.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
               {isDirection && <Button disabled={!appText.trim() || entry.status === 'VALIDEE'} onClick={() => act(() => setGa(name, validate(entry, 'DIRECTION', appText)))}>{entry.status === 'VALIDEE' ? 'Validée' : 'Valider'}</Button>}
               {isDirection && entry.status === 'A_VALIDER' && (
                 <span className="flex flex-wrap gap-2">

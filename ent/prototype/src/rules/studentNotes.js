@@ -6,6 +6,10 @@ import { normalizeGrade } from './gradeInput.js';
 import { cellValue, classStats, isUngraded } from './grading.js';
 import { servicesFor } from '../online/roster.js';
 import { buildClassBulletins } from './onlineBulletins.js';
+import { orderSubjects } from './bulletin.js';
+
+/** Matières dans l'ordre du bulletin (ordre de l'école, puis celui choisi par la Direction). */
+export const inBulletinOrder = (subjects = [], order = []) => orderSubjects(subjects.map((x) => ({ ...x, label: x.subject })), order).map(({ label, ...x }) => x); // eslint-disable-line no-unused-vars
 
 const nameOf = (s) => `${s.lastName} ${s.firstName}`.trim();
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -21,7 +25,7 @@ export function markText(raw, scale) {
  * Notes d'une classe : { [nom de l'élève]: { term, subjects: [...], general, classGeneral } }.
  * carnets : { compte: carnet déjà réduit au trimestre (carnetForTerm) } ; roster : liste envoyée aux professeurs.
  */
-export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}, termLabel = '1er trimestre', onlyValidated = false, lockedOnly = false }) {
+export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}, termLabel = '1er trimestre', onlyValidated = false, lockedOnly = false, subjectOrder = [] }) {
   // « devoirs validés seulement » (2e trimestre et suivants) : un devoir compte dès que le professeur l'a validé
   const carnets = lockedOnly ? Object.fromEntries(Object.entries(all0).map(([tid, c]) => [tid, c && { ...c,
     evaluations: Object.fromEntries(Object.entries(c.evaluations ?? {}).map(([sid, list]) => [sid, c.validated?.[sid] ? list : (list ?? []).filter((e) => e.lockedAt)])) }])) : all0;
@@ -31,7 +35,7 @@ export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}
   for (const b of bulletins) {
     const name = b.student;
     const graded = b.rows.filter((row) => !isUngraded(row.label)); // Parcours d'ouverture : pas noté
-    const subjects = graded.map((row) => {
+    const subjects = inBulletinOrder(graded.map((row) => {
       const mine = services.filter(({ s }) => s.subject === row.label && s.students.includes(name));
       // « validées seulement » : la matière n'est ouverte que si chacun de ses professeurs a validé ses notes
       if (onlyValidated && !mine.every(({ tid, s }) => carnets[tid]?.validated?.[s.id])) return null;
@@ -45,10 +49,10 @@ export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}
         });
       }).filter((e) => e.mark !== null).sort((a, b) => a.date.localeCompare(b.date));
       return { subject: row.label, teacher: row.teacher, avg: row.avg, classAvg: row.classAvg ?? null, evals };
-    }).filter((x) => x && (x.evals.length || x.avg != null));
+    }).filter((x) => x && (x.evals.length || x.avg != null)), subjectOrder);
     // moyenne générale : seulement quand toutes les matières de l'élève sont ouvertes
     const all = subjects.length === graded.length;
-    out[name] = { term: termLabel, subjects, general: all ? b.general ?? null : null, classGeneral: all ? b.classGeneral ?? null : null, partial: !all };
+    out[name] = { term: termLabel, subjects, order: subjects.map((x) => x.subject), general: all ? b.general ?? null : null, classGeneral: all ? b.classGeneral ?? null : null, partial: !all };
   }
   return out;
 }

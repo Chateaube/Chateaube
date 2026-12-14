@@ -39,7 +39,7 @@ export async function officialReceiptPdf(r, { year = '2026-2027', logo = true } 
   let y = 10;
   try { if (!logo) throw new Error('sans logo'); const j = await logoJpeg(b.logo); y += pdf.jpeg(j.bytes, j.w, j.h, 55, y, 100); }
   catch {
-    pdf.text(105, y + 8, 'ÉCOLE COLLÈGE LYCÉE CHATEAUBRIAND', { size: 15, bold: true, align: 'center', color: BLUE });
+    pdf.text(105, y + 8, 'LYCÉE CHATEAUBRIAND', { size: 15, bold: true, align: 'center', color: BLUE });
     pdf.text(105, y + 14, b.address, { size: 10, align: 'center', color: BLUE }); pdf.text(105, y + 19, `Tél : ${b.phone} · ${b.mail}`, { size: 10, align: 'center', color: BLUE }); y += 22;
   }
   // titre

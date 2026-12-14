@@ -29,6 +29,7 @@ import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
 import { saveFile } from '../download.js';
 import { officialCompetencies } from '../data/officialCompetencies.js';
+import { epsCompetenciesFor } from '../rules/epsCompetencies.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, termById, termOfDate, termClosed } from '../rules/terms.js';
 
@@ -589,6 +590,8 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
         {cParts.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Choisissez « Droit » ou « Économie » pour chaque compétence : il en faut au moins une de chaque. Le bulletin affiche « Droit : … » ou « Économie : … ».</p>}
         <p className="mt-3 text-xs text-slate-500">Pas de bilan individuel par compétence : l'appréciation globale en tient lieu.</p>
       </Card>
+      <div className="space-y-5">
+      {isEps(service) && <EpsFromGrades evaluations={evaluations} level={levelOf(service.cls)} mine={mine} setMine={setMine} />}
       <Card title="Compétences proposées" subtitle={`${service.subject} · ${levelOf(service.cls)} — base de l'établissement et bulletins 2025-2026 ; cliquez « + » pour en reprendre une`}
         action={proposals.length > 1 && <Button variant="secondary" className="!py-1 text-xs" onClick={() => setMine([...mine, ...proposals])}>Tout reprendre</Button>}>
         {base.length === 0 ? <p className="text-sm text-slate-500">Pas de compétences de l'an dernier pour cette matière à ce niveau (matière nouvelle ou bulletin non transmis).</p>
@@ -613,7 +616,43 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
             </div>
           )}
       </Card>
+      </div>
     </div>
+  );
+}
+
+/** EPS : compétences des seules activités notées ce trimestre (d'après les intitulés des devoirs du carnet). */
+function EpsFromGrades({ evaluations = [], level, mine, setMine }) {
+  const { groups, roles } = epsCompetenciesFor(evaluations, level);
+  const have = new Set(mine.map((c) => c.trim().toLowerCase()));
+  const left = groups.flatMap((g) => g.items).filter((c) => !have.has(c.toLowerCase()));
+  const line = (c) => (
+    <li key={c} className="flex items-start justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
+      <span className={have.has(c.toLowerCase()) ? 'text-emerald-700' : 'text-slate-700'}>{c}</span>
+      {have.has(c.toLowerCase()) ? <span className="shrink-0 text-xs text-emerald-700">reprise ✓</span>
+        : <Button variant="ghost" className="shrink-0 !px-2 !py-0.5 text-xs" aria-label={`Reprendre : ${c}`} onClick={() => setMine([...mine, c])}>＋</Button>}
+    </li>
+  );
+  return (
+    <Card title="D'après vos notes du trimestre" subtitle={`${level} · une compétence par domaine noté dans votre carnet, et seulement ceux-là`}
+      action={left.length > 1 && <Button className="!py-1 text-xs" onClick={() => setMine([...mine, ...left])}>Tout reprendre</Button>}>
+      {!groups.length ? <p className="text-sm text-slate-600">Aucune activité reconnue dans les intitulés de vos devoirs. Nommez-les par l'activité (ex. « Vitesse », « Endurance », « Basket ») pour voir la compétence correspondante.</p> : (
+        <div className="space-y-3">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <p className="mb-1 text-xs font-semibold text-slate-500">{g.label} <span className="font-normal">· noté : {g.activities.join(', ')}</span></p>
+              <ul className="space-y-1">{g.items.map(line)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {roles && (
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <p className="mb-1 text-xs font-semibold text-slate-500">5. Rôles et entretien de soi <span className="font-normal">· seulement si travaillé et évalué ce trimestre</span></p>
+          <ul>{line(roles)}</ul>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -915,9 +954,15 @@ export default function GradebookModule({ settings, go, role }) {
     </div>
   );
   const appOnly = service.mode === 'APPRECIATION_SEULE';
-  // même matière, même année (Tle STMG et Tle Générale, 1re STMG et 1re Générale) : mêmes compétences
+  // même matière, même année (Tle STMG et Tle Générale, 1re STMG et 1re Générale) : partage des compétences possible
+  // seulement pour un programme commun aux deux séries (français, philosophie, histoire-géographie, langues, EPS, EMC) ;
+  // jamais pour les mathématiques ni les spécialités (programmes différents). Partage décoché par défaut : le
+  // professeur le coche lui-même, sinon chaque classe garde ses propres compétences.
   const yearOf = (cls) => levelOf(cls).split(' ')[0];
-  const siblings = SERVICES.filter((x) => x.id !== service.id && x.subject === service.subject && yearOf(x.cls) === yearOf(service.cls));
+  const COMMON = /^(fran|philo|hist|hg|lv|lang|angl|espa|allem|chin|eps|educ|emc|enseignement moral)/i;
+  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const siblings = COMMON.test(fold(service.subject)) ? SERVICES.filter((x) => x.id !== service.id && x.subject === service.subject && yearOf(x.cls) === yearOf(service.cls)) : [];
+  const isLinked = unlinked[serviceId] === false;
   // matière partagée dont l'appréciation est écrite par l'autre professeur : pas d'étape « Appréciations »
   const noApp = Boolean(service.noAppreciation);
   const currentStep = appOnly ? 'appreciations' : noApp && step === 'appreciations' ? 'notes' : step;
@@ -1038,9 +1083,9 @@ export default function GradebookModule({ settings, go, role }) {
             : <AppreciationsStep {...props} go={go} comments={tComments} setComments={setTComments} flags={tFlags} setFlags={setTFlags} />}
         </>)}
         {currentStep === 'competences' && <CompetenciesStep service={service} settings={settings} evaluations={props.evaluations} mine={tComps[serviceId] ?? []}
-          siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={!unlinked[serviceId]}
+          siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={isLinked}
           setLinked={(on) => setUnlinked({ ...unlinked, [serviceId]: !on })}
-          setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(unlinked[serviceId] ? {} : Object.fromEntries(siblings.map((x) => [x.id, v]))) })} />}
+          setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(isLinked ? Object.fromEntries(siblings.map((x) => [x.id, v])) : {}) })} />}
       </>)}
       {!appOnly && !NOUVEAU && (
         <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="tablist">
@@ -1054,9 +1099,9 @@ export default function GradebookModule({ settings, go, role }) {
       )}
       {!(NOUVEAU && !appOnly) && currentStep === 'notes' && <NotesStep {...props} go={go} competencies={tComps[serviceId] ?? []} comments={tComments} setComments={setTComments} />}
       {!(NOUVEAU && !appOnly) && currentStep === 'competences' && <CompetenciesStep service={service} settings={settings} evaluations={props.evaluations} mine={tComps[serviceId] ?? []}
-        siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={!unlinked[serviceId]}
+        siblings={siblings} siblingComps={siblings.map((x) => ({ ...x, comps: tComps[x.id] ?? [] }))} linked={isLinked}
         setLinked={(on) => setUnlinked({ ...unlinked, [serviceId]: !on })}
-        setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(unlinked[serviceId] ? {} : Object.fromEntries(siblings.map((x) => [x.id, v]))) })} />}
+        setMine={(v) => setTComps({ ...tComps, [serviceId]: v, ...(isLinked ? Object.fromEntries(siblings.map((x) => [x.id, v])) : {}) })} />}
       {!(NOUVEAU && !appOnly) && currentStep === 'appreciations' && <AppreciationsStep {...props} go={go} comments={tComments} setComments={setTComments} flags={tFlags} setFlags={setTFlags} />}
       </fieldset>
     </div>

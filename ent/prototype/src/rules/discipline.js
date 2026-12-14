@@ -166,7 +166,8 @@ export function passport(student, { attendance = [], forgets = [], colles = [] }
   const given = (f) => mine.some((c) => c.forgetId === f.id);
   // carnet de liaison : une colle par tranche d'oublis (1 ou 2 selon l'ancienneté), rattachée au dernier oubli de la tranche
   const per = carnetPerColle(isNew);
-  const carnets = myForgets.filter((f) => f.kind === CARNET);
+  // le même jour, le carnet n'est oublié qu'une fois (noté par deux personnes ou deux fois : un seul oubli)
+  const carnets = myForgets.filter((f, i, all) => f.kind === CARNET && all.findIndex((x) => x.kind === CARNET && x.date === f.date) === i);
   for (let k = 0; k + per <= carnets.length; k += per) {
     const block = carnets.slice(k, k + per);
     const last = block[block.length - 1];

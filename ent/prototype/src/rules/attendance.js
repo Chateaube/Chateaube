@@ -60,6 +60,8 @@ export const justifyDeadline = (a) => plusHours(absenceStart(a), JUSTIFY_HOURS);
 /** JUSTIFIEE, A_JUSTIFIER (avec les heures restantes) ou NON_JUSTIFIEE (délai dépassé). */
 export function justification(a, now) {
   if (a.justified) return { status: 'JUSTIFIEE' };
+  // constat de la vie scolaire (retard sans carnet, absence du cahier de textes sans billet) : non justifié d'emblée
+  if (a.source === 'CONSTAT') return { status: 'NON_JUSTIFIEE', deadline: absenceStart(a) };
   const deadline = justifyDeadline(a);
   if (now >= deadline) return { status: 'NON_JUSTIFIEE', deadline };
   const left = Math.ceil((new Date(`${deadline}:00Z`) - new Date(`${now}:00Z`)) / 3_600_000);

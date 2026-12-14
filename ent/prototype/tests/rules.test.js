@@ -3147,3 +3147,86 @@ test('Abréviations droit / économie : séparées en 1re STMG, réunies en Term
   assert.equal(shortLabel('Économie', 'Terminale STMG'), 'DRT - ECO');
   assert.equal(shortLabel('Droit et économie', 'Terminale STMG'), 'DRT - ECO');
 });
+
+test('constat (retard sans carnet, absence sans billet) : non justifié tout de suite ; carnet oublié deux fois le même jour = un seul oubli', () => {
+  assert.equal(justification({ source: 'CONSTAT', kind: 'ABSENCE', date: '2026-12-14', slot: 'Journée' }, '2026-12-14T08:00').status, 'NON_JUSTIFIEE');
+  assert.equal(justification({ source: 'BILLET', kind: 'ABSENCE', date: '2026-12-14', slot: 'Journée', justified: true }, '2026-12-20T08:00').status, 'JUSTIFIEE');
+  const f = (id, date) => ({ id, student: 'ELEVE Test', date, kind: 'Carnet de liaison', by: 'X' });
+  const p = passport('ELEVE Test', { forgets: [f('a', '2026-12-11'), f('b', '2026-12-11')], colles: [] }, { today: '2026-12-14' });
+  assert.equal(p.toGive.length, 1);
+  assert.equal(p.carnets, 1);
+});
+
+import { inBulletinOrder } from '../src/rules/studentNotes.js';
+test('notes des élèves : même ordre que le bulletin', () => {
+  const s = (subject) => ({ subject });
+  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Anglais'), s('Français'), s('EPS')]).map((x) => x.subject), ['Français', 'Anglais', 'Mathématiques', 'EPS']);
+  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Français')], ['Mathématiques', 'Français']).map((x) => x.subject), ['Mathématiques', 'Français']);
+});
+
+import { epsCompetenciesFor } from '../src/rules/epsCompetencies.js';
+test('EPS : une compétence par domaine noté, au niveau de la classe', () => {
+  const ev = (title) => ({ title });
+  const ids = (r) => r.groups.map((g) => g.id);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Vitesse 50 m'), ev('Endurance')], '4e')), ['PERF']);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Endurance'), ev('Basket — match')], '6e')), ['PERF', 'AFFR']);
+  assert.match(epsCompetenciesFor([ev('Endurance')], '6e').groups[0].items[0], /^Courir, sauter, lancer/);
+  assert.match(epsCompetenciesFor([ev('Musculation')], '1re STMG').groups[0].items[0], /entretien de soi/);
+  assert.match(epsCompetenciesFor([ev('Badminton')], 'Tle G').groups[0].items[0], /basculer le rapport de force/);
+  assert.equal(epsCompetenciesFor([ev('Vitesse')], '2de').roles, null);
+  assert.equal(epsCompetenciesFor([ev('DS n°1')], '3e').groups.length, 0);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Crisscross'), ev('Basket')], '6e')), ['PERF', 'AFFR']);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Cross')], '5e')), ['PERF']);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Crossfit')], '1re G')), ['SANTE']);
+});
+
+test('appréciation générale : la CPE tape et envoie, seule la Direction valide', () => {
+  const e = submit(saveText({}, 'Trimestre sérieux, continuez ainsi.', 'VIE_SCOLAIRE'), 'VIE_SCOLAIRE');
+  assert.equal(e.status, 'A_VALIDER');
+  assert.equal(e.by, 'VIE_SCOLAIRE');
+  assert.throws(() => validate(e, 'VIE_SCOLAIRE'));
+  assert.equal(validate(e, 'DIRECTION').status, 'VALIDEE');
+});
+
+test('appréciations générales corrigées par fichier : remplacées et validées directement', async () => {
+  const { gaSheetRows, gaCorrections, GA_HEAD } = await import('../src/rules/generalAppreciation.js');
+  const ga = { 'conseil:6e|A B': { text: 'Bon trimestre', status: 'A_VALIDER', by: 'VIE_SCOLAIRE' }, 'conseil:6e|C D': { text: 'Ok.', status: 'VALIDEE' } };
+  const sheet = gaSheetRows([{ key: 'conseil:6e|A B', cls: '6e', student: 'A B' }], ga);
+  assert.equal(sheet[1][4], 'Bon trimestre');
+  const row = (k, t) => ({ [GA_HEAD[0]]: k, [GA_HEAD[4]]: t });
+  const out = gaCorrections([row('conseil:6e|A B', 'Bon trimestre.'), row('conseil:6e|C D', 'Ok.'), row('conseil:6e|E F', ''), row('conseil:resume|6e', 'x')], ga);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].entry.text, 'Bon trimestre.'); assert.equal(out[0].entry.status, 'VALIDEE'); assert.equal(out[0].student, 'A B');
+});
+
+test('parents prévenus automatiquement à 8 h, 14 h et 17 h, seulement pour ce qui a été saisi avant', async () => {
+  const { lastNotice, nextNotice, applyNotices } = await import('../src/rules/parentNotice.js');
+  const t = (s) => new Date(`2026-12-14T${s}:00`);
+  assert.equal(lastNotice(t('10:30')).getHours(), 8); assert.equal(nextNotice(t('10:30')).getHours(), 14);
+  assert.equal(lastNotice(t('07:00')).getDate(), 13); assert.equal(nextNotice(t('18:00')).getDate(), 15);
+  const rows = [
+    { id: 'a', notified: false, at: t('07:20').toISOString() },
+    { id: 'b', notified: false, at: t('09:10').toISOString() },
+    { id: 'c', notified: true, at: t('07:10').toISOString() },
+    { id: 'd', notified: false, date: '2026-12-11' },
+  ];
+  assert.equal(applyNotices(rows, t('07:59')).filter((r) => r.autoNotified).map((r) => r.id).join(), 'd');
+  const out = applyNotices(rows, t('10:00'));
+  assert.equal(out.filter((r) => r.autoNotified).map((r) => r.id).join(), 'a,d');
+  assert.equal(applyNotices(out, t('11:00')), null);
+  assert.equal(applyNotices(out, t('14:05')).filter((r) => r.autoNotified).length, 3);
+});
+
+test('punitions et colles : visibles par la famille au premier envoi (8 h, 14 h, 17 h) après la saisie', async () => {
+  const { lifeOf } = await import('../src/rules/studentLife.js');
+  const t = (x) => new Date(`2026-12-14T${x}:00`);
+  const data = {
+    attendance: [{ student: 'A', date: '2026-12-14', kind: 'ABSENCE', notified: false }, { student: 'A', date: '2026-12-13', kind: 'ABSENCE', notified: true }],
+    sanctions: [{ student: 'A', date: '2026-12-14', measure: 'X', at: t('09:30').toISOString() }, { student: 'A', date: '2026-12-01', measure: 'X' }],
+    passport: { colles: [{ student: 'A', id: 'c', at: t('09:30').toISOString(), when: '2026-12-16T13:00' }] },
+  };
+  const at10 = lifeOf('A', data, t('10:00'));
+  assert.equal(at10.absences.length, 1); assert.equal(at10.mesures.length, 1); assert.equal(at10.colles.length, 0);
+  const at14 = lifeOf('A', data, t('14:01'));
+  assert.equal(at14.mesures.length, 2); assert.equal(at14.colles.length, 1);
+});

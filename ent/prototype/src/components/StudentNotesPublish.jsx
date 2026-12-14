@@ -5,6 +5,7 @@ import { fetchDocs } from '../online/docs.js';
 import { fetchRoster } from '../online/roster.js';
 import { carnetForTerm, bulletinTermAt } from '../rules/terms.js';
 import { buildClassNotes, sameStudent, studentName } from '../rules/studentNotes.js';
+import { savedBulletinOrder } from '../bulletinOrderStore.js';
 import { labelsFor } from '../engagementsStore.js';
 import { askConfirm } from './Dialogs.jsx';
 import OnlineStudentPortal from './OnlineStudentPortal.jsx';
@@ -29,7 +30,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
 
   const notesOf = useMemo(() => {
     const cache = {};
-    return (c) => (cache[c] ??= src?.roster ? buildClassNotes({ cls: c, students, roster: src.roster, carnets: src.carnets, termLabel: term.label, onlyValidated }) : {});
+    return (c) => (cache[c] ??= src?.roster ? buildClassNotes({ cls: c, students, roster: src.roster, carnets: src.carnets, termLabel: term.label, onlyValidated, subjectOrder: savedBulletinOrder() }) : {});
   }, [src, students.length, onlyValidated]);
   const published = (src?.docs ?? []).filter((d) => d.value?.notes);
   const lastAt = published.map((d) => d.value.notes.publishedAt).sort().pop();

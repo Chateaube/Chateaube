@@ -13,7 +13,10 @@ const UPDATES = [
   ['130', '130_droits_professeurs.sql', 'droits des professeurs resserrés'], ['140', '140_connexion_progressive.sql', 'blocage progressif de la connexion'],
   ['150', '150_suivi_mises_a_jour.sql', 'suivi des mises à jour'], ['160', '160_controle_donnees.sql', 'contrôle des données par le serveur'],
   ['170', '170_notes_eleves.sql', 'notes envoyées aux élèves par les professeurs'],
-  ['180', '180_vues_protegees.sql', 'vues protégées (alerte Security Definer View)'],
+  ['180', '180_securite_supabase.sql', 'avertissements de sécurité de Supabase'],
+  ['190', '190_fiches_eleves_professeurs.sql', 'fiches des élèves : chaque professeur ne lit que ses classes'],
+  ['200', '200_appreciation_generale_cpe.sql', 'la CPE saisit les appréciations générales avec vous (sans voir les notes)'],
+  ['210', '210_vues_protegees.sql', 'vues protégées (alerte Security Definer View)'],
 ];
 const missing = (e) => e && /PGRST202|Could not find the function|does not exist|404/i.test(`${e.code} ${e.message}`);
 // avant la mise à jour 15 : quelques fonctions témoins
