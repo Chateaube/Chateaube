@@ -3175,4 +3175,7 @@ test('EPS : une compétence par domaine noté, au niveau de la classe', () => {
   assert.match(epsCompetenciesFor([ev('Badminton')], 'Tle G').groups[0].items[0], /basculer le rapport de force/);
   assert.equal(epsCompetenciesFor([ev('Vitesse')], '2de').roles, null);
   assert.equal(epsCompetenciesFor([ev('DS n°1')], '3e').groups.length, 0);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Crisscross'), ev('Basket')], '6e')), ['PERF', 'AFFR']);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Cross')], '5e')), ['PERF']);
+  assert.deepEqual(ids(epsCompetenciesFor([ev('Crossfit')], '1re G')), ['SANTE']);
 });

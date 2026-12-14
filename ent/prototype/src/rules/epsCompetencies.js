@@ -78,7 +78,7 @@ export const EPS_ACTIVITIES = [
   ['Escalade', 'MILIEU', /escalade|grimpe/],
   ['Course en durée', 'SANTE', /course (de|en) duree/], // lycée : entretien de soi ; collège : performance
   ['Vitesse', 'PERF', /vitesse|sprint|\b(30|40|50|60|80|100) ?m\b|relais|haies/],
-  ['Endurance / demi-fond', 'PERF', /endurance|demi[- ]?fond|\b(800|1 ?000|1 ?500|3 ?000) ?m\b|cooper|vma|luc leger/],
+  ['Endurance / demi-fond', 'PERF', /endurance|demi[- ]?fond|cross(?!fit)|criss|\b(800|1 ?000|1 ?500|3 ?000) ?m\b|cooper|vma|luc leger/],
   ['Sauts', 'PERF', /saut|longueur|hauteur|triple|multibond/],
   ['Lancers', 'PERF', /lancer|poids|javelot|disque|vortex/],
   ['Athlétisme', 'PERF', /athle|epreuve combinee|triathlon|pentathlon/],
@@ -118,4 +118,4 @@ export function epsCompetenciesFor(evaluations, level) {
   return { groups, roles };
 }
 
-export const isEps = (subject) => /^(eps|education physique)/.test(fold(subject));
+export const isEps = (subject) => /^(e\.? ?p\.? ?s\b|education physique|sport)/.test(fold(subject).trim());
