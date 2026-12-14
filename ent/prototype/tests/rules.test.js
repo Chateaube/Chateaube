@@ -3269,3 +3269,12 @@ test('appareil sur Tana : aucune écriture dans les documents de Tamatave', asyn
   const tmv = guardTana(fakeClient(), () => 'TMV');
   assert.equal((await tmv.from('ent_doc').upsert({ key: 'roster' })).error, null);
 });
+
+test('import sans matricule : matricule ajouté par classe, ordre alphabétique, sans toucher aux existants', async () => {
+  const { fillMatricules } = await import('../src/rules/enrollment.js');
+  const { students, added } = fillMatricules([
+    { cls: '6e', lastName: 'B', firstName: 'x', number: '' }, { cls: '6e', lastName: 'A', firstName: 'y', number: '' },
+    { cls: '6e', lastName: 'C', firstName: 'z', number: '6E-001' }, { cls: '2de', lastName: 'D', firstName: 'w', number: '' }]);
+  assert.equal(added, 3);
+  assert.deepEqual(students.map((s) => s.number), ['6E-003', '6E-002', '6E-001', '2DE-001']);
+});

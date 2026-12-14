@@ -200,3 +200,16 @@ export const missingDocuments = (profile, kind, cls = profile.cls) => documentsF
 // Campagne de pré-inscription en ligne : ouverte entre deux dates fixées par la Direction (ex. en mai).
 export const DEFAULT_CAMPAIGN = { year: '2027-2028', opens: '2027-05-03', closes: '2027-07-16' };
 export const campaignOpen = (c, today) => Boolean(c?.opens && c?.closes && today >= c.opens && today <= c.closes);
+
+/**
+ * Import d'une liste sans matricule (ex. Tana) : chaque élève qui n'en a pas reçoit le suivant de sa classe,
+ * dans l'ordre alphabétique (6E-001, 6E-002…). Les matricules déjà donnés ne changent jamais.
+ */
+export function fillMatricules(students) {
+  const taken = students.map((s) => s.number).filter(Boolean);
+  const fold = (s) => `${s.lastName} ${s.firstName}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const todo = students.filter((s) => !s.number && s.cls).sort((a, b) => a.cls.localeCompare(b.cls) || fold(a).localeCompare(fold(b)));
+  const given = new Map();
+  for (const s of todo) { const n = nextMatricule(s.cls, taken); taken.push(n); given.set(s, n); }
+  return { students: students.map((s) => (given.has(s) ? { ...s, number: given.get(s) } : s)), added: given.size };
+}
