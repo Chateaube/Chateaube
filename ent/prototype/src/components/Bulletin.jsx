@@ -15,7 +15,7 @@ export function BulletinSheet({ b }) {
     <div className="bulletin mx-auto w-full max-w-[1000px] break-after-page bg-white p-8 text-[10.5px] leading-snug text-black shadow-soft print:max-w-none print:p-0 print:text-[9px] print:leading-tight print:shadow-none"
       style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex items-start justify-between gap-6">
-        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="w-[300px] shrink-0" />
+        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[64px] w-auto shrink-0 object-contain object-left" />
         <div className="text-right">
           <p className="text-[14px] font-bold">Bulletin du {b.term}</p>
           <p className="font-bold">Année Scolaire {b.year}</p>
@@ -69,7 +69,7 @@ export function BulletinSheet({ b }) {
         {b.decision && <p className="mt-1 font-normal">Décision du conseil : {b.decision}</p>}
       </div>
       {/* à l'impression, cette mention est le pied de page de chaque page (bulletinPage) */}
-      <p className="mt-6 text-[8px] text-slate-500 print:hidden">CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ.</p>
+      <p className="mt-6 text-left text-[7px] text-slate-400 print:hidden">CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ.</p>
     </div>
   );
 }
