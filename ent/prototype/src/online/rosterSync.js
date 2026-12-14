@@ -9,6 +9,7 @@ import { normalizeFiches } from '../rules/carnetSpecialty.js';
 import { readStored, writeStored } from '../persist.js';
 import { computeRoster, rosterDiff, teacherLabel } from '../rules/rosterCompute.js';
 import { CASH_ACCOUNTS } from '../components/CollectPayment.jsx';
+import { activeSite } from '../site.js';
 
 let pending = null; // { roster, fiches, diff }
 export const pendingRoster = () => pending;
@@ -16,6 +17,9 @@ const tell = () => { try { window.dispatchEvent(new CustomEvent('ent-roster', { 
 
 /** Recalcule et envoie si besoin. Renvoie 'same' | 'sent' | 'pending' | 'skip' | 'error'. */
 export async function syncRoster({ confirm = false } = {}) {
+  // la liste des classes en ligne (« roster ») est celle de Tamatave : depuis Tana, on n'y touche jamais
+  // (sinon la liste de Tana remplacerait celle de Tamatave : élèves et classes des professeurs retirés)
+  if (activeSite() === 'TANA') { pending = null; return 'skip'; }
   if (confirm && pending) return upload(pending.roster, pending.fiches, true);
   const students = currentStudents();
   if (!students.length) return 'skip'; // pas de liste d'élèves sur cet appareil : on ne touche à rien
@@ -46,6 +50,7 @@ export async function syncRoster({ confirm = false } = {}) {
 }
 
 async function upload(roster, fiches, confirmed) {
+  if (activeSite() === 'TANA') return 'skip';
   const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: { ...roster, sentAt: new Date().toISOString() } });
   if (error) return 'error';
   if (fiches) writeStored('ent-s-fiches-agents', fiches);
