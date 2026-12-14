@@ -18,7 +18,7 @@ import { isEduFinance, readEduFinance } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
 import { CLASS_FEES } from '../data/accounting.js';
 import { accountsKey } from './CollectPayment.jsx';
-import { loadStudentLock } from '../rules/studentLock.js';
+import { loadStudentLock, saveStudentLock } from '../rules/studentLock.js';
 
 // Onglets du modèle pris en compte dès maintenant ; les autres seront repris par la version serveur
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -123,7 +123,7 @@ export function mergeStudents(previous, incoming) {
   const byId = new Map(previous.map((x) => [studentId(x), x]));
   const byNumber = new Map(previous.filter((x) => x.number).map((x) => [x.number, studentId(x)]));
   incoming.forEach((x) => {
-    const k = (x.number && byNumber.get(x.number)) ?? studentId(x);
+    const k = (x.number && byNumber.get(x.number)) || studentId(x); // sans matricule (Tana) : nom, prénom, date de naissance
     byId.set(k, { ...byId.get(k), ...x });
   });
   return [...byId.values()];
@@ -140,8 +140,11 @@ export default function ImportModule({ role = 'DIRECTION' }) {
   const [renumber, setRenumber] = useState(true);
   // Onglets à reprendre : au premier import, tout ; à un réimport, ce qui remplacerait des corrections faites
   // dans l'ENT (répartition des classes, notes officielles de 1re, inventaire) est décoché par défaut.
-  const [skip, setSkip] = useState(() => new Set(current?.students?.length ? ['staff', 'official', 'inventory'] : []));
-  const studentsLocked = Boolean(loadStudentLock()) && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
+  // quelques élèves d'un essai (moins de 20) : traité comme un premier import, tout est coché
+  const [skip, setSkip] = useState(() => new Set(current?.students?.length >= 20 ? ['staff', 'official', 'inventory'] : []));
+  const [lockOn, setLockOn] = useState(() => Boolean(loadStudentLock()));
+  const studentsLocked = lockOn && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
+  const unlock = () => { saveStudentLock(null); setLockOn(false); };
   const use = (k) => !skip.has(k) && !(k === 'students' && studentsLocked);
   const [showImport, setShowImport] = useState(false);
   const [extras, setExtras] = useState(null);
@@ -244,7 +247,9 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     if (newTimetable) more += ` Emploi du temps : ${extras.timetable.slots.length} cours.`;
     else if (extras?.timetable?.slots.length) more += role === 'DIRECTION' ? ' Emploi du temps gardé tel quel.' : ' Emploi du temps non remplacé : seule la Direction peut le faire.';
     // fichier de caisse seule : on ne parle ni d'élèves ni de professeurs (ils n'ont pas bougé)
-    const head = analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.` : 'Élèves et professeurs inchangés.';
+    const notTaken = analysis && !use('students') ? (studentsLocked ? 'liste des élèves verrouillée' : 'case « Élèves » décochée') : '';
+    const head = notTaken ? `Élèves du fichier NON repris (${notTaken}) : ${data.students.length} élève${data.students.length > 1 ? 's' : ''} dans l'ENT, comme avant. ${use('staff') && assignments ? `${teacherCount(data.assignments)} professeurs importés.` : ''}`
+      : analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.` : 'Élèves et professeurs inchangés.';
     setDone(analysis || assignments ? `${head}${more} Les données fictives ont disparu de tous les écrans : seuls vos élèves et vos professeurs apparaissent, et le reste (absences, punitions, caisse, annonces, tâches…) part de zéro.` : `${head}${more}`);
     // enregistré dans le navigateur : on recharge pour que tous les écrans (dates, listes) repartent des vraies données
     if (where === 'LOCAL') {
@@ -378,12 +383,18 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       )}
 
       {!analysis && !assignments && !extras && <p className="text-sm text-slate-600">Choisissez le fichier Excel rempli : les élèves et les professeurs s'affichent ici pour vérification avant l'import.</p>}
+      {studentsLocked && analysis && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          <p><strong>La liste des élèves est verrouillée</strong> : les {analysis.students.length} élèves du fichier ne seront pas repris ({current.students.length} élève{current.students.length > 1 ? 's' : ''} dans l'ENT aujourd'hui).</p>
+          {role === 'DIRECTION' ? <Button className="mt-2" onClick={unlock}>Déverrouiller la liste pour importer</Button> : <p className="mt-1">Demandez à la Direction de la déverrouiller (Élèves › Liste et fiches).</p>}
+        </div>
+      )}
       {/* un fichier qui ne contient que la caisse (paiements, dépenses) s'importe aussi : élèves et professeurs restent tels quels */}
       {(analysis || assignments || extras?.timetable?.slots.length > 0 || extras?.payments?.movements.length > 0 || extras?.expenses?.length > 0 || extras?.cashMoves?.length > 0
         || Object.keys(extras?.official ?? {}).length > 0 || extras?.inventory?.length > 0) && (
         <div className="flex flex-wrap items-center gap-3">
           {(() => {
-            const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée par la Direction, non reprise` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
+            const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée, non reprise (${current.students.length} dans l'ENT, ${analysis.students.length} dans le fichier)` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
               ['staff', assignments && `Personnel et classes des professeurs (${teacherCount(assignments)}) : remplace la répartition actuelle`],
               ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : ajoutés à ceux déjà repris, sans doublon`],
               ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],
