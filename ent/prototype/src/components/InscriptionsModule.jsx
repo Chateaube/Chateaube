@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { siteName, activeSite } from '../site.js';
+import { currentStudents } from '../importStore.js';
 import { logActivity } from '../activityStore.js';
 import { Avatar, Badge, Button, Card, Icon, Stat, Tel } from './ui.jsx';
 import { PREREGISTRATIONS, PREREG_SOURCES, ENROLL_CLASSES, LANGUAGES, RELATIONS } from '../data/enrollment.js';
@@ -645,8 +646,8 @@ export default function InscriptionsModule({ role }) {
   const complete = (p) => setForm({ initial: { ...p, guardians: p.guardians.length ? p.guardians : [{ ...emptyGuardian(), payer: true }] }, kind: 'COMPLETER' });
   const reenrol = (p) => setForm({ initial: { ...p, cls: nextClass(p.cls) }, kind: 'REINSCRIPTION' });
   const save = (input) => {
-    // inscription définitive d'un nouvel élève : matricule de l'année (TG-001…), jamais réattribué
-    const p = form.kind === 'INSCRIPTION' && !input.number ? { ...input, number: nextMatricule(input.cls, profiles.map((x) => x.number)) } : input;
+    // inscription définitive d'un nouvel élève : matricule du site et de l'année (TNR26-001…), jamais réattribué
+    const p = form.kind === 'INSCRIPTION' && !input.number ? { ...input, number: nextMatricule(input.cls, [...profiles.map((x) => x.number), ...currentStudents().map((x) => x.number)], { site: activeSite() }) } : input;
     const id = p.id ?? `f${Date.now()}`;
     const next = p.id ? profiles.map((x) => (x.id === p.id ? p : x)) : [...profiles, { ...p, id }];
     setProfiles(next);

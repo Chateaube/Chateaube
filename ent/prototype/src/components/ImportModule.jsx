@@ -4,6 +4,7 @@ import { csvCell } from '../rules/csv.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { parseTable, analyzeStudents, parseAssignments, teacherCount, byTeacher } from '../rules/importer.js';
 import { loadImport, saveImport, clearImport, currentStudents } from '../importStore.js';
+import { activeSite } from '../site.js';
 import { resetDemoState } from '../demoData.js';
 import { hoursByClass, checkAgainstAssignments } from '../rules/timetableImport.js';
 import { ASSIGNMENTS } from '../data/staffAssignments.js';
@@ -198,7 +199,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       importedAt: current?.importedAt,
       // Réimport : fusion, jamais d'effacement — un élève déjà importé (même nom, même date de naissance) est
       // mis à jour, un nouveau est ajouté, ceux qui ne figurent pas dans ce fichier sont gardés.
-      students: analysis && use('students') ? fillMatricules(mergeStudents(current?.students ?? [], withExtras(analysis.students.map((s) => (renumber && s.student.suggestedNumber ? { ...s.student, number: s.student.suggestedNumber } : s.student)), extras ?? {})), fileRank).students : current?.students ?? [],
+      students: analysis && use('students') ? fillMatricules(mergeStudents(current?.students ?? [], withExtras(analysis.students.map((s) => (renumber && s.student.suggestedNumber ? { ...s.student, number: s.student.suggestedNumber } : s.student)), extras ?? {})), fileRank, { site: activeSite() }).students : current?.students ?? [],
       assignments: (use('staff') ? assignments : null) ?? current?.assignments ?? [],
       // emploi du temps : le nouveau remplace l'ancien en entier (c'est la semaine type de l'année)
       timetable: newTimetable ? extras.timetable.slots : current?.timetable ?? null,
@@ -255,7 +256,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     const noNum = analysis && use('students') ? analysis.students.filter((x) => !x.student.number).length : 0;
     const notTaken = analysis && !use('students') ? (studentsLocked ? 'liste des élèves verrouillée' : 'case « Élèves » décochée') : '';
     const head = notTaken ? `Élèves du fichier NON repris (${notTaken}) : ${data.students.length} élève${data.students.length > 1 ? 's' : ''} dans l'ENT, comme avant. ${use('staff') && assignments ? `${teacherCount(data.assignments)} professeurs importés.` : ''}`
-      : analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.${noNum ? ` Matricule ajouté automatiquement aux élèves qui n'en avaient pas (par classe, dans l'ordre d'inscription du fichier : 6E-001, 6E-002…).` : ''}` : 'Élèves et professeurs inchangés.';
+      : analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.${noNum ? ` Matricule ajouté automatiquement aux élèves qui n'en avaient pas (dans l'ordre d'inscription du fichier : ${activeSite() === 'TANA' ? 'TNR' : 'TMV'}26-001, 002…).` : ''}` : 'Élèves et professeurs inchangés.';
     setDone(analysis || assignments ? `${head}${more} Les données fictives ont disparu de tous les écrans : seuls vos élèves et vos professeurs apparaissent, et le reste (absences, punitions, caisse, annonces, tâches…) part de zéro.` : `${head}${more}`);
     // enregistré dans le navigateur : on recharge pour que tous les écrans (dates, listes) repartent des vraies données
     if (where === 'LOCAL') {

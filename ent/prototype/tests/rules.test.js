@@ -806,9 +806,11 @@ test('un code personnel par responsable, nationalités proposées', () => {
   assert.equal(accessCode(guardianKey(p.guardians[0])), mere.code); // même parent, même code pour ses autres enfants
   assert.deepEqual(nationalityLabels(['MG', 'FR', 'KM']), ['Malgache', 'Française', 'Autre (KM)']);
   assert.deepEqual(nationalityLabels(['MG', 'XX'], 'Comorienne'), ['Malgache', 'Comorienne']);
-  assert.equal(nextMatricule('Terminale Générale', ['TG-001', 'TG-002', 'TSTMG-005']), 'TG-003');
-  assert.equal(nextMatricule('Terminale Générale', ['TG-001', 'TG-004']), 'TG-005'); // un départ ne fait pas reculer
-  assert.equal(nextMatricule('1re STMG', []), '1STMG-001');
+  const on = '2026-12-14';
+  assert.equal(nextMatricule('Terminale Générale', ['TMV26-001', 'TMV26-002', 'TNR26-005', '6E-009'], { on }), 'TMV26-003');
+  assert.equal(nextMatricule('6e', ['TMV26-001', 'TMV26-004'], { on }), 'TMV26-005'); // un départ ne fait pas reculer
+  assert.equal(nextMatricule('1re STMG', [], { site: 'TANA', on }), 'TNR26-001');
+  assert.equal(nextMatricule('1re STMG', ['TNR26-004'], { site: 'TANA', on: '2027-09-02' }), 'TNR27-001');
   assert.ok(hasOtherNationality(['MG', 'KM']));
   assert.deepEqual(toggleNationality(['MG', 'KM'], 'XX'), ['MG']);
   assert.deepEqual(toggleNationality(['MG'], 'XX'), ['MG', 'XX']);
@@ -3274,9 +3276,10 @@ test('import sans matricule : matricule ajouté par classe, dans l\'ordre du fic
   const { fillMatricules } = await import('../src/rules/enrollment.js');
   const { students, added } = fillMatricules([
     { cls: '6e', lastName: 'B', firstName: 'x', number: '' }, { cls: '6e', lastName: 'A', firstName: 'y', number: '' },
-    { cls: '6e', lastName: 'C', firstName: 'z', number: '6E-001' }, { cls: '2de', lastName: 'D', firstName: 'w', number: '' }]);
+    { cls: '6e', lastName: 'C', firstName: 'z', number: '6E-001' }, { cls: '2de', lastName: 'D', firstName: 'w', number: '' }, { cls: '5e', lastName: 'E', firstName: 'v', number: 'TNR26-001' }], null, { site: 'TANA', on: '2026-12-14' });
   assert.equal(added, 3);
-  assert.deepEqual(students.map((s) => s.number), ['6E-002', '6E-003', '6E-001', '2DE-001']);
+  students.pop();
+  assert.deepEqual(students.map((s) => s.number), ['TNR26-002', 'TNR26-003', '6E-001', 'TNR26-004']);
 });
 
 test('matricules ajoutés : ordre du fichier même si d\'autres élèves sont déjà dans l\'ENT', async () => {
@@ -3284,6 +3287,15 @@ test('matricules ajoutés : ordre du fichier même si d\'autres élèves sont d�
   const old = { cls: '6e', lastName: 'Z', firstName: 'ancien', number: '' };
   const a = { cls: '6e', lastName: 'A', firstName: 'a', number: '' }; const b = { cls: '6e', lastName: 'B', firstName: 'b', number: '' };
   const order = new Map([[b, 0], [a, 1]]);
-  const { students } = fillMatricules([old, a, b], (s) => order.get(s));
-  assert.deepEqual(students.map((s) => s.number), ['6E-003', '6E-002', '6E-001']);
+  const { students } = fillMatricules([old, a, b], (s) => order.get(s), { site: 'TANA', on: '2026-12-14' });
+  assert.deepEqual(students.map((s) => s.number), ['TNR26-003', 'TNR26-002', 'TNR26-001']);
+});
+
+test('date de publication : bornée à la fin de saisie du trimestre, avertissement au-delà de 15 jours', async () => {
+  const { publishCheck } = await import('../src/rules/grading.js');
+  const close = () => '2026-12-07';
+  assert.match(publishCheck({ date: '2026-11-20', publishOn: '2027-01-28' }, close).error, /07\/12\/2026/);
+  assert.match(publishCheck({ date: '2026-11-20', publishOn: '2026-11-19' }, close).error, /précéder/);
+  assert.equal(publishCheck({ date: '2026-11-20', publishOn: '2026-11-28' }, close).warning, '');
+  assert.match(publishCheck({ date: '2026-11-01', publishOn: '2026-12-05' }, close).warning, /34 jours/);
 });

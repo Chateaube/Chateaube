@@ -19,7 +19,7 @@ import {
   TERM, SERVICES, EVALUATIONS, GRADES, REMARKS, competenciesFor, historyFor, levelOf, TEACHER_COMPETENCIES, COUNCIL_FLAGS, CLASS_SUBJECTS, OTHER_AVERAGES,
 } from '../data/grades.js';
 import { NOTICE_GENERAL, NOTICE_EPS, minimumNoticeDue } from '../data/minimumNotice.js';
-import { BONUS_ENABLED, isEps, minEvaluationsFor, studentAverage, notesCount, termValidation, classStats, generalAverage, fmtAvg, parentPublishOn, competencyProposals, bonusErrors } from '../rules/grading.js';
+import { BONUS_ENABLED, publishCheck, isEps, minEvaluationsFor, studentAverage, notesCount, termValidation, classStats, generalAverage, fmtAvg, parentPublishOn, competencyProposals, bonusErrors } from '../rules/grading.js';
 import { checkAppreciation, autoFix, rephrase } from '../rules/appreciation.js';
 import { today } from '../clock.js';
 import { askConfirm, tell } from './Dialogs.jsx';
@@ -58,6 +58,7 @@ function DateField({ label, value, onChange, min, max }) {
 }
 
 function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onCancel, range, onDelete, anyTerm = false, parts = [] }) {
+  const pub = publishCheck(draft, (d) => termById(termOfDate(d)).closeAt?.slice(0, 10)); // date de publication : bornée au trimestre du devoir
   const outside = Boolean(range && draft.date && (draft.date < range.start || draft.date > range.stop));
   const set = (patch) => setDraft({ ...draft, ...patch });
   const delay = settings.grading.parentDelayDays;
@@ -196,10 +197,11 @@ function EvaluationForm({ draft, setDraft, settings, competencies, onCreate, onC
       </div>
       </>)}
       <div className="flex gap-2">
-        <Button disabled={!draft.title.trim() || !draft.date || !draft.publishOn || draft.publishOn < draft.date || (outside && !anyTerm)} onClick={onCreate}>{draft.id ? 'Enregistrer les modifications' : 'Créer l\'évaluation'}</Button>
+        <Button disabled={!draft.title.trim() || !draft.date || !draft.publishOn || Boolean(pub.error) || (outside && !anyTerm)} onClick={onCreate}>{draft.id ? 'Enregistrer les modifications' : 'Créer l\'évaluation'}</Button>
         <Button variant="ghost" onClick={onCancel}>Annuler</Button>
         {onDelete && <Button variant="ghost" className="ml-auto text-red-700" onClick={onDelete}>Supprimer ce devoir</Button>}
-        {draft.publishOn && draft.publishOn < draft.date && <span className="self-center text-xs text-red-700">La publication ne peut précéder l'évaluation.</span>}
+        {pub.error && <span className="self-center text-xs text-red-700">{pub.error}</span>}
+        {!pub.error && pub.warning && <span className="self-center text-xs text-amber-800">{pub.warning}</span>}
       </div>
     </div>
   );

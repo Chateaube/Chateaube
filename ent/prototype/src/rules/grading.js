@@ -233,3 +233,17 @@ export function bonusErrors(bonus = {}, max = 2) {
     ...(!(b.reason ?? '').trim() ? ['motif à indiquer'] : []),
   ]));
 }
+
+/**
+ * Date de publication choisie par le professeur : jamais avant le devoir, jamais après la fin de la saisie du
+ * trimestre du devoir (closeAt) ; au-delà de 15 jours après le devoir, simple avertissement (faute de frappe ?).
+ */
+export function publishCheck({ date, publishOn } = {}, termCloseOf) {
+  if (!date || !publishOn) return { error: '', warning: '' };
+  if (publishOn < date) return { error: 'La publication ne peut précéder l\'évaluation.', warning: '' };
+  const close = termCloseOf?.(date);
+  const fr = (iso) => iso.split('-').reverse().join('/');
+  if (close && publishOn > close) return { error: `La publication doit avoir lieu avant la fin de la saisie du trimestre (${fr(close)}).`, warning: '' };
+  const late = (new Date(publishOn) - new Date(date)) / 86_400_000;
+  return { error: '', warning: late > 15 ? `Publication ${Math.round(late)} jours après le devoir : vérifiez la date (faute de frappe ?).` : '' };
+}

@@ -127,11 +127,17 @@ export function accessCode(seed) {
   return `${out.slice(0, 4).join('')} ${out.slice(4).join('')}`; // 8 chiffres, faciles à taper sur un téléphone
 }
 
-// Matricule : par année, code de la classe + numéro dans l'ordre des inscriptions définitives
-// (TG-001, TSTMG-002…). Un numéro n'est jamais réattribué : si un élève part, on saute.
+// Matricule (comme le numéro interne de Pronote ou SIECLE) : site + année + rang d'inscription, toutes classes
+// confondues, gardé toute la scolarité : TNR26-001 (Tana), TMV26-001 (Tamatave). L'année est celle de la rentrée
+// où le matricule est donné (26 = 2026-2027). Un numéro n'est jamais réattribué : si un élève part, on saute.
+// Les anciens matricules par classe (6E-001…) déjà donnés restent tels quels.
 export const CLASS_CODES = { '6e': '6E', '5e': '5E', '4e': '4E', '3e': '3E', '2de': '2DE', '1re Générale': '1G', '1re STMG': '1STMG', 'Terminale Générale': 'TG', 'Terminale STMG': 'TSTMG' };
-export function nextMatricule(cls, taken = []) {
-  const code = CLASS_CODES[cls] ?? cls.replace(/\s+/g, '').toUpperCase();
+const SITE_PREFIX = { TMV: 'TMV', TANA: 'TNR' };
+/** Rentrée scolaire d'une date (« 2026-10-05 » → 26 ; « 2027-03-01 » → 26 ; « 2027-08-20 » → 27). */
+export const schoolYearOf = (iso) => { const [y, m] = String(iso).slice(0, 7).split('-').map(Number); return String((m >= 8 ? y : y - 1) % 100).padStart(2, '0'); };
+export const isSchoolMatricule = (n) => /^(TMV|TNR)\d{2}-\d{3,}$/.test(String(n ?? ''));
+export function nextMatricule(cls, taken = [], { site = 'TMV', on = new Date().toISOString().slice(0, 10), year = null } = {}) {
+  const code = `${SITE_PREFIX[site] ?? site}${year ?? schoolYearOf(on)}`;
   const used = taken.filter((n) => n?.startsWith(`${code}-`)).map((n) => Number(n.split('-').pop()) || 0);
   return `${code}-${String((used.length ? Math.max(...used) : 0) + 1).padStart(3, '0')}`;
 }
@@ -202,16 +208,16 @@ export const DEFAULT_CAMPAIGN = { year: '2027-2028', opens: '2027-05-03', closes
 export const campaignOpen = (c, today) => Boolean(c?.opens && c?.closes && today >= c.opens && today <= c.closes);
 
 /**
- * Import d'une liste sans matricule (ex. Tana) : chaque élève qui n'en a pas reçoit le suivant de sa classe,
- * dans l'ordre des lignes du fichier, c'est-à-dire l'ordre d'inscription (6E-001, 6E-002…). Les matricules
+ * Import d'une liste sans matricule (ex. Tana) : chaque élève qui n'en a pas reçoit le suivant du site,
+ * dans l'ordre des lignes du fichier, c'est-à-dire l'ordre d'inscription (TNR26-001, TNR26-002…). Les matricules
  * déjà donnés ne changent jamais.
  */
-export function fillMatricules(students, fileOrder = null) {
+export function fillMatricules(students, fileOrder = null, opts = {}) {
   const taken = students.map((s) => s.number).filter(Boolean);
   // ordre du fichier = ordre d'inscription (fileOrder : rang de chaque élève dans le fichier, les autres après)
   const rank = (s) => fileOrder?.(s) ?? Infinity;
   const todo = students.filter((s) => !s.number && s.cls).map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s);
   const given = new Map();
-  for (const s of todo) { const n = nextMatricule(s.cls, taken); taken.push(n); given.set(s, n); }
+  for (const s of todo) { const n = nextMatricule(s.cls, taken, opts); taken.push(n); given.set(s, n); }
   return { students: students.map((s) => (given.has(s) ? { ...s, number: given.get(s) } : s)), added: given.size };
 }

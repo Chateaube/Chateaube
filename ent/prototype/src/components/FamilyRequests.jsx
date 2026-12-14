@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { siteName } from '../site.js';
+import { siteName, activeSite } from '../site.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { PhotoInput, DocumentInput, DocumentThumb } from './PhotoInput.jsx';
 import { addRequest, addOnlinePrereg, decideRequest, loadRequests, requestsFor, loadCampaign } from '../requestsStore.js';
 import { profileKey } from '../profilesStore.js';
-import { NATIONALITY_CHOICES, toggleNationality, hasOtherNationality, nationalityLabels, nextClass, REQUIRED_DOCUMENTS, documentsFor, campaignOpen, nextMatricule, SCHOOL_SYSTEMS, DNB_STATUS } from '../rules/enrollment.js';
+import { NATIONALITY_CHOICES, toggleNationality, hasOtherNationality, nationalityLabels, nextClass, REQUIRED_DOCUMENTS, documentsFor, campaignOpen, nextMatricule, isSchoolMatricule, SCHOOL_SYSTEMS, DNB_STATUS } from '../rules/enrollment.js';
 import { PREREG_SOURCES, ENROLL_CLASSES } from '../data/enrollment.js';
 
 // Démarches des familles sans passer au secrétariat :
@@ -241,7 +241,7 @@ export function applyRequest(p, r, nextYearNumbers = []) {
   return {
     ...p,
     // matricule de l'année suivante, dans l'ordre des réinscriptions validées
-    nextYear: x.cls ? { status: 'REINSCRIT', cls: x.cls, year: '2027-2028', number: p.nextYear?.number ?? nextMatricule(x.cls, nextYearNumbers) } : p.nextYear,
+    nextYear: x.cls ? { status: 'REINSCRIT', cls: x.cls, year: '2027-2028', number: p.nextYear?.number ?? (isSchoolMatricule(p.number) ? p.number : nextMatricule(x.cls, nextYearNumbers, { site: activeSite(), year: '27' })) } : p.nextYear, // matricule gardé ; ancien format : nouveau matricule à la rentrée
     photo: x.photo ?? p.photo,
     nationalities: x.nationalities ?? p.nationalities,
     otherNationality: x.otherNationality ?? p.otherNationality,
