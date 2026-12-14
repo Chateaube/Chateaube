@@ -3179,3 +3179,11 @@ test('EPS : une compétence par domaine noté, au niveau de la classe', () => {
   assert.deepEqual(ids(epsCompetenciesFor([ev('Cross')], '5e')), ['PERF']);
   assert.deepEqual(ids(epsCompetenciesFor([ev('Crossfit')], '1re G')), ['SANTE']);
 });
+
+test('appréciation générale : la CPE tape et envoie, seule la Direction valide', () => {
+  const e = submit(saveText({}, 'Trimestre sérieux, continuez ainsi.', 'VIE_SCOLAIRE'), 'VIE_SCOLAIRE');
+  assert.equal(e.status, 'A_VALIDER');
+  assert.equal(e.by, 'VIE_SCOLAIRE');
+  assert.throws(() => validate(e, 'VIE_SCOLAIRE'));
+  assert.equal(validate(e, 'DIRECTION').status, 'VALIDEE');
+});

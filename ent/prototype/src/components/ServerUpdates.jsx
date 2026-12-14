@@ -15,6 +15,7 @@ const UPDATES = [
   ['170', '170_notes_eleves.sql', 'notes envoyées aux élèves par les professeurs'],
   ['180', '180_securite_supabase.sql', 'avertissements de sécurité de Supabase'],
   ['190', '190_fiches_eleves_professeurs.sql', 'fiches des élèves : chaque professeur ne lit que ses classes'],
+  ['200', '200_appreciation_generale_cpe.sql', 'la CPE saisit les appréciations générales avec vous (sans voir les notes)'],
 ];
 const missing = (e) => e && /PGRST202|Could not find the function|does not exist|404/i.test(`${e.code} ${e.message}`);
 // avant la mise à jour 15 : quelques fonctions témoins

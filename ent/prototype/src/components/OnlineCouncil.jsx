@@ -202,7 +202,7 @@ export default function OnlineCouncil({ settings, role, go }) {
       {row && (
         <div className="grid gap-5 xl:grid-cols-[1fr_320px] xl:items-start print:hidden">
           <Card title="Avis du conseil : décision et appréciation générale"
-            subtitle={isDirection ? `Tapées par vous ou par le secrétariat · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Direction, puis envoyez-les-lui pour validation'}>
+            subtitle={isDirection ? `Tapées par vous, le secrétariat ou la CPE · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Direction, puis envoyez-les-lui pour validation'}>
             {isDirection && toValidate.length > 0 && (
               <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">À valider : {toValidate.map((n) => <button key={n} type="button" onClick={() => setCurrent(n)} className="font-medium underline">{n}</button>)}</p>
             )}
@@ -215,13 +215,13 @@ export default function OnlineCouncil({ settings, role, go }) {
                 {COUNCIL_DECISIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
             </label>
-            {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
+            {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.by && <span className="ml-2 text-slate-500">tapée par {{ DIRECTION: 'la Direction', BUREAU: 'le secrétariat', VIE_SCOLAIRE: 'la CPE' }[entry.by] ?? entry.by}</span>}{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
             <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => act(() => setGa(name, saveText(entry, e.target.value, role)))}
               aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             {gaError && <p className="mt-1 text-sm text-red-700">{gaError}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               <Button variant="secondary" disabled={!appText.trim() || autoFix(appText) === appText.trim()} onClick={() => act(() => setGa(name, saveText(entry, autoFix(appText), role)))}>Corriger la forme</Button>
-              {!isDirection && <Button disabled={!appText.trim() || entry.status === 'A_VALIDER'} onClick={() => act(() => setGa(name, submit(entry, 'BUREAU')))}>{entry.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
+              {!isDirection && <Button disabled={!appText.trim() || entry.status === 'A_VALIDER'} onClick={() => act(() => setGa(name, submit(entry, role)))}>{entry.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
               {isDirection && <Button disabled={!appText.trim() || entry.status === 'VALIDEE'} onClick={() => act(() => setGa(name, validate(entry, 'DIRECTION', appText)))}>{entry.status === 'VALIDEE' ? 'Validée' : 'Valider'}</Button>}
               {isDirection && entry.status === 'A_VALIDER' && (
                 <span className="flex flex-wrap gap-2">

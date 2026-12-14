@@ -19,7 +19,7 @@ const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
 // professeurs : rubriques ouvertes en ligne en plus du carnet (données partagées : online/shared.js, groupes classe / ecole)
 const TEACHER_READY = ['class-timetable', 'teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
 // rubriques de Tamatave seulement (professeurs, élèves et bulletins en ligne), cachées quand on travaille sur Tana
-const TANA_LATER = ['notes-recues', 'my-grades', 'relecture', 'council', 'bulletins', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
+const TANA_LATER = ['notes-recues', 'my-grades', 'relecture', 'council', 'cpe-appreciations', 'bulletins', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
 const ONLINE_READY = ['grades', 'absents-devoirs', 'agenda']; // carnet de notes en ligne (le reste suit à la bascule de décembre)
 const COMING_TEXT = {
   grades: 'La saisie des notes en ligne ouvre très prochainement. En attendant, gardez vos notes comme d\'habitude : vous les recopierez ici évaluation par évaluation.',
@@ -32,6 +32,7 @@ import DirectionDashboard from './components/DirectionDashboard.jsx';
 import BookingModule from './components/BookingModule.jsx';
 import GradebookModule from './components/GradebookModule.jsx';
 import CouncilScreen from './components/CouncilScreen.jsx';
+import CpeAppreciations from './components/CpeAppreciations.jsx';
 import VieScolaireModule from './components/VieScolaireModule.jsx';
 import BureauHome from './components/BureauHome.jsx';
 import HomeworkModule from './components/HomeworkModule.jsx';
@@ -232,7 +233,7 @@ const PROFILES = {
     home: 'cpe-home',
     nav: [
       { group: 'Aujourd\'hui', items: [{ id: 'cpe-home', label: 'Ma journée', icon: 'home', screen: CpeHome }, VIE_SCOLAIRE, vsTab('cpe-colles', 'Colles', 'passport'), vsTab('cpe-objets', 'Objets en garde', 'phones'), CARE, HOURS, TIMETABLE_RO, { ...TT_CHANGES, label: 'Annuler un cours aujourd\'hui' }] }, // CPE : annulation du jour seulement
-      { group: 'Élèves', items: [ELEVES] },
+      { group: 'Élèves', items: [ELEVES, ...(ONLINE ? [{ id: 'cpe-appreciations', label: 'Appréciations générales', icon: 'pen', screen: CpeAppreciations }] : [])] }, // avec la Direction et le secrétariat ; ni notes ni moyennes
       { group: 'Communication', items: [MESSAGES, NEWS, SCHOOL_LIFE, ro(AGENDA)] },
       { group: 'Ressources', items: [RESOURCES, ro(BOOKING), ro({ id: 'books-cpe', label: 'Bibliothèque et manuels', icon: 'cap', screen: () => <BookCatalog who={me('VIE_SCOLAIRE')} kind="CPE" /> }), ro(OVERSIGHT_HOMEWORK)] },
     ],
