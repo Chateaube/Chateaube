@@ -8,7 +8,7 @@ import { loadImport } from '../importStore.js';
 export default function WhoAmI() {
   const [role, setRole] = useState('');
   const [name, setName] = useState('');
-  const teachers = (loadImport()?.assignments ?? []).map((a) => a.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  const teachers = [...new Set((loadImport()?.assignments ?? []).map((a) => a.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const ok = role && name.trim().length >= 3;
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
