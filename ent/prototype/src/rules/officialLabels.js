@@ -2,13 +2,15 @@
 // (décembre 2026). Seul le nom affiché change : carnets, notes et réglages gardent le nom de l'ENT.
 // Parties obligatoires : en Terminale STMG, « Droit et économie » (un seul carnet, une appréciation) demande
 // 4 notes de droit et 4 d'économie ; en STMG, l'anglais demande au moins une note d'ETLV (le reste : anglais).
+import { activeSite } from '../site.js';
+
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const isCollege = (cls) => /^(6|5|4|3)e/.test(String(cls ?? ''));
 const isStmg = (cls) => /stmg/i.test(String(cls ?? ''));
 const isTleStmg = (cls) => /^terminale/i.test(String(cls ?? '')) && isStmg(cls);
 
-/** Matière « Droit et économie » de Terminale STMG (enregistrée « Économie » dans l'ENT). */
-export const isDroitEco = (subject, cls) => isTleStmg(cls) && /^(economie|droit et economie|eco[\s-]*droit)$/.test(fold(subject));
+/** Matière « Droit et économie » de Terminale STMG (enregistrée « Économie » dans l'ENT). À Tana, droit et économie restent deux matières. */
+export const isDroitEco = (subject, cls) => activeSite() !== 'TANA' && isTleStmg(cls) && /^(economie|droit et economie|eco[\s-]*droit)$/.test(fold(subject));
 
 export function officialLabel(subject, cls) {
   const s = fold(subject);
@@ -17,6 +19,8 @@ export function officialLabel(subject, cls) {
   if (isDroitEco(subject, cls)) return 'Droit et économie';
   if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais';
   if (s === 'mandarin' || s === 'chinois') return 'LV3 Mandarin';
+  // malgache (Tana) : LV3 au collège, langue vivante C au lycée ; compte dans la moyenne générale
+  if (s === 'malgache' || s === 'malagasy') return isCollege(cls) ? 'LV3 Malgache' : 'Langue vivante C : malgache';
   if (s === 'espagnol') return isCollege(cls) ? 'LV2 Espagnol' : 'Langue vivante B : espagnol';
   const map = {
     emc: 'Enseignement moral et civique', svt: 'Sciences de la vie et de la Terre', eps: 'Éducation physique et sportive',

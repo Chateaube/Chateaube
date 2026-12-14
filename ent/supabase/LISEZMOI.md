@@ -92,10 +92,11 @@ calendrier Parcoursup. Les notes s'ouvrent le 17 décembre ; les autres rubrique
    Examens blancs (saisie des notes de leurs matières), Grilles de notes, Vie de l'école (lecture).
 
 ## 12. Mise à jour 9 — ouverture de Tana (une seule fois)
-1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles).
+1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles, ou 25 si les mises à jour 12 et 13 sont déjà installées).
 2. Fonction des comptes : remplacer son code par `functions/comptes/index.ts` (Edge Functions › la fonction
    des comptes › Code → coller → Deploy). Elle range chaque nouveau compte sur son site.
-3. Effet : la Direction (Mme Ratsimbazafy, Mme Lo) voit les deux sites, avec le sélecteur Tamatave / Tana en haut ;
+3. Effet : les comptes Direction voient les deux sites, avec le sélecteur Tamatave / Tana en haut (Mme Ratsimbazafy,
+   cheffe d'établissement des deux sites ; Mme Lo, directrice adjointe à Tamatave, qui intervient à distance pour Tana) ;
    tous les autres comptes existants restent sur Tamatave et ne voient jamais Tana.
 4. Sur Tana (sélecteur), Gestion des agents › « Nouvel agent à Tana » : Économe (caisse, dépenses, salaires,
    trésorerie, inscriptions) ou BVS (vie scolaire). Ces comptes ne voient que Tana.
@@ -150,3 +151,14 @@ Le serveur refuse désormais, pour les rubriques partagées : une liste remplac�
 2. À partir du 2e trimestre, chaque devoir validé par un professeur part sur le compte des élèves concernés,
    même si les autres matières ne sont pas encore validées. Le professeur n'écrit que sa matière, dans ses classes.
 
+
+## 21. Mise à jour 21 — vues protégées (une seule fois, après la 20)
+1. SQL Editor › New query → coller `210_vues_protegees.sql` → Run. En bas : `vues_non_protegees` = **0**,
+   `fonctions_sans_chemin_fixe` = **0**, et la liste doit finir par 210.
+2. Corrige l'alerte « Security Definer View » du Security Advisor (v_published_grades et les autres vues) : chaque vue
+   lit désormais avec les droits de la personne connectée. Avant, n'importe quel compte connecté pouvait les lire
+   par l'API. L'application ne se sert d'aucune de ces vues : rien ne change pour les utilisateurs.
+3. Corrige aussi « Function Search Path Mutable » : chaque fonction reçoit un chemin de recherche fixe.
+4. « Extension in Public » (citext, btree_gist) reste affiché, volontairement : ces deux extensions définissent le type
+   des adresses e-mail et des contraintes de réservation ; les déplacer toucherait des tables en service, pour un
+   risque très faible (seule la Direction peut créer des objets dans la base). Alerte à ignorer.

@@ -1,6 +1,7 @@
 -- =============================================================================
 --  ENT Chateaubriand — Mise à jour 9 : deux sites, Tamatave et Tana (à lancer une fois dans SQL Editor)
---  - La Direction (Mme Ratsimbazafy, Mme Lo) : les deux sites, comme aujourd'hui (rien ne change pour elle).
+--  - Les comptes Direction : les deux sites, comme aujourd'hui (rien ne change pour eux). Mme Ratsimbazafy est cheffe
+--    d'établissement des deux sites ; Mme Lo est directrice adjointe à Tamatave et intervient à distance pour Tana.
 --  - Tous les autres comptes existants (secrétariat, vie scolaire, professeurs, élèves) : Tamatave seulement.
 --  - Tana : l'Économe (compte « secrétariat » de Tana : caisse, dépenses, salaires, inscriptions) et le BVS
 --    (compte « vie scolaire » de Tana). Ils ne voient QUE Tana ; Tamatave ne voit jamais Tana.
@@ -58,5 +59,5 @@ CREATE POLICY doc_tana_equipe ON ent_doc FOR ALL TO authenticated
   USING (kind = 'PARTAGE' AND key LIKE 'partage:TANA:%' AND key NOT LIKE 'partage:TANA:gestion:%' AND ent_has_role_at('TANA', 'DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'))
   WITH CHECK (kind = 'PARTAGE' AND key LIKE 'partage:TANA:%' AND key NOT LIKE 'partage:TANA:gestion:%' AND ent_has_role_at('TANA', 'DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'));
 
--- Vérification : 21 règles ; la Direction a les deux sites
+-- Vérification : 21 règles (25 si les mises à jour 12 et 13 sont déjà installées) ; la Direction a les deux sites
 SELECT count(*) AS regles FROM pg_policies WHERE tablename = 'ent_doc';

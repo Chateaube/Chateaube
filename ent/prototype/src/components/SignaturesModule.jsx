@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import SignaturePad from './SignaturePad.jsx';
-import { CertificateSheet, SIGNATORIES } from './Certificate.jsx';
+import { CertificateSheet, SIGNATORIES, signatoriesHere } from './Certificate.jsx';
 import { loadSignatures, setOfficialSignature, setStamp, addSignatureRequest, updateSignatureRequest } from '../signatureStore.js';
 import { loadProfiles, profileKey } from '../profilesStore.js';
 import { DOCUMENT_KINDS, DELIVERY, verificationCode, decisionErrors, validEmail } from '../rules/signatures.js';
@@ -86,7 +86,7 @@ function SignatureSetup({ me, data, refresh }) {
 function NewRequest({ role, onDone }) {
   const profiles = useMemo(() => loadProfiles(), []);
   const [studentId, setStudentId] = useState('');
-  const [signatory, setSignatory] = useState(SIGNATORIES[0].id);
+  const [signatory, setSignatory] = useState(signatoriesHere()[0].id);
   const [copies, setCopies] = useState(1);
   const [delivery, setDelivery] = useState('PAPIER');
   const [email, setEmail] = useState('');
@@ -104,7 +104,7 @@ function NewRequest({ role, onDone }) {
           </select>
         </label>
         <label className="text-xs text-slate-600">Signataire
-          <select value={signatory} onChange={(e) => setSignatory(e.target.value)} className={`mt-1 w-full ${inputCls}`}>{SIGNATORIES.map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}</select>
+          <select value={signatory} onChange={(e) => setSignatory(e.target.value)} className={`mt-1 w-full ${inputCls}`}>{signatoriesHere().map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}</select>
         </label>
         <label className="text-xs text-slate-600">Remise
           <select value={delivery} onChange={(e) => setDelivery(e.target.value)} className={`mt-1 w-full ${inputCls}`}>{Object.entries(DELIVERY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>

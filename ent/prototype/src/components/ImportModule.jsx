@@ -2,7 +2,7 @@ import { ONLINE } from '../online/client.js';
 import React, { useMemo, useRef, useState } from 'react';
 import { csvCell } from '../rules/csv.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
-import { parseTable, analyzeStudents, parseAssignments } from '../rules/importer.js';
+import { parseTable, analyzeStudents, parseAssignments, teacherCount, byTeacher } from '../rules/importer.js';
 import { loadImport, saveImport, clearImport, currentStudents } from '../importStore.js';
 import { resetDemoState } from '../demoData.js';
 import { hoursByClass, checkAgainstAssignments } from '../rules/timetableImport.js';
@@ -244,7 +244,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     if (newTimetable) more += ` Emploi du temps : ${extras.timetable.slots.length} cours.`;
     else if (extras?.timetable?.slots.length) more += role === 'DIRECTION' ? ' Emploi du temps gardé tel quel.' : ' Emploi du temps non remplacé : seule la Direction peut le faire.';
     // fichier de caisse seule : on ne parle ni d'élèves ni de professeurs (ils n'ont pas bougé)
-    const head = analysis || assignments ? `${data.students.length} élèves et ${data.assignments.length} professeurs importés.` : 'Élèves et professeurs inchangés.';
+    const head = analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.` : 'Élèves et professeurs inchangés.';
     setDone(analysis || assignments ? `${head}${more} Les données fictives ont disparu de tous les écrans : seuls vos élèves et vos professeurs apparaissent, et le reste (absences, punitions, caisse, annonces, tâches…) part de zéro.` : `${head}${more}`);
     // enregistré dans le navigateur : on recharge pour que tous les écrans (dates, listes) repartent des vraies données
     if (where === 'LOCAL') {
@@ -274,7 +274,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       <BackupCard role={role} />
       {role === 'DIRECTION' && (
         <Card title="Importer un fichier" subtitle="Début d'année, nouvelle liste d'élèves, nouvel emploi du temps, reprise de paiements ou de dépenses">
-          <p className="text-sm text-slate-600">{currentStudents().length} élèves · {current.assignments.length} professeurs (importés le {new Date(current.importedAt).toLocaleDateString('fr-FR')}). Un réimport met à jour les élèves (même matricule), en ajoute, n'en efface aucun.</p>
+          <p className="text-sm text-slate-600">{currentStudents().length} élèves · {teacherCount(current.assignments)} professeurs (importés le {new Date(current.importedAt).toLocaleDateString('fr-FR')}). Un réimport met à jour les élèves (même matricule), en ajoute, n'en efface aucun.</p>
           <Button variant="secondary" className="mt-3" onClick={() => setShowImport(true)}>Importer le modèle Excel…</Button>
         </Card>
       )}
@@ -296,7 +296,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       {current && (
         <Card title="Données actuellement importées" subtitle={`Le ${new Date(current.importedAt).toLocaleString('fr-FR')}`}
           action={!ONLINE && <Button variant="secondary" className="!py-1 text-xs" onClick={async () => { if (!(await askConfirm('Effacer les données importées et ce qui a été saisi depuis, puis revenir aux exemples fictifs ?'))) return; clearImport(); resetDemoState(); window.location.reload(); }}>Effacer et revenir aux données fictives</Button>}>
-          <p className="text-sm text-slate-700">{currentStudents().length} élèves · {current.assignments.length} professeurs</p>
+          <p className="text-sm text-slate-700">{currentStudents().length} élèves · {teacherCount(current.assignments)} professeurs</p>
         </Card>
       )}
       {!current && (
@@ -315,9 +315,9 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       {edu && <EduFinanceCard edu={edu} hasStudents={Boolean(current?.students?.length)} onApply={applyEdu} onCancel={() => setEdu(null)} />}
 
       {assignments && (
-        <Card title={`Professeurs et enseignements (${assignments.length})`} subtitle="Lus dans l'onglet « 3 Personnel » du modèle">
+        <Card title={`Professeurs et enseignements (${teacherCount(assignments)})`} subtitle="Lus dans l'onglet « 3 Personnel » du modèle : un professeur peut avoir plusieurs lignes, une par matière">
           <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 text-sm">
-            {assignments.map((a) => <li key={a.name} className="px-3 py-1.5"><span className="font-medium">{a.name}</span> · {a.subjects.join(', ')}<span className="block text-xs text-slate-500">{a.classes.join(' · ')}</span></li>)}
+            {byTeacher(assignments).map((t) => <li key={t.name} className="px-3 py-1.5"><span className="font-medium">{t.name}</span>{t.lines.map((a, i) => <span key={i} className="block text-xs text-slate-600">{a.subjects.join(', ')} : <span className="text-slate-500">{a.classes.join(' · ')}</span></span>)}</li>)}
           </ul>
         </Card>
       )}
@@ -384,7 +384,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
         <div className="flex flex-wrap items-center gap-3">
           {(() => {
             const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée par la Direction, non reprise` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
-              ['staff', assignments && `Personnel et classes des professeurs (${assignments.length}) : remplace la répartition actuelle`],
+              ['staff', assignments && `Personnel et classes des professeurs (${teacherCount(assignments)}) : remplace la répartition actuelle`],
               ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : ajoutés à ceux déjà repris, sans doublon`],
               ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],
               ['official', Object.keys(extras?.official ?? {}).length && `Notes officielles de 1re (${Object.keys(extras.official).length} élèves) : remplacent celles saisies`],
@@ -399,7 +399,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
             ) : null;
           })()}
           <Button onClick={doImport} disabled={![analysis && use('students'), assignments && use('staff'), extras?.timetable?.slots.length, extras?.payments?.movements.length && use('payments'), (extras?.expenses?.length || extras?.cashMoves?.length) && use('expenses'), Object.keys(extras?.official ?? {}).length && use('official'), extras?.inventory?.length && use('inventory')].some(Boolean)}>
-            Importer {[analysis && use('students') && `${analysis.students.length} élèves`, assignments && use('staff') && `${assignments.length} professeurs`, extras?.timetable?.slots.length && `l'emploi du temps (${extras.timetable.slots.length} cours)`,
+            Importer {[analysis && use('students') && `${analysis.students.length} élèves`, assignments && use('staff') && `${teacherCount(assignments)} professeurs`, extras?.timetable?.slots.length && `l'emploi du temps (${extras.timetable.slots.length} cours)`,
               use('payments') && extras?.payments?.movements.length && `${extras.payments.movements.length} paiements`, use('expenses') && (extras?.expenses?.length || extras?.cashMoves?.length) && `${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)} sorties`,
               use('official') && Object.keys(extras?.official ?? {}).length && `les notes de 1re (${Object.keys(extras.official).length} élèves)`, use('inventory') && extras?.inventory?.length && `l'inventaire (${extras.inventory.length})`].filter(Boolean).join(', ')}
           </Button>

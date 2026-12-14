@@ -181,6 +181,15 @@ export function splitClasses(raw) {
 }
 
 /** Enseignements : « Mme Karele | SES, Eco-Droit, Management | 2nde - 1e STMG - Tle STMG ». */
+/** Un professeur peut avoir plusieurs lignes (une par matière et ses classes) : on compte les personnes. */
+export const teacherCount = (assignments) => new Set((assignments ?? []).map((a) => a.name)).size;
+/** Lignes regroupées par professeur, dans l'ordre du fichier : [{ name, lines: [{ subjects, classes }] }]. */
+export function byTeacher(assignments) {
+  const m = new Map();
+  for (const a of assignments ?? []) { if (!m.has(a.name)) m.set(a.name, []); m.get(a.name).push(a); }
+  return [...m].map(([name, lines]) => ({ name, lines }));
+}
+
 export function parseAssignments(rows) {
   return rows.map((row) => {
     const name = col(row, 'Nom', 'Professeur', 'Enseignant');

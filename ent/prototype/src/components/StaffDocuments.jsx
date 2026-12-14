@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from './ui.jsx';
 import logo from '../assets/logo-chateaubriand.png';
-import { SIGNATORIES } from './Certificate.jsx';
+import { SIGNATORIES, signatoriesHere } from './Certificate.jsx';
 import { frDate, schoolYearOf } from '../rules/documents.js';
 import { printOnly } from '../print.js';
 import { today } from '../clock.js';
@@ -164,7 +164,7 @@ export function StaffDocumentsButtons({ agent, headName, number }) {
               {open !== 'CONTRAT' && <label className="flex items-center gap-1.5"><input type="checkbox" checked={elec} onChange={(e) => setElec(e.target.checked)} />Signature et tampon électroniques{elec && !sigs.officials?.[sig]?.dataUrl ? ' (signature non déposée : Documents à signer)' : ''}</label>}
               {open !== 'CONTRAT' && (
                 <label className="flex items-center gap-2">Signataire
-                  <select value={sig} onChange={(e) => setSig(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1">{SIGNATORIES.map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}</select>
+                  <select value={sig} onChange={(e) => setSig(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1">{signatoriesHere().map((s) => <option key={s.id} value={s.id}>{s.title.replace(',', '')}</option>)}</select>
                 </label>
               )}
               <span className="flex gap-2">
