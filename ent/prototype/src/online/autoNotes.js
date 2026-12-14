@@ -4,7 +4,10 @@
 // que sa matière, dans ses classes. Seuls les devoirs validés partent ; une matière part même si les autres
 // professeurs n'ont pas encore validé.
 import { supabase } from './client.js';
-import { fetchDoc, fetchDocs } from './docs.js';
+import { fetchDoc, fetchDocs, saveDoc } from './docs.js';
+import { buildCouncil, rosterClasses, councilSummaryKey } from '../rules/onlineCouncil.js';
+import { termCarnets } from '../termView.js';
+import { TERM } from '../data/grades.js';
 import { currentRoster, servicesFor } from './roster.js';
 import { TERMS, termById, termOfDate, carnetForTerm, bulletinTermAt } from '../rules/terms.js';
 import { buildClassNotes, sameStudent, studentName, inBulletinOrder } from '../rules/studentNotes.js';
@@ -82,8 +85,31 @@ export async function republishTermNotes(today = new Date().toISOString().slice(
   return n;
 }
 let termTimer = null;
+/*
+ * Pour la CPE (appréciations générales) : par classe, la moyenne générale et la moyenne de vie de classe de chaque
+ * élève, calculées sur l'appareil de la Direction comme dans la grille du conseil. Rien d'autre : ni les notes, ni
+ * les autres matières. Une fiche « conseil:resume|<classe> », réécrite seulement si elle change.
+ */
+const summarySent = {};
+export async function publishCouncilSummaries() {
+  const [carnets, rosterDoc] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster')]);
+  const roster = rosterDoc?.value; if (!roster) return 0;
+  const byOwner = Object.fromEntries(termCarnets(carnets).map((c) => [c.owner, c.value]));
+  let n = 0;
+  for (const cls of rosterClasses(roster)) {
+    const { rows, subjects } = buildCouncil({ cls, roster, carnets: byOwner });
+    const vdc = subjects.find((sub) => /vie de classe/i.test(sub));
+    const value = { cls, term: TERM.label, rows: rows.map((r) => ({ name: r.name, general: r.general ?? null, vdc: vdc ? r.avgs[vdc] ?? null : null })) };
+    const sig = JSON.stringify(value);
+    if (summarySent[cls] === sig) continue;
+    saveDoc(councilSummaryKey(cls), 'CONSEIL', null, { ...value, at: new Date().toISOString() }, { delay: 0 });
+    summarySent[cls] = sig; n += 1;
+  }
+  return n;
+}
+
 export function startTermNotes() {
   if (termTimer) return;
-  const run = () => republishTermNotes().catch(() => {}); // hors ligne : nouvel essai au tour suivant
+  const run = () => { publishCouncilSummaries().catch(() => {}); republishTermNotes().catch(() => {}); }; // hors ligne : nouvel essai au tour suivant
   run(); termTimer = setInterval(run, 10 * 60 * 1000);
 }

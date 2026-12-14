@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card, StudentSelect } from './ui.jsx';
 import { fetchRoster } from '../online/roster.js';
 import { fetchDocs, saveDoc } from '../online/docs.js';
-import { councilKey, rosterClasses, nameOf } from '../rules/onlineCouncil.js';
+import { councilKey, councilSummaryKey, rosterClasses, nameOf } from '../rules/onlineCouncil.js';
+import { fmtAvg } from '../rules/grading.js';
 import { GA_STATUS, saveText, submit } from '../rules/generalAppreciation.js';
 import { autoFix } from '../rules/appreciation.js';
 import { TERM } from '../data/grades.js';
 
 // CPE : saisie de l'appréciation générale du conseil de classe, avec la Direction et le secrétariat.
-// Seulement la liste des élèves et les appréciations générales : ni notes, ni moyennes, ni décision du conseil.
+// Elle voit la moyenne générale et la moyenne de vie de classe de chaque élève (résumé envoyé par l'appareil de la
+// Direction), pas les autres notes ni la décision du conseil.
 // La CPE tape et envoie ; seule la Direction valide (et le serveur refuse qu'elle valide, mise à jour 200).
 export default function CpeAppreciations({ role = 'VIE_SCOLAIRE' }) {
   const [data, setData] = useState(null); const [err, setErr] = useState('');
@@ -29,6 +31,8 @@ export default function CpeAppreciations({ role = 'VIE_SCOLAIRE' }) {
   const name = students.includes(current) ? current : students[0];
   const entry = name ? data.ga[councilKey(cls, name)] ?? {} : {};
   const text = entry.text ?? '';
+  const summary = data.ga[councilSummaryKey(cls)];
+  const avg = name ? summary?.rows?.find((r) => r.name === name) : null;
   const put = (next) => {
     try {
       setMsg('');
@@ -51,6 +55,11 @@ export default function CpeAppreciations({ role = 'VIE_SCOLAIRE' }) {
         {students.length > 0 && <div className="min-w-[240px] flex-1"><StudentSelect students={students} value={name} onChange={setCurrent} suffix={(n) => (status(n) ? `  · ${GA_STATUS[status(n)][1]}` : '')} /></div>}
       </div>
       {name && (<>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-lg bg-slate-50 px-3 py-1.5">Moyenne générale <strong className="text-navy-900">{avg ? fmtAvg(avg.general) : '—'}</strong></span>
+          <span className="rounded-lg bg-slate-50 px-3 py-1.5">Vie de classe <strong className="text-navy-900">{avg ? fmtAvg(avg.vdc) : '—'}</strong></span>
+          {!summary && <span className="self-center text-xs text-slate-500">moyennes envoyées dès que la Direction ouvre l'ENT</span>}
+        </div>
         {entry.status && <p className="mt-3 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
         <textarea spellCheck lang="fr" rows={4} value={text} onChange={(e) => put(saveText(entry, e.target.value, role))}
           aria-label={`Appréciation générale de ${name}`} placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />

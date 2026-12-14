@@ -10,6 +10,8 @@ import { commonAverage } from './onlineBulletins.js';
 export const nameOf = (s) => `${s.lastName} ${s.firstName}`.trim();
 /** Clé du document du conseil d'un élève (décision + appréciation générale). */
 export const councilKey = (cls, student) => `conseil:${cls}|${student}`;
+/** Résumé d'une classe pour la CPE : moyenne générale et vie de classe de chaque élève (pas d'autre note). */
+export const councilSummaryKey = (cls) => `conseil:resume|${cls}`;
 
 /** Classes de la liste envoyée aux professeurs, dans l'ordre de l'école. */
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
