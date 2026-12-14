@@ -29,7 +29,7 @@ import { buildXlsx } from '../xlsx.js';
 import { readXlsx } from '../xlsxRead.js';
 import { saveFile } from '../download.js';
 import { officialCompetencies } from '../data/officialCompetencies.js';
-import { epsCompetenciesFor, isEps } from '../rules/epsCompetencies.js';
+import { epsCompetenciesFor } from '../rules/epsCompetencies.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, termById, termOfDate, termClosed } from '../rules/terms.js';
 
@@ -591,7 +591,7 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
         <p className="mt-3 text-xs text-slate-500">Pas de bilan individuel par compétence : l'appréciation globale en tient lieu.</p>
       </Card>
       <div className="space-y-5">
-      {isEps(service.subject) && <EpsFromGrades evaluations={evaluations} level={levelOf(service.cls)} mine={mine} setMine={setMine} />}
+      {isEps(service) && <EpsFromGrades evaluations={evaluations} level={levelOf(service.cls)} mine={mine} setMine={setMine} />}
       <Card title="Compétences proposées" subtitle={`${service.subject} · ${levelOf(service.cls)} — base de l'établissement et bulletins 2025-2026 ; cliquez « + » pour en reprendre une`}
         action={proposals.length > 1 && <Button variant="secondary" className="!py-1 text-xs" onClick={() => setMine([...mine, ...proposals])}>Tout reprendre</Button>}>
         {base.length === 0 ? <p className="text-sm text-slate-500">Pas de compétences de l'an dernier pour cette matière à ce niveau (matière nouvelle ou bulletin non transmis).</p>
