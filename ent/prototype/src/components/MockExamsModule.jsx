@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { siteName } from '../site.js';
+import { siteName, activeSite } from '../site.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { CLASSES } from '../data/schoollife.js';
 import { termGrades } from '../termGrades.js';
@@ -431,7 +431,7 @@ function ProjectionTab({ data, setData }) {
   const tone = (need, avg) => (need == null ? 'text-red-700' : avg == null ? '' : avg >= need ? 'text-emerald-700' : 'text-amber-700');
   return (
     <Card title="Projection au bac" subtitle="Ce qui est déjà acquis en 1re + ce que le bac blanc laisse prévoir en Terminale"
-      action={<span className="flex flex-wrap gap-2">{ONLINE && <Button variant="secondary" onClick={send}>Envoyer aux élèves</Button>}<select value={cls} onChange={(e) => { setCls(e.target.value); setEdit(null); }} aria-label="Classe" className={inputCls}>{terminales.map((c) => <option key={c}>{c}</option>)}</select></span>}>
+      action={<span className="flex flex-wrap gap-2">{ONLINE && activeSite() === 'TMV' && <Button variant="secondary" onClick={send}>Envoyer aux élèves</Button>}<select value={cls} onChange={(e) => { setCls(e.target.value); setEdit(null); }} aria-label="Classe" className={inputCls}>{terminales.map((c) => <option key={c}>{c}</option>)}</select></span>}>
       {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
       <details className="mb-3 rounded-lg bg-navy-50 px-3 py-2 text-sm text-navy-900">
         <summary className="cursor-pointer font-medium">Comment se lit la projection ?</summary>

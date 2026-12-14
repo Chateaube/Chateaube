@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Badge, Button } from './ui.jsx';
+import { activeSite } from '../site.js';
 import { TRACKS_2DE, STEPS_2DE, STEPS_TLE, sheetKind, currentStep, stepErrors, ranksLabel } from '../rules/orientationSheet.js';
 import { printOnly } from '../print.js';
 import { today } from '../clock.js';
@@ -20,7 +21,7 @@ export function setSheetOwner(student, owner, sheet) {
   owners[student] = owner;
   if (sheet) { const all = loadSheets(); all[student] = sheet; saveSheets(all); }
 }
-const pushSheet = (student, cls, sheet) => { if (ONLINE && owners[student]) saveDoc(`orientation:${owners[student]}`, 'ORIENTATION', owners[student], { student, cls, sheet }); };
+const pushSheet = (student, cls, sheet) => { if (ONLINE && activeSite() === 'TMV' && owners[student]) saveDoc(`orientation:${owners[student]}`, 'ORIENTATION', owners[student], { student, cls, sheet }); };
 const TODAY = today();
 const dmy = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 

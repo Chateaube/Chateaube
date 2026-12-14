@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { siteName } from '../site.js';
+import { siteName, activeSite } from '../site.js';
 import { logActivity } from '../activityStore.js';
 import { Avatar, Badge, Button, Card, Icon, Stat, Tel } from './ui.jsx';
 import { PREREGISTRATIONS, PREREG_SOURCES, ENROLL_CLASSES, LANGUAGES, RELATIONS } from '../data/enrollment.js';
@@ -518,7 +518,7 @@ const fullNameOf = (p) => `${p.lastName} ${p.firstName}`;
 const frDate = (iso) => String(iso ?? '').split('-').reverse().join('/');
 /** En ligne : déplace les notes saisies au nom en double dans tous les carnets ; renvoie le nombre de carnets modifiés (null : lecture impossible). */
 async function mergeIntoCarnets(dup, target) {
-  if (!ONLINE) return 0;
+  if (!ONLINE || activeSite() !== 'TMV') return 0; // carnets en ligne : professeurs de Tamatave seulement
   try {
     const docs = await fetchDocs('CARNET');
     let n = 0;

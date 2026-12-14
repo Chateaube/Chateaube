@@ -3243,3 +3243,29 @@ test('vie scolaire de l\'élève : lignes courtes et filtre par trimestre', asyn
   assert.equal(t2.absences.length, 1); assert.equal(t2.colles.length, 1);
   assert.equal(lifeInTerm(life, 'ALL', termOfDate).absences.length, 2);
 });
+
+test('effacement des données de l\'appareil : seulement le site choisi', async () => {
+  const { wipeLocalData } = await import('../src/privacy.js');
+  const data = { 'ent-absences-eleves-v1': '1', 'TANA:ent-absences-eleves-v1': '2', 'ent-k-tarifs': '3' };
+  const storage = { get length() { return Object.keys(data).length; }, key: (i) => Object.keys(data)[i], removeItem: (k) => { delete data[k]; } };
+  wipeLocalData(storage);
+  assert.deepEqual(Object.keys(data).sort(), ['TANA:ent-absences-eleves-v1', 'ent-k-tarifs']);
+});
+
+test('appareil sur Tana : aucune écriture dans les documents de Tamatave', async () => {
+  const { guardTana } = await import('../src/online/client.js');
+  const sent = [];
+  const chain = (op) => { const c = { eq: (a, b) => { op.push([a, b]); return c; }, select: () => c, then: (ok) => Promise.resolve({ data: 'ok', error: null }).then(ok) }; return c; };
+  const fakeClient = () => ({ from: (t) => ({
+    upsert: (r) => { sent.push(['upsert', r.key]); return chain([]); }, insert: (r) => { sent.push(['insert', r.key]); return chain([]); },
+    update: () => { const op = []; sent.push(['update', op]); return chain(op); }, select: () => 'lecture', delete: () => chain([]) }) });
+  const tana = guardTana(fakeClient(), () => 'TANA');
+  assert.ok((await tana.from('ent_doc').upsert({ key: 'roster' })).error);
+  assert.ok((await tana.from('ent_doc').update({}).eq('key', 'eleve:1').select('key')).error);
+  assert.equal((await tana.from('ent_doc').insert({ key: 'partage:TANA:caisse' }).select('key')).error, null);
+  assert.equal((await tana.from('ent_doc').update({}).eq('key', 'partage:TANA:x').eq('updated_at', 1)).error, null);
+  assert.equal(tana.from('ent_doc').select(), 'lecture');
+  assert.deepEqual(sent.map((x) => x[0]), ['insert', 'update']);
+  const tmv = guardTana(fakeClient(), () => 'TMV');
+  assert.equal((await tmv.from('ent_doc').upsert({ key: 'roster' })).error, null);
+});

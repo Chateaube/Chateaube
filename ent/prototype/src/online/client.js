@@ -1,6 +1,7 @@
 // Mode en ligne : la version installable est reliée au projet Supabase de l'école (voir .env.app).
 // Le prototype de démonstration (claude.ai) n'a pas ces réglages et reste hors ligne, avec ses exemples.
 import { createClient } from '@supabase/supabase-js';
+import { activeSite } from '../site.js';
 
 const ENV = import.meta.env ?? {}; // absent hors de Vite (tests sous Node)
 const URL = ENV.VITE_SUPABASE_URL;
@@ -8,7 +9,32 @@ const KEY = ENV.VITE_SUPABASE_KEY;
 export const ONLINE = Boolean(URL && KEY);
 // nom de la fonction serveur des comptes dans Supabase (« comptes » par défaut)
 export const FN_COMPTES = ENV.VITE_FN_COMPTES || 'comptes';
-export const supabase = ONLINE ? createClient(URL, KEY, { auth: { persistSession: true, storageKey: 'ent-auth', detectSessionInUrl: true } }) : null;
+export const supabase = ONLINE ? guardTana(createClient(URL, KEY, { auth: { persistSession: true, storageKey: 'ent-auth', detectSessionInUrl: true } })) : null;
+
+/*
+ * Garde-fou des deux sites : un appareil réglé sur Tana n'écrit jamais dans les documents de Tamatave (liste des
+ * classes, carnets, fiches des élèves, conseils…). Seuls les documents « partage:TANA:… » sont permis ; toute autre
+ * écriture est refusée avant de partir (lecture inchangée).
+ */
+export function guardTana(client, site = activeSite) {
+  const from = client.from.bind(client);
+  const tanaOk = (k) => typeof k === 'string' && k.startsWith('partage:TANA:');
+  const refusal = { data: null, error: { message: 'Appareil réglé sur Tana : ce document appartient à Tamatave, rien n\'a été écrit.' } };
+  const fake = new Proxy({}, { get: (_, p) => (p === 'then' ? (ok) => Promise.resolve(refusal).then(ok) : () => fake) });
+  const byKey = (run) => ({ eq: (col, val) => (col === 'key' && tanaOk(val) ? run().eq(col, val) : fake), match: () => fake, in: () => fake, select: () => fake, then: (ok) => Promise.resolve(refusal).then(ok) });
+  client.from = (table) => {
+    const b = from(table);
+    if (table !== 'ent_doc' || site() !== 'TANA') return b;
+    const rowsOk = (rows) => [].concat(rows ?? []).every((r) => tanaOk(r?.key));
+    return new Proxy(b, { get: (t, p) => {
+      if (p === 'insert' || p === 'upsert') return (rows, ...o) => (rowsOk(rows) ? t[p](rows, ...o) : fake);
+      if (p === 'update') return (v, ...o) => byKey(() => from(table).update(v, ...o));
+      if (p === 'delete') return (...o) => byKey(() => from(table).delete(...o));
+      const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
+    } });
+  };
+  return client;
+}
 
 // rôle de la base → profil de l'application
 const PROFILE_OF = { DIRECTION: 'DIRECTION', BUREAU: 'BUREAU', VIE_SCOLAIRE: 'VIE_SCOLAIRE', PROFESSEUR: 'ENSEIGNANT', PARENT: 'PARENT', ELEVE: 'ELEVE' };
