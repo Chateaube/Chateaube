@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import SavedBadge from './components/SavedBadge.jsx';
 import IdleGuard from './components/IdleGuard.jsx';
 import RosterAutoSync from './components/RosterAutoSync.jsx';
+import { autoNotifyParents } from './attendanceStore.js';
+
+// parents prévenus automatiquement à 8 h, 14 h et 17 h (ce qui a été saisi avant chaque envoi)
+function ParentsAutoNotify() {
+  React.useEffect(() => { const run = () => { try { autoNotifyParents(); } catch { /* rien */ } }; run(); const t = setInterval(run, 5 * 60 * 1000); return () => clearInterval(t); }, []);
+  return null;
+}
 import NotesReceived from './components/NotesReceived.jsx';
 import NewPrograms from './components/NewPrograms.jsx';
 import StudentFaq from './components/StudentFaq.jsx';
@@ -532,7 +539,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && <RosterAutoSync />}
+            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>

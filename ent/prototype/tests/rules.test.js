@@ -3198,3 +3198,21 @@ test('appréciations générales corrigées par fichier : remplacées et validé
   assert.equal(out.length, 1);
   assert.equal(out[0].entry.text, 'Bon trimestre.'); assert.equal(out[0].entry.status, 'VALIDEE'); assert.equal(out[0].student, 'A B');
 });
+
+test('parents prévenus automatiquement à 8 h, 14 h et 17 h, seulement pour ce qui a été saisi avant', async () => {
+  const { lastNotice, nextNotice, applyNotices } = await import('../src/rules/parentNotice.js');
+  const t = (s) => new Date(`2026-12-14T${s}:00`);
+  assert.equal(lastNotice(t('10:30')).getHours(), 8); assert.equal(nextNotice(t('10:30')).getHours(), 14);
+  assert.equal(lastNotice(t('07:00')).getDate(), 13); assert.equal(nextNotice(t('18:00')).getDate(), 15);
+  const rows = [
+    { id: 'a', notified: false, at: t('07:20').toISOString() },
+    { id: 'b', notified: false, at: t('09:10').toISOString() },
+    { id: 'c', notified: true, at: t('07:10').toISOString() },
+    { id: 'd', notified: false, date: '2026-12-11' },
+  ];
+  assert.equal(applyNotices(rows, t('07:59')).filter((r) => r.autoNotified).map((r) => r.id).join(), 'd');
+  const out = applyNotices(rows, t('10:00'));
+  assert.equal(out.filter((r) => r.autoNotified).map((r) => r.id).join(), 'a,d');
+  assert.equal(applyNotices(out, t('11:00')), null);
+  assert.equal(applyNotices(out, t('14:05')).filter((r) => r.autoNotified).length, 3);
+});

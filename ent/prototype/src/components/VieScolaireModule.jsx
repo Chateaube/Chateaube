@@ -1,7 +1,7 @@
 import AbsenceCarryTab from './AbsenceCarryTab.jsx';
 import AbsenceTicketForm from './AbsenceTicketForm.jsx';
 import { siteName } from '../site.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card, Icon, Stat } from './ui.jsx';
 import { CLASSES, classOf, STAFF_NAMES, MEASURES_LOG } from '../data/schoollife.js';
 import { loadObjects, saveObjects } from '../objectsStore.js';
@@ -11,6 +11,7 @@ import { MEASURES, AUTHORS, validateMeasure, phoneReturnAt, PHONE_DURATIONS, PHO
 import { colleSlotsLabel } from '../rules/discipline.js';
 import { justificationState as justification, LATE_LIMIT, JUSTIFY_REASONS, absenceStreak, PROOF_FROM_DAYS } from '../rules/attendance.js';
 import { loadAttendance, saveAttendance } from '../attendanceStore.js';
+import { nextNotice, noticeLabel } from '../rules/parentNotice.js';
 import { takeIntent } from '../navIntent.js';
 // minutes de retard lues dans le créneau (« 07h00 (+15 min) ») : au-delà de 10, l'heure compte comme absence
 const lateMinutes = (r) => Number(/\+(\d+) min/.exec(r.slot ?? '')?.[1] ?? 0);
@@ -93,7 +94,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
     return { id: `rel-${student}-${i}`, paper: true, student, cls, kind: e.late ? 'RETARD' : 'ABSENCE', eval: Boolean(e.eval), date: e.date || '', slot, justified: Boolean(e.justified) };
   })).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
   const paperLate = paper.filter((r) => !r.justified);
-  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length + paper.length], ['PARENTS', 'Parents non prévenus', notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
+  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length + paper.length], [`PARENTS`, `Envoi aux parents à ${noticeLabel(nextNotice())}`, notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
   const [kind, setKind] = useState('ALL'); // Absences / Retards
   const [find, setFind] = useState('');
   const [limit, setLimit] = useState(50);
@@ -128,8 +129,8 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
       <Button variant="secondary" onClick={() => setTicket('CONSTAT_ABS')}>＋ Absence constatée (sans billet)</Button>
     </div>
     {ticket && <AbsenceTicketForm key={ticket} kind={ticket} by={meLabel(role)} onSave={addTicket} onCancel={() => setTicket(null)} />}
-    <Card title="Absences et retards" subtitle="Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement"
-      action={notInformed.length > 0 && <Button onClick={() => update(notInformed.map((r) => r.id), { notified: true }, `${notInformed.length} famille${notInformed.length > 1 ? 's' : ''} prévenue${notInformed.length > 1 ? 's' : ''}${ONLINE ? ' (marqué ; appel ou message de votre part)' : ' (e-mail + application)'}.`, notifyLog)}><Icon name="bell" />Prévenir les {notInformed.length} parent{notInformed.length > 1 ? 's' : ''}</Button>}>
+    <Card title="Absences et retards" subtitle="Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement. Parents prévenus automatiquement à 8 h, 14 h et 17 h (ce qui a été saisi avant)."
+      action={notInformed.length > 0 && <Button onClick={() => update(notInformed.map((r) => r.id), { notified: true }, `${notInformed.length} famille${notInformed.length > 1 ? 's' : ''} prévenue${notInformed.length > 1 ? 's' : ''}${ONLINE ? ' (marqué ; appel ou message de votre part)' : ' (e-mail + application)'}.`, notifyLog)}><Icon name="bell" />Prévenir maintenant ({notInformed.length})</Button>}>
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map(([k, l, n]) => (
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
@@ -201,7 +202,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
                     <span className="flex flex-wrap gap-1">{absenceStreak(rows, r) >= PROOF_FROM_DAYS && <span className="w-full text-[11px] font-medium text-amber-800">{absenceStreak(rows, r)} jours d'affilée : justificatif écrit obligatoire (certificat médical pour une maladie).</span>}{REASONS.map((x) => <button key={x} type="button" onClick={() => { update([r.id], { justified: true, reason: x }, `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${sn(r.student)} justifié.`, { kind: 'JUSTIF', text: () => `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} justifié : ${x.toLowerCase()}` }); setJustifying(null); }} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs hover:bg-navy-50">{x}</button>)}</span>
                   ) : <span><button type="button" onClick={() => setJustifying(r.id)} className="text-xs font-medium text-navy-700 underline decoration-dotted">Justifier</button><span className="block text-[11px] text-amber-800">encore {st(r).hoursLeft} h (jusqu'au {fmtDT(st(r).deadline)})</span></span>}
                 </td>
-                <td className="px-2">{r.notified ? <Ack at={r.parentAck} /> : <span className="text-xs font-medium text-amber-800">Pas encore prévenus</span>}</td>
+                <td className="px-2">{r.notified ? <Ack at={r.parentAck} /> : <span className="text-xs font-medium text-amber-800">Envoi auto à {noticeLabel(nextNotice())}</span>}</td>
                 <td className="px-4 text-right">
                   {!r.notified && <Button variant="secondary" onClick={() => update([r.id], { notified: true }, ONLINE ? `Parents de ${sn(r.student)} : marqué « prévenus » (appel ou message de votre part).` : `Parents de ${sn(r.student)} prévenus (e-mail + application).`, notifyLog)}><Icon name="bell" />Prévenir les parents</Button>}
                 </td>
@@ -575,6 +576,7 @@ export default function VieScolaireModule({ settings, role = 'VIE_SCOLAIRE', ini
   const open = (t, filter) => { setTab(t); if (filter) setPick({ n: pick.n + 1, filter }); };
   const [rows, setRowsState] = useState(loadAttendance);
   const setRows = (l) => { setRowsState(l); saveAttendance(l); };
+  useEffect(() => { const re = () => setRowsState(loadAttendance()); window.addEventListener('ent-attendance', re); return () => window.removeEventListener('ent-attendance', re); }, []);
   const [log, setLog] = usePersistent('ent-s-sanctions', () => [...MEASURES_LOG]);
   const [phones, setPhonesState] = useState(loadObjects);
   const setPhones = (l) => { setPhonesState(l); saveObjects(l); };
@@ -593,7 +595,7 @@ export default function VieScolaireModule({ settings, role = 'VIE_SCOLAIRE', ini
         {/* chaque chiffre ouvre la liste qui l'explique (mêmes calculs que les filtres) */}
         <Stat onClick={() => open('attendance', 'ALL')} label="Absences aujourd'hui" value={todayRows.filter((r) => r.kind === 'ABSENCE').length} />
         <Stat onClick={() => open('attendance', 'ALL')} label="Retards aujourd'hui" value={todayRows.filter((r) => r.kind === 'RETARD').length} />
-        <Stat onClick={() => open('attendance', 'PARENTS')} label="Parents pas encore prévenus" value={rows.filter((r) => !r.notified).length} tone="amber" />
+        <Stat onClick={() => open('attendance', 'PARENTS')} label={`Parents prévenus à ${noticeLabel(nextNotice())} (auto)`} value={rows.filter((r) => !r.notified).length} tone="amber" />
         <Stat onClick={() => open('phones')} label="Objets en garde" value={phones.filter((p) => p.action !== 'AVERTISSEMENT' && !p.returned).length} hint={phones.some((p) => objectState(p, NOW, settings) === 'A_DECIDER') ? `${phones.filter((p) => objectState(p, NOW, settings) === 'A_DECIDER').length} durée à décider` : undefined} />
       </div>}
       {message && <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><Icon name="check" />{message}</p>}
