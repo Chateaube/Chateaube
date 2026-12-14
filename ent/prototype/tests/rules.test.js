@@ -3216,3 +3216,17 @@ test('parents prévenus automatiquement à 8 h, 14 h et 17 h, seulement pour ce 
   assert.equal(applyNotices(out, t('11:00')), null);
   assert.equal(applyNotices(out, t('14:05')).filter((r) => r.autoNotified).length, 3);
 });
+
+test('punitions et colles : visibles par la famille au premier envoi (8 h, 14 h, 17 h) après la saisie', async () => {
+  const { lifeOf } = await import('../src/rules/studentLife.js');
+  const t = (x) => new Date(`2026-12-14T${x}:00`);
+  const data = {
+    attendance: [{ student: 'A', date: '2026-12-14', kind: 'ABSENCE', notified: false }, { student: 'A', date: '2026-12-13', kind: 'ABSENCE', notified: true }],
+    sanctions: [{ student: 'A', date: '2026-12-14', measure: 'X', at: t('09:30').toISOString() }, { student: 'A', date: '2026-12-01', measure: 'X' }],
+    passport: { colles: [{ student: 'A', id: 'c', at: t('09:30').toISOString(), when: '2026-12-16T13:00' }] },
+  };
+  const at10 = lifeOf('A', data, t('10:00'));
+  assert.equal(at10.absences.length, 1); assert.equal(at10.mesures.length, 1); assert.equal(at10.colles.length, 0);
+  const at14 = lifeOf('A', data, t('14:01'));
+  assert.equal(at14.mesures.length, 2); assert.equal(at14.colles.length, 1);
+});

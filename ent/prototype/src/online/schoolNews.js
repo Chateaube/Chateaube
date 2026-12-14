@@ -1,3 +1,4 @@
+import { lastNotice } from '../rules/parentNotice.js';
 // Vie de l'école et annonces pour les élèves : la Direction (seule à publier) dépose ce qui est PUBLIÉ dans
 // « ecole-vie » (type ECOLE, lisible par tout compte connecté, règle de 40_eleves.sql : aucun script à lancer).
 // Rien d'autre ne part : ni brouillons, ni propositions, ni réactions, ni annonces réservées au personnel ou aux parents.
@@ -47,7 +48,7 @@ const lifeData = () => ({ attendance: rawList('ent-absences-eleves-v1') ?? [], p
 let lastEng = null;
 export async function publishEngagements() {
   const life = lifeData();
-  const sig = JSON.stringify([loadEngagements(), loadCatalogue(), life]);
+  const sig = JSON.stringify([loadEngagements(), loadCatalogue(), life, lastNotice().toISOString()]); // nouvel envoi (8 h, 14 h, 17 h) : fiches revues
   if (sig === lastEng) return 0;
   const students = currentStudents() ?? [];
   const sexOf = (name) => students.find((s) => `${s.lastName} ${s.firstName}`.trim() === name)?.sex;

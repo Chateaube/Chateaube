@@ -44,7 +44,14 @@ const DEMO = {
   ],
 };
 export const loadPassport = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? demoOr(DEMO, { forgets: [], colles: [] }); } catch { return demoOr(DEMO, { forgets: [], colles: [] }); } };
-export const savePassport = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* stockage indisponible */ } };
+// toute nouvelle colle reçoit son heure de saisie : elle n'apparaît chez la famille qu'au prochain envoi (8 h, 14 h, 17 h)
+const stampNew = (d) => {
+  let prev; try { prev = new Map((JSON.parse(localStorage.getItem(KEY))?.colles ?? []).map((c) => [c.id, c.at ?? null])); } catch { prev = new Map(); }
+  const at = new Date().toISOString();
+  // déjà enregistrée : on garde son heure (ou son absence d'heure) ; nouvelle : heure de maintenant
+  return d?.colles ? { ...d, colles: d.colles.map((c) => (c.at ? c : prev.has(c.id) ? (prev.get(c.id) ? { ...c, at: prev.get(c.id) } : c) : { ...c, at })) } : d;
+};
+export const savePassport = (d) => { try { localStorage.setItem(KEY, JSON.stringify(stampNew(d))); } catch { /* stockage indisponible */ } };
 const save = savePassport;
 const inputCls = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
 const fmt = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}${iso.length > 10 ? ` à ${iso.slice(11, 16).replace(':', 'h')}` : ''}`;

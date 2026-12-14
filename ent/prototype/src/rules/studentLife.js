@@ -1,3 +1,4 @@
+import { visibleToFamily } from './parentNotice.js';
 // Vie scolaire d'un élève, telle qu'il la voit dans son portail (et ses parents à l'ouverture du leur) : absences,
 // retards, oublis, punitions et sanctions, colles, objets confisqués. Seulement ce qui le concerne ; rien sur
 // les autres élèves, ni les notes internes de l'équipe (soins, suivis).
@@ -46,16 +47,18 @@ export function releveLife(name, { releve = {}, timetable = [] } = {}) {
 }
 
 /** data : { attendance, passport: { forgets, colles }, sanctions, objects } (listes brutes de l'équipe) */
-export function lifeOf(name, { attendance = [], passport = {}, sanctions = [], objects = [], releve = {}, timetable = [] } = {}) {
+export function lifeOf(name, { attendance = [], passport = {}, sanctions = [], objects = [], releve = {}, timetable = [] } = {}, now = new Date()) {
   const mine = (x) => x?.student === name;
-  const abs = [...attendance.filter(mine).map((a) => ({ date: a.date, slot: a.slot ?? '', late: isLate(a), justified: Boolean(a.justified), reason: a.justified ? a.reason ?? '' : '' })),
+  // absences : après l'envoi aux parents (8 h, 14 h, 17 h) ; punitions et colles : au premier envoi qui suit la saisie
+  const shown = (x) => mine(x) && visibleToFamily(x, now);
+  const abs = [...attendance.filter((a) => mine(a) && a.notified !== false).map((a) => ({ date: a.date, slot: a.slot ?? '', late: isLate(a), justified: Boolean(a.justified), reason: a.justified ? a.reason ?? '' : '' })),
     ...releveLife(name, { releve, timetable })];
   return {
     absences: abs.filter((a) => !a.late).sort((a, b) => b.date.localeCompare(a.date)),
     retards: abs.filter((a) => a.late).sort((a, b) => b.date.localeCompare(a.date)),
     oublis: (passport.forgets ?? []).filter(mine).map((f) => ({ date: f.date, kind: f.kind, note: f.note ?? '' })).sort((a, b) => b.date.localeCompare(a.date)),
-    mesures: sanctions.filter((m) => mine(m) && !m.cancelled).map((m) => ({ date: m.date, label: MEASURE[m.measure]?.label ?? m.measure, sanction: MEASURE[m.measure]?.kind === 'SANCTION', reason: m.reason ?? '', when: m.when ?? null })).sort((a, b) => b.date.localeCompare(a.date)),
-    colles: (passport.colles ?? []).filter(mine).map((c) => ({ when: c.when ?? c.date, hours: c.hours ?? 1, tig: c.kind === 'TIG', reason: c.reason ?? '', status: c.status ?? 'A_FAIRE' })).sort((a, b) => String(b.when).localeCompare(String(a.when))),
+    mesures: sanctions.filter((m) => shown(m) && !m.cancelled).map((m) => ({ date: m.date, label: MEASURE[m.measure]?.label ?? m.measure, sanction: MEASURE[m.measure]?.kind === 'SANCTION', reason: m.reason ?? '', when: m.when ?? null })).sort((a, b) => b.date.localeCompare(a.date)),
+    colles: (passport.colles ?? []).filter(shown).map((c) => ({ when: c.when ?? c.date, hours: c.hours ?? 1, tig: c.kind === 'TIG', reason: c.reason ?? '', status: c.status ?? 'A_FAIRE' })).sort((a, b) => String(b.when).localeCompare(String(a.when))),
     objets: objects.filter(mine).map((o) => ({ at: o.at, object: o.object ?? 'Téléphone', reason: o.reason ?? '', returned: Boolean(o.returned), warning: o.action === 'AVERTISSEMENT' })).sort((a, b) => String(b.at).localeCompare(String(a.at))),
   };
 }

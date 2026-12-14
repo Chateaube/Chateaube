@@ -317,7 +317,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
               clearDraft();
               return;
             }
-            setLog([{ id: `m${Date.now()}`, date: today(), student: draft.student, measure: draft.measureId, reason: draft.reason.trim(), when: draft.when || null, author: draft.author, authorRole, parentAck: null }, ...log]);
+            setLog([{ id: `m${Date.now()}`, date: today(), at: new Date().toISOString(), student: draft.student, measure: draft.measureId, reason: draft.reason.trim(), when: draft.when || null, author: draft.author, authorRole, parentAck: null }, ...log]);
             logActivity({ who: draft.author, role, kind: 'PUNITION', student: draft.student, text: `${MEASURE[draft.measureId].label} : ${draft.reason.trim()}` });
             // une retenue est une colle : elle entre au passeport, à la suite des autres colles de l'élève
             if (retenue) { const pp = loadPassport(); savePassport({ ...pp, colles: [...pp.colles, { id: `c${Date.now()}`, student: draft.student, kind: 'COLLE', cause: 'AUTRE', hours: draft.hours ?? 1, date: today(), when: draft.when, reason: draft.reason.trim(), status: 'A_FAIRE', by: draft.author }] }); }

@@ -31,4 +31,9 @@ export function applyNotices(rows, now = new Date()) {
   const when = lastNotice(now).toISOString();
   return rows.map((r) => (due.has(r.id) ? { ...r, notified: true, notifiedAt: when, autoNotified: true } : r));
 }
+/**
+ * Punitions et colles : même rythme. Une saisie (heure « at ») n'apparaît chez l'élève et ses parents qu'au
+ * premier envoi qui la suit ; les saisies anciennes, sans heure, restent visibles comme avant.
+ */
+export const visibleToFamily = (x, now = new Date()) => !x?.at || new Date(x.at) < lastNotice(now);
 export const noticeLabel = (d) => `${d.getHours()} h`;
