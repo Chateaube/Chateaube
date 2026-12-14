@@ -623,28 +623,33 @@ function CompetenciesStep({ service, settings, evaluations, mine, setMine, sibli
 
 /** EPS : compétences des seules activités notées ce trimestre (d'après les intitulés des devoirs du carnet). */
 function EpsFromGrades({ evaluations = [], level, mine, setMine }) {
-  const groups = epsCompetenciesFor(evaluations, level);
+  const { groups, roles } = epsCompetenciesFor(evaluations, level);
   const have = new Set(mine.map((c) => c.trim().toLowerCase()));
   const left = groups.flatMap((g) => g.items).filter((c) => !have.has(c.toLowerCase()));
+  const line = (c) => (
+    <li key={c} className="flex items-start justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
+      <span className={have.has(c.toLowerCase()) ? 'text-emerald-700' : 'text-slate-700'}>{c}</span>
+      {have.has(c.toLowerCase()) ? <span className="shrink-0 text-xs text-emerald-700">reprise ✓</span>
+        : <Button variant="ghost" className="shrink-0 !px-2 !py-0.5 text-xs" aria-label={`Reprendre : ${c}`} onClick={() => setMine([...mine, c])}>＋</Button>}
+    </li>
+  );
   return (
-    <Card title="D'après vos notes du trimestre" subtitle="Seulement les activités notées dans votre carnet ; formulations du programme officiel"
+    <Card title="D'après vos notes du trimestre" subtitle={`${level} · une compétence par domaine noté dans votre carnet, et seulement ceux-là`}
       action={left.length > 1 && <Button className="!py-1 text-xs" onClick={() => setMine([...mine, ...left])}>Tout reprendre</Button>}>
-      {!groups.length ? <p className="text-sm text-slate-600">Aucune activité reconnue dans les intitulés de vos devoirs. Nommez-les par l'activité (ex. « Vitesse », « Endurance », « Basket ») pour voir les compétences correspondantes.</p> : (
+      {!groups.length ? <p className="text-sm text-slate-600">Aucune activité reconnue dans les intitulés de vos devoirs. Nommez-les par l'activité (ex. « Vitesse », « Endurance », « Basket ») pour voir la compétence correspondante.</p> : (
         <div className="space-y-3">
           {groups.map((g) => (
             <div key={g.id}>
-              <p className="mb-1 text-xs font-semibold text-slate-500">{g.label}</p>
-              <ul className="space-y-1">
-                {g.items.map((c) => (
-                  <li key={c} className="flex items-start justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
-                    <span className={have.has(c.toLowerCase()) ? 'text-emerald-700' : 'text-slate-700'}>{c}</span>
-                    {have.has(c.toLowerCase()) ? <span className="shrink-0 text-xs text-emerald-700">reprise ✓</span>
-                      : <Button variant="ghost" className="shrink-0 !px-2 !py-0.5 text-xs" aria-label={`Reprendre : ${c}`} onClick={() => setMine([...mine, c])}>＋</Button>}
-                  </li>
-                ))}
-              </ul>
+              <p className="mb-1 text-xs font-semibold text-slate-500">{g.label} <span className="font-normal">· noté : {g.activities.join(', ')}</span></p>
+              <ul className="space-y-1">{g.items.map(line)}</ul>
             </div>
           ))}
+        </div>
+      )}
+      {roles && (
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <p className="mb-1 text-xs font-semibold text-slate-500">5. Rôles et entretien de soi <span className="font-normal">· seulement si travaillé et évalué ce trimestre</span></p>
+          <ul>{line(roles)}</ul>
         </div>
       )}
     </Card>

@@ -1,87 +1,121 @@
-// EPS : compétences proposées d'après les devoirs réellement notés du trimestre (intitulés du carnet).
-// Un trimestre noté en vitesse et endurance ne propose que vitesse et endurance ; endurance et basket, que ces deux-là.
-// Formulations tirées des programmes officiels : attendus de fin de cycle 3 (6e) et de cycle 4 (5e, 4e, 3e) par champ
-// d'apprentissage ; attendus de fin de lycée (AFL) en voie générale et technologique (2de, 1re, Tle).
-// Le niveau rend la compétence plus exigeante : réaliser (6e) → gérer et ajuster (cycle 4) → optimiser et analyser (lycée).
+// EPS : compétences du bulletin proposées d'après les devoirs réellement notés du trimestre (intitulés du carnet).
+// Cinq domaines (champs d'apprentissage des programmes du collège et du lycée), une compétence par domaine et par
+// niveau, de plus en plus exigeante de la 6e à la terminale (référentiel donné par la Direction). Une ligne n'est
+// proposée que si une activité de son domaine a été notée : vitesse et endurance au T1 → seulement la performance.
+// Domaine 5 : au lycée, entretien de soi (musculation, course en durée, step) ; au collège, rôles et entretien de soi,
+// sans activité propre : proposé à part, à reprendre seulement s'il a été travaillé et évalué.
 
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** Collège cycle 3, collège cycle 4 ou lycée. */
-export const epsBand = (level) => (/^6/.test(level ?? '') ? 'C3' : /^[543]e/.test(level ?? '') ? 'C4' : 'LYCEE');
-
-const collective = (sport, verb = 'marquer') => ({
-  C3: [`${sport} : s'organiser avec ses partenaires pour faire progresser le ballon et ${verb}`, `${sport} : respecter les règles, l'arbitre, ses partenaires et ses adversaires`],
-  C4: [`${sport} : réaliser des actions décisives en situation favorable pour ${verb}`, `${sport} : défendre en équipe et tenir un rôle d'arbitre ou d'observateur`],
-  LYCEE: [`${sport} : faire des choix tactiques pour faire basculer le rapport de force et ${verb}`, `${sport} : se préparer et s'organiser collectivement pour être efficace pendant le match`],
-});
-
-// [clé, libellé, mots des intitulés de devoirs, compétences par niveau]
-export const EPS_ACTIVITIES = [
-  ['VITESSE', 'Vitesse', /vitesse|sprint|\b(30|40|50|60|80|100) ?m\b|relais|haies/, {
-    C3: ['Vitesse : courir vite sur une distance courte en réagissant au signal de départ', 'Vitesse : mesurer son temps et chercher à l\'améliorer'],
-    C4: ['Vitesse : produire sa vitesse maximale du départ jusqu\'à l\'arrivée', 'Vitesse : utiliser des repères (départ, foulée, regard) pour améliorer son temps'],
-    LYCEE: ['Vitesse : réaliser sa meilleure performance à une échéance donnée', 'Vitesse : analyser sa course (départ, mise en action, maintien de la vitesse) pour progresser'],
-  }],
-  ['ENDURANCE', 'Endurance', /endurance|demi[- ]?fond|course (de|en) duree|\b(800|1 ?000|1 ?500|3 ?000) ?m\b|cooper|vma|leger/, {
-    C3: ['Endurance : courir longtemps à une allure régulière, sans s\'arrêter', 'Endurance : respecter l\'allure ou le temps de course prévu'],
-    C4: ['Endurance : gérer son effort pour tenir une allure choisie sur la durée', 'Endurance : utiliser ses sensations et ses temps de passage pour ajuster son allure'],
-    LYCEE: ['Endurance : réaliser sa meilleure performance en gérant son allure', 'Endurance : construire et suivre un projet d\'allure à partir de sa VMA'],
-  }],
-  ['SAUTS', 'Sauts', /saut|longueur|hauteur|triple|multibond/, {
-    C3: ['Sauts : enchaîner une course d\'élan et une impulsion pour sauter le plus loin ou le plus haut possible'],
-    C4: ['Sauts : régler sa course d\'élan et son impulsion pour améliorer sa performance'],
-    LYCEE: ['Sauts : optimiser sa course d\'élan, son impulsion et sa réception pour réaliser sa meilleure performance'],
-  }],
-  ['LANCERS', 'Lancers', /lancer|poids|javelot|disque|vortex|balle de hockey/, {
-    C3: ['Lancers : lancer loin en coordonnant les actions de ses jambes et de son bras'],
-    C4: ['Lancers : utiliser un élan et un placement efficaces pour lancer plus loin'],
-    LYCEE: ['Lancers : optimiser l\'élan et la trajectoire pour réaliser sa meilleure performance'],
-  }],
-  ['BASKET', 'Basket-ball', /basket/, collective('Basket-ball')],
-  ['HAND', 'Handball', /hand/, collective('Handball')],
-  ['FOOT', 'Football', /foot|futsal/, collective('Football')],
-  ['VOLLEY', 'Volley-ball', /volley/, {
-    C3: ['Volley-ball : renvoyer le ballon dans le camp adverse en se plaçant sous la trajectoire', 'Volley-ball : respecter les règles, l\'arbitre, ses partenaires et ses adversaires'],
-    C4: ['Volley-ball : construire l\'attaque à plusieurs pour marquer le point', 'Volley-ball : tenir un rôle d\'arbitre ou d\'observateur'],
-    LYCEE: ['Volley-ball : faire des choix tactiques pour faire basculer le rapport de force et marquer le point', 'Volley-ball : s\'organiser collectivement pour être efficace pendant le match'],
-  }],
-  ['RAQUETTE', 'Badminton / tennis de table', /badminton|tennis|ping/, {
-    C3: ['Raquette : renvoyer le volant ou la balle pour mettre l\'adversaire en difficulté'],
-    C4: ['Raquette : varier la longueur et la direction de ses frappes pour gagner le point'],
-    LYCEE: ['Raquette : construire le point et adapter sa stratégie à l\'adversaire pour gagner'],
-  }],
-  ['NATATION', 'Natation', /natation|nage|nager|piscine/, {
-    C3: ['Natation : nager en sécurité sans appui et sans aide (savoir-nager)'],
-    C4: ['Natation : nager longtemps ou vite en organisant sa respiration et ses actions motrices'],
-    LYCEE: ['Natation : réaliser sa meilleure performance en gérant son effort et sa nage'],
-  }],
-  ['GYM', 'Gymnastique / acrosport', /gym|acrosport|acrobat|agres/, {
-    C3: ['Gymnastique : réaliser un enchaînement d\'éléments maîtrisés devant les autres'],
-    C4: ['Gymnastique : composer et présenter un enchaînement en maîtrisant les éléments et la sécurité'],
-    LYCEE: ['Gymnastique : réaliser une prestation acrobatique maîtrisée, construite pour être appréciée et jugée'],
-  }],
-  ['DANSE', 'Danse / arts du cirque', /danse|cirque|choregraph/, {
-    C3: ['Danse : créer et présenter une courte chorégraphie devant les autres'],
-    C4: ['Danse : composer une chorégraphie à plusieurs pour exprimer une intention'],
-    LYCEE: ['Danse : réaliser une prestation artistique construite pour émouvoir et être appréciée'],
-  }],
-  ['MUSCU', 'Préparation physique', /muscu|renforcement|circuit|step|preparation physique|crossfit/, {
-    C3: ['Préparation physique : réaliser des exercices de renforcement en respectant les consignes de sécurité'],
-    C4: ['Préparation physique : réaliser un programme d\'exercices adapté à ses capacités'],
-    LYCEE: ['Préparation physique : concevoir et réguler son entraînement pour obtenir les effets recherchés'],
-  }],
+export const EPS_DOMAINS = [
+  ['PERF', '1. Performance', 'athlétisme, natation'],
+  ['MILIEU', '2. Adapter ses déplacements à un milieu', 'course d\'orientation, escalade'],
+  ['EXPR', '3. S\'exprimer devant les autres', 'danse, gymnastique, acrosport'],
+  ['AFFR', '4. Affrontement', 'sports collectifs, badminton, tennis de table'],
+  ['SANTE', '5. Entretenir sa santé', 'musculation, course en durée, step'],
 ];
 
-/** Activités reconnues dans les intitulés des devoirs notés (titre, thèmes, type). */
-export function epsActivitiesOf(evaluations = []) {
+// Une ligne par domaine (même ordre que EPS_DOMAINS), par niveau.
+export const EPS_LINES = {
+  '6e': [
+    'Courir, sauter, lancer en cherchant à améliorer sa performance, et la mesurer',
+    'Lire un plan simple pour s\'orienter dans un espace connu, en sécurité',
+    'Réaliser devant les autres un enchaînement gymnique ou dansé, court et mémorisé',
+    'Dans un jeu collectif, faire des choix d\'action simples pour gagner',
+    'Tenir les rôles d\'arbitre, d\'observateur et de juge',
+  ],
+  '5e': [
+    'Gérer sa course (vitesse, haies ou demi-fond) en choisissant ses repères',
+    'Choisir et suivre un itinéraire adapté à ses capacités (orientation, escalade)',
+    'Construire à plusieurs une chorégraphie ou un enchaînement acrobatique en sécurité',
+    'En sport collectif ou de raquette, rechercher le gain du match par des choix tactiques simples',
+    'S\'échauffer seul en suivant une routine',
+  ],
+  '4e': [
+    'Planifier son effort pour réaliser la meilleure performance possible',
+    'Prévoir son itinéraire et l\'adapter en fonction de son déplacement et du milieu',
+    'Composer et présenter un enchaînement avec une intention artistique ou esthétique',
+    'S\'organiser collectivement en attaque et en défense pour gagner',
+    'Observer et conseiller un camarade à partir de critères simples',
+  ],
+  '3e': [
+    'Réaliser sa meilleure performance en gérant son effort, son allure et sa récupération',
+    'Réussir un déplacement planifié dans un milieu inhabituel, en sécurité, en lisant le milieu',
+    'Réaliser une prestation collective, maîtrisée et originale, devant un public, en jouant les rôles d\'acteur et de juge',
+    'Réaliser des actions décisives en situation favorable, en attaque comme en défense, pour gagner',
+    'S\'engager dans une pratique physique régulière et connaître ses effets sur la santé',
+  ],
+  '2de': [
+    'Produire et analyser sa performance (athlétisme, natation) pour la stabiliser',
+    'Choisir un itinéraire adapté à ses ressources et le réaliser en sécurité (orientation, escalade)',
+    'Composer et présenter une prestation artistique ou acrobatique à plusieurs, et la juger',
+    'Faire des choix tactiques pour gagner le duel ou le match, et arbitrer',
+    'Construire un échauffement adapté à l\'activité pratiquée',
+  ],
+  '1re': [
+    'Planifier et réaliser une épreuve combinée ou une performance, en optimisant ses ressources',
+    'S\'engager dans un déplacement de plus en plus complexe et gérer les risques',
+    'Créer un projet chorégraphique ou acrobatique et le présenter en assumant ses choix',
+    'Identifier le rapport de force et adapter sa stratégie pendant la rencontre',
+    'Concevoir une séance d\'entretien de soi (musculation, course en durée, step) selon un objectif personnel',
+  ],
+  Tle: [
+    'Atteindre sa meilleure performance grâce à une préparation et une stratégie personnelles',
+    'Réussir un parcours planifié à son meilleur niveau, en autonomie et en sécurité',
+    'Présenter un projet artistique ou acrobatique abouti et porteur de sens',
+    'Mener une stratégie collective ou individuelle pour faire basculer le rapport de force',
+    'Concevoir et réaliser un programme d\'entraînement durable pour sa santé et sa forme',
+  ],
+};
+
+/** Ligne du référentiel pour un niveau de classe (« 1re STMG » → 1re, « Tle G » → Tle). */
+export const epsLevel = (level) => { const l = String(level ?? ''); return l.startsWith('1re') ? '1re' : l.startsWith('Tle') ? 'Tle' : EPS_LINES[l] ? l : null; };
+const isLycee = (lv) => ['2de', '1re', 'Tle'].includes(lv);
+
+// Activités reconnues dans les intitulés des devoirs : [libellé, domaine, mots]
+export const EPS_ACTIVITIES = [
+  ['Course d\'orientation', 'MILIEU', /orientation/],
+  ['Escalade', 'MILIEU', /escalade|grimpe/],
+  ['Course en durée', 'SANTE', /course (de|en) duree/], // lycée : entretien de soi ; collège : performance
+  ['Vitesse', 'PERF', /vitesse|sprint|\b(30|40|50|60|80|100) ?m\b|relais|haies/],
+  ['Endurance / demi-fond', 'PERF', /endurance|demi[- ]?fond|\b(800|1 ?000|1 ?500|3 ?000) ?m\b|cooper|vma|luc leger/],
+  ['Sauts', 'PERF', /saut|longueur|hauteur|triple|multibond/],
+  ['Lancers', 'PERF', /lancer|poids|javelot|disque|vortex/],
+  ['Athlétisme', 'PERF', /athle|epreuve combinee|triathlon|pentathlon/],
+  ['Natation', 'PERF', /natation|nage|nager|piscine/],
+  ['Danse', 'EXPR', /danse|choregraph|cirque/],
+  ['Gymnastique / acrosport', 'EXPR', /gym|acrosport|acrobat|agres/],
+  ['Basket-ball', 'AFFR', /basket/],
+  ['Handball', 'AFFR', /handball|\bhand\b/],
+  ['Football', 'AFFR', /foot|futsal/],
+  ['Volley-ball', 'AFFR', /volley/],
+  ['Rugby / ultimate', 'AFFR', /rugby|ultimate/],
+  ['Badminton', 'AFFR', /badminton|badm/],
+  ['Tennis de table', 'AFFR', /tennis de table|ping/],
+  ['Sports de combat', 'AFFR', /lutte|judo|boxe/],
+  ['Musculation', 'SANTE', /muscu|renforcement|crossfit|preparation physique/],
+  ['Step', 'SANTE', /\bstep\b/],
+];
+
+/** Activités notées (titre, thèmes et type des devoirs), avec leur domaine pour ce niveau. */
+export function epsActivitiesOf(evaluations = [], level) {
+  const lycee = isLycee(epsLevel(level));
   const text = evaluations.map((e) => fold([e.title, e.type, ...(e.themes ?? [])].join(' ')));
-  return EPS_ACTIVITIES.filter(([, , re]) => text.some((t) => re.test(t)));
+  return EPS_ACTIVITIES.filter(([, , re]) => text.some((t) => re.test(t)))
+    .map(([label, domain]) => ({ label, domain: domain === 'SANTE' && !lycee && label === 'Course en durée' ? 'PERF' : domain }));
 }
 
-/** Compétences proposées : seulement celles des activités notées, au niveau de la classe. */
+/**
+ * Compétences proposées : une ligne par domaine dont une activité a été notée, au niveau de la classe.
+ * `roles` : au collège, la 5e ligne (rôles, entretien de soi), à reprendre seulement si elle a été travaillée.
+ */
 export function epsCompetenciesFor(evaluations, level) {
-  const band = epsBand(level);
-  return epsActivitiesOf(evaluations).map(([id, label, , by]) => ({ id, label, items: by[band] }));
+  const lv = epsLevel(level); if (!lv) return { groups: [], roles: null };
+  const acts = epsActivitiesOf(evaluations, level);
+  const groups = EPS_DOMAINS.map(([id, label], i) => ({ id, label, activities: acts.filter((a) => a.domain === id).map((a) => a.label), items: [EPS_LINES[lv][i]] }))
+    .filter((g) => g.activities.length);
+  const roles = !isLycee(lv) ? EPS_LINES[lv][4] : null;
+  return { groups, roles };
 }
 
 export const isEps = (subject) => /^(eps|education physique)/.test(fold(subject));
