@@ -1,5 +1,5 @@
-// ENT Chateaubriand — disponible hors ligne (version 20261214082619)
-const CACHE = 'ent-20261214082619';
+// ENT Chateaubriand — disponible hors ligne (version 20261214132925)
+const CACHE = 'ent-20261214132925';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

@@ -67,9 +67,10 @@ export function liveNotesView(nl, order = []) {
  * Matières validées seulement ; seules les fiches qui changent sont réécrites.
  */
 const sameNotes = (a, b) => JSON.stringify({ ...(a ?? {}), publishedAt: 0 }) === JSON.stringify({ ...(b ?? {}), publishedAt: 0 });
-export async function republishTermNotes(today = new Date().toISOString().slice(0, 10)) {
+const pause = () => new Promise((r) => setTimeout(r, 0)); // laisse l'écran respirer (téléphone) entre deux classes
+export async function republishTermNotes(today = new Date().toISOString().slice(0, 10), pre = null) {
   const term = bulletinTermAt(today);
-  const [carnets, rosterDoc, docs] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster'), fetchDocs('ELEVE')]);
+  const [carnets, rosterDoc, docs] = await Promise.all([pre?.carnets ?? fetchDocs('CARNET'), pre?.rosterDoc ?? fetchDoc('roster'), fetchDocs('ELEVE')]);
   if (!docs.some((d) => d.value?.notes)) return 0; // notes pas encore ouvertes (ou retirées) : rien
   const roster = rosterDoc?.value; if (!roster) return 0;
   const byOwner = Object.fromEntries(carnets.map((c) => [c.owner, carnetForTerm(c.value, term.id)]));
@@ -77,6 +78,7 @@ export async function republishTermNotes(today = new Date().toISOString().slice(
   let n = 0;
   for (const d of docs) {
     const st = students.find((x) => sameStudent(d.value, x)); if (!st) continue;
+    if (!cache[st.cls]) await pause();
     const notes = (cache[st.cls] ??= buildClassNotes({ cls: st.cls, students, roster, carnets: byOwner, termLabel: term.label, onlyValidated: true, subjectOrder: savedBulletinOrder() }))[studentName(st)] ?? null;
     if (!notes?.subjects?.length || sameNotes(d.value?.notes, notes)) continue;
     const { error } = await supabase.from('ent_doc').update({ value: { ...d.value, notes: { ...notes, publishedAt: new Date().toISOString() } } }).eq('key', d.key);
@@ -91,12 +93,13 @@ let termTimer = null;
  * les autres matières. Une fiche « conseil:resume|<classe> », réécrite seulement si elle change.
  */
 const summarySent = {};
-export async function publishCouncilSummaries() {
-  const [carnets, rosterDoc] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster')]);
+export async function publishCouncilSummaries(pre = null) {
+  const [carnets, rosterDoc] = await Promise.all([pre?.carnets ?? fetchDocs('CARNET'), pre?.rosterDoc ?? fetchDoc('roster')]);
   const roster = rosterDoc?.value; if (!roster) return 0;
   const byOwner = Object.fromEntries(termCarnets(carnets).map((c) => [c.owner, c.value]));
   let n = 0;
   for (const cls of rosterClasses(roster)) {
+    await pause();
     const { rows, subjects } = buildCouncil({ cls, roster, carnets: byOwner });
     const vdc = subjects.find((sub) => /vie de classe/i.test(sub));
     const value = { cls, term: TERM.label, rows: rows.map((r) => ({ name: r.name, general: r.general ?? null, vdc: vdc ? r.avgs[vdc] ?? null : null })) };
@@ -110,6 +113,19 @@ export async function publishCouncilSummaries() {
 
 export function startTermNotes() {
   if (termTimer) return;
-  const run = () => { publishCouncilSummaries().catch(() => {}); republishTermNotes().catch(() => {}); }; // hors ligne : nouvel essai au tour suivant
-  run(); termTimer = setInterval(run, 10 * 60 * 1000);
+  // Travail lourd (tous les carnets, toutes les classes) : carnets téléchargés une seule fois pour les deux calculs,
+  // jamais au moment où l'ENT s'ouvre, jamais quand l'onglet est caché, et moins souvent sur téléphone.
+  const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches;
+  let busy = false;
+  const run = async () => {
+    if (busy || (typeof document !== 'undefined' && document.hidden)) return;
+    busy = true;
+    try {
+      const [carnets, rosterDoc] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster')]);
+      await publishCouncilSummaries({ carnets, rosterDoc }).catch(() => {});
+      await republishTermNotes(undefined, { carnets, rosterDoc }).catch(() => {});
+    } catch { /* hors ligne : nouvel essai au tour suivant */ } finally { busy = false; }
+  };
+  setTimeout(run, phone ? 3 * 60 * 1000 : 45 * 1000);
+  termTimer = setInterval(run, (phone ? 30 : 10) * 60 * 1000);
 }

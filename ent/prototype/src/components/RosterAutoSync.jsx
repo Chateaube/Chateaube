@@ -24,6 +24,8 @@ export default function RosterAutoSync() {
   const [done, setDone] = useState('');
   const last = useRef(null); const timer = useRef(null);
   useEffect(() => {
+    // sur téléphone : pas d'envoi automatique des classes (calcul lourd, et les imports se font sur l'ordinateur)
+    if (window.matchMedia?.('(max-width: 900px)').matches) return undefined;
     const run = () => {
       const s = sig(); if (s === last.current) return;
       syncRoster().then((r) => { if (r !== 'error') last.current = s; if (r === 'sent') { setDone('Classes des professeurs mises à jour.'); setTimeout(() => setDone(''), 6000); } }).catch(() => {});
