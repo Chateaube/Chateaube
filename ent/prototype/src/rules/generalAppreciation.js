@@ -45,3 +45,25 @@ export function sendBack(entry, role, note) {
   return { ...entry, status: 'A_REVOIR', note };
 }
 export const onBulletin = (entry) => (entry?.status === 'VALIDEE' ? entry.text : '');
+
+/*
+ * Correction des appréciations générales par fichier Excel (Direction) : le texte corrigé remplace directement
+ * l'appréciation et la valide — pas de version « corrigée » gardée à part comme pour les professeurs.
+ * Une cellule vide ou un texte identique ne change rien (jamais d'effacement).
+ */
+export const GA_HEAD = ['Clé (ne pas modifier)', 'Classe', 'Élève', 'État', 'Appréciation générale (à corriger ici)'];
+export function gaSheetRows(students, ga) {
+  return [GA_HEAD, ...students.map(({ key, cls, student }) => [key, cls, student, GA_STATUS[ga[key]?.status]?.[1] ?? 'vide', ga[key]?.text ?? ''])];
+}
+export function gaCorrections(rows, ga) {
+  const out = [];
+  for (const r of rows) {
+    const key = String(r[GA_HEAD[0]] ?? '').trim(); const text = String(r[GA_HEAD[4]] ?? '').replace(/\s+/g, ' ').trim();
+    const m = /^conseil:(.+?)\|(.+)$/.exec(key);
+    if (!m || m[1] === 'resume' || !text) continue;
+    const entry = ga[key] ?? {};
+    if (text === (entry.text ?? '').trim() && entry.status === 'VALIDEE') continue;
+    out.push({ key, cls: m[1], student: m[2], entry: validate(entry, 'DIRECTION', text) });
+  }
+  return out;
+}

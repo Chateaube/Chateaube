@@ -3187,3 +3187,14 @@ test('appréciation générale : la CPE tape et envoie, seule la Direction valid
   assert.throws(() => validate(e, 'VIE_SCOLAIRE'));
   assert.equal(validate(e, 'DIRECTION').status, 'VALIDEE');
 });
+
+test('appréciations générales corrigées par fichier : remplacées et validées directement', async () => {
+  const { gaSheetRows, gaCorrections, GA_HEAD } = await import('../src/rules/generalAppreciation.js');
+  const ga = { 'conseil:6e|A B': { text: 'Bon trimestre', status: 'A_VALIDER', by: 'VIE_SCOLAIRE' }, 'conseil:6e|C D': { text: 'Ok.', status: 'VALIDEE' } };
+  const sheet = gaSheetRows([{ key: 'conseil:6e|A B', cls: '6e', student: 'A B' }], ga);
+  assert.equal(sheet[1][4], 'Bon trimestre');
+  const row = (k, t) => ({ [GA_HEAD[0]]: k, [GA_HEAD[4]]: t });
+  const out = gaCorrections([row('conseil:6e|A B', 'Bon trimestre.'), row('conseil:6e|C D', 'Ok.'), row('conseil:6e|E F', ''), row('conseil:resume|6e', 'x')], ga);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].entry.text, 'Bon trimestre.'); assert.equal(out[0].entry.status, 'VALIDEE'); assert.equal(out[0].student, 'A B');
+});

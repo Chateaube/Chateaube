@@ -7,7 +7,8 @@ import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
 import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
 import { COUNCIL_DECISIONS, fmtAvg } from '../rules/grading.js';
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
-import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack } from '../rules/generalAppreciation.js';
+import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack, gaSheetRows, gaCorrections } from '../rules/generalAppreciation.js';
+import { readXlsx, sheetRows } from '../xlsxRead.js';
 import { checkAppreciation, autoFix } from '../rules/appreciation.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
@@ -35,7 +36,7 @@ export default function OnlineCouncil({ settings, role, go }) {
   const [cls, setCls] = useState(null);
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(null);
-  const [gaNote, setGaNote] = useState(''); const [gaError, setGaError] = useState('');
+  const [gaNote, setGaNote] = useState(''); const [gaMsg, setGaMsg] = useState(''); const [gaError, setGaError] = useState('');
   const [sync, setSync] = useState(null);
   const [printAll, setPrintAll] = useState(false); // livrets de toutes les classes, imprimés d'un coup
   useEffect(() => { if (!printAll) return; printOnly('.council-booklets-all', 'size: A4 portrait; margin: 10mm;', `Livrets de bord — ${TERM.label}`, { binding: true }); setPrintAll(false); }, [printAll]);
@@ -94,6 +95,24 @@ export default function OnlineCouncil({ settings, role, go }) {
     ['Moyenne de classe', ...subjects.map((s) => classAvg[s].avg ?? ''), generalStats.avg ?? ''],
   ] }]));
 
+  // appréciations générales à corriger dans Excel : export de toutes les classes, réimport direct (texte remplacé et validé)
+  const gaStudents = rosterClasses(data.roster).flatMap((c) => (data.roster.students ?? []).filter((s) => s.cls === c).map(nameOf)
+    .sort((a, b) => a.localeCompare(b, 'fr')).map((n) => ({ key: councilKey(c, n), cls: c, student: n })));
+  const exportGa = () => saveFile(`appreciations-generales-${TERM.id}.xlsx`, buildXlsx([{ name: 'Appréciations générales', rows: gaSheetRows(gaStudents, data.ga) }]));
+  const importGa = async (file) => {
+    setGaMsg('');
+    try {
+      const book = await readXlsx(await file.arrayBuffer());
+      const known = new Set(gaStudents.map((x) => x.key));
+      const list = Object.values(book).flatMap((sheet) => gaCorrections(sheetRows(sheet ?? []), data.ga)).filter((x) => known.has(x.key));
+      if (!list.length) { setGaMsg('Aucune appréciation changée dans le fichier.'); return; }
+      if (!window.confirm(`${list.length} appréciation(s) générale(s) vont être remplacées par le texte du fichier et validées (bulletin). Continuer ?`)) return;
+      setData((d) => ({ ...d, ga: { ...d.ga, ...Object.fromEntries(list.map((x) => [x.key, x.entry])) } }));
+      list.forEach((x) => saveDoc(x.key, 'CONSEIL', null, { ...x.entry, cls: x.cls, student: x.student }, { delay: 0 }));
+      setGaMsg(`${list.length} appréciation(s) générale(s) corrigée(s) et validée(s) : le bulletin les reprend telles quelles.`);
+    } catch (e) { setGaMsg(`Fichier illisible (${e.message}).`); }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -111,6 +130,8 @@ export default function OnlineCouncil({ settings, role, go }) {
           </label>
           <Button variant="secondary" onClick={load}>Actualiser les notes</Button>
           <Button variant="secondary" onClick={exportXlsx}>Exporter (Excel)</Button>
+          {isDirection && <Button variant="secondary" onClick={exportGa}>Appréciations générales à corriger (Excel)</Button>}
+          {isDirection && <label className="cursor-pointer rounded-xl px-3 py-2 text-sm font-medium text-navy-700 ring-1 ring-navy-200">Réimporter les appréciations corrigées<input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importGa(f); }} /></label>}
           <Button variant="secondary" onClick={() => printOnly('.council-print', 'size: A4 landscape; margin: 8mm;', `Grille du conseil de classe — ${cls} — ${TERM.label}`)}>Imprimer la grille des professeurs</Button>
           <Button variant="secondary" onClick={() => printOnly('.council-onepage', 'size: A4 landscape; margin: 8mm;', `Grille du bureau — ${cls} — ${TERM.label}`)}>Imprimer la grille du bureau (complète)</Button>
           <Button variant="secondary" onClick={() => setPrintAll(true)}>Imprimer tous les livrets</Button>
@@ -118,6 +139,7 @@ export default function OnlineCouncil({ settings, role, go }) {
           {isDirection && <Button variant="secondary" onClick={() => go?.('bulletins')}>Bulletins</Button>}
         </div>
       </div>
+      {gaMsg && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 print:hidden">{gaMsg}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:hidden">
         <Stat label="Moyenne générale de la classe" value={fmtAvg(generalStats.avg)} hint={generalStats.avg == null ? '' : `de ${fmtAvg(generalStats.min)} à ${fmtAvg(generalStats.max)}`} />
