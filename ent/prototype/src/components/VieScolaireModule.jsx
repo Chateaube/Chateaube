@@ -102,7 +102,21 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const byKind = (r) => kind === 'ALL' || (kind === 'RETARD' ? isLate(r) : !isLate(r));
   const byName = (r) => !find.trim() || foldTxt(`${r.student} ${r.cls ?? classOf(r.student) ?? ''}`).includes(foldTxt(find.trim()));
   const base = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...rows, ...paper];
-  const shownAll = base.filter((r) => byKind(r) && byName(r));
+  // tri de l'affichage seulement (les lignes enregistrées ne changent pas)
+  const [sort, setSort] = useState('RECENT');
+  const clsOf = (r) => r.cls ?? classOf(r.student) ?? '';
+  const typeRank = (r) => (r.eval ? 0 : r.kind === 'ABSENCE' || !isLate(r) ? 1 : 2);
+  const justRank = (r) => (r.justified ? 2 : r.paper || st(r).status === 'NON_JUSTIFIEE' ? 0 : 1);
+  const SORTS = {
+    RECENT: (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')),
+    OLD: (a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')),
+    NAME: (a, b) => sn(a.student).localeCompare(sn(b.student), 'fr'),
+    CLASS: (a, b) => clsOf(a).localeCompare(clsOf(b), 'fr', { numeric: true }) || sn(a.student).localeCompare(sn(b.student), 'fr'),
+    TYPE: (a, b) => typeRank(a) - typeRank(b),
+    NJ: (a, b) => justRank(a) - justRank(b),
+  };
+  const byDate = SORTS.RECENT;
+  const shownAll = base.filter((r) => byKind(r) && byName(r)).sort((a, b) => SORTS[sort](a, b) || byDate(a, b));
   const shown = shownAll.slice(0, limit);
   const [refusing, setRefusing] = useState({});
   const notifyLog = { kind: 'PARENTS', text: (r) => `Parents prévenus (${r.kind === 'ABSENCE' ? 'absence' : 'retard'})` };
@@ -125,7 +139,12 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
         {[['ALL', 'Absences et retards'], ['ABSENCE', 'Absences'], ['RETARD', 'Retards']].map(([k, l]) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(50); }} className={`rounded-md px-2.5 py-1 text-xs font-medium ${kind === k ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{l}</button>
         ))}
-        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(50); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className="ml-auto w-48 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+        <label className="ml-auto flex items-center gap-1 text-xs text-slate-600">Trier
+          <select value={sort} onChange={(e) => { setSort(e.target.value); setLimit(50); }} className="rounded-md border border-slate-300 px-2 py-1 text-sm">
+            <option value="RECENT">Date (plus récentes)</option><option value="OLD">Date (plus anciennes)</option><option value="NAME">Élève (A → Z)</option>
+            <option value="CLASS">Classe</option><option value="TYPE">Type (absences, puis retards)</option><option value="NJ">Non justifiées d'abord</option>
+          </select></label>
+        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(50); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className="w-48 rounded-md border border-slate-300 px-2 py-1 text-sm" />
         <span className="w-full text-xs text-slate-500">{shownAll.length} ligne{shownAll.length > 1 ? 's' : ''}{shownAll.length > shown.length ? ` · ${shown.length} affichées` : ''}</span>
       </div>
       {(filter === 'ALL' || filter === 'LATE') && (releve.unmatched ?? []).length > 0 && (
@@ -139,8 +158,11 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
         <table className="w-full min-w-[860px] text-sm">
           <thead>
             <tr className="border-y border-slate-100 bg-slate-50 text-left text-xs text-slate-500">
-              <th className="px-4 py-2 font-medium">Élève</th><th className="px-2 font-medium">Type</th><th className="px-2 font-medium">Date / créneau</th>
-              <th className="px-2 font-medium">Justificatif</th><th className="px-2 font-medium">Parents</th><th className="px-4 text-right font-medium">Action</th>
+              {[['NAME', 'Élève', 'px-4 py-2'], ['TYPE', 'Type', 'px-2'], [sort === 'RECENT' ? 'OLD' : 'RECENT', 'Date / créneau', 'px-2'], ['NJ', 'Justificatif', 'px-2']].map(([k, l, c]) => (
+                <th key={l} className={`${c} font-medium`} aria-sort={(sort === k || (l.startsWith('Date') && ['RECENT', 'OLD'].includes(sort))) ? (sort === 'RECENT' ? 'descending' : 'ascending') : undefined}>
+                  <button type="button" onClick={() => { setSort(k); setLimit(50); }} className="hover:text-navy-700 hover:underline">{l}{(sort === k || (l.startsWith('Date') && ['RECENT', 'OLD'].includes(sort))) ? (sort === 'RECENT' ? ' ↓' : ' ↑') : ''}</button>
+                </th>
+              ))}<th className="px-2 font-medium">Parents</th><th className="px-4 text-right font-medium">Action</th>
             </tr>
           </thead>
           <tbody>
