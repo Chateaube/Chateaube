@@ -1,3 +1,4 @@
+import { activeSite } from '../site.js';
 import { subjectForClass } from './timetableImport.js';
 // Grille du conseil de classe à partir des carnets en ligne des professeurs (Direction et secrétariat) :
 // moyennes par matière (ES : une seule colonne, 50/50), moyenne générale (grille seulement, jamais sur le
@@ -67,10 +68,11 @@ export function shortLabel(label, cls) {
   // droit et économie : deux matières en 1re STMG (DRT, ECO), une seule en Terminale STMG (« Économie » dans l'ENT : DRT - ECO)
   const f = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const tle = /^(terminale|tle)/i.test(String(cls ?? ''));
-  if (f === 'droit') return tle ? 'DRT - ECO' : 'DRT';
-  if (/^(economie|eco)$/.test(f)) return cls && !tle ? 'ECO' : 'DRT - ECO';
+  const one = tle && activeSite() !== 'TANA'; // Tana : droit et économie séparés aussi en Terminale
+  if (f === 'droit') return one ? 'DRT - ECO' : 'DRT';
+  if (/^(economie|eco)$/.test(f)) return (cls && !tle) || activeSite() === 'TANA' ? 'ECO' : 'DRT - ECO';
   // abréviations choisies par la Direction (décembre 2026)
-  const known = [[/^fran/i, 'FRS'], [/^math/i, 'MATHS'], [/histoire/i, 'H-G'], [/anglais/i, 'ANG'], [/espagnol/i, 'ESPA'], [/mandarin|chinois|\blv3\b/i, 'CHN'],
+  const known = [[/^fran/i, 'FRS'], [/^math/i, 'MATHS'], [/histoire/i, 'H-G'], [/anglais/i, 'ANG'], [/espagnol/i, 'ESPA'], [/malgache|malagasy/i, 'MLG'], [/mandarin|chinois|\blv3\b/i, 'CHN'],
     [/^eps$|physique et sportive/i, 'EPS'], [/^emc$|moral et civique/i, 'EMC'], [/physique/i, 'PC'], [/svt|vie et de la terre/i, 'SVT'], [/enseignement scientifique/i, 'ES'], [/philo/i, 'PHILO'],
     [/arts? plastiques?/i, 'ARTS'], [/musique/i, 'MUS'], [/msgn|management, sciences de gestion/i, 'MSGN'], [/^mgt|management/i, 'MNGT'], [/sgn|sciences de gestion/i, 'SGN'],
     [/^ses$|sciences [ée]conomiques/i, 'SES'], [/droit|[ée]conomie|^[ée]co\b/i, 'DRT - ECO'], [/mercatique|marketing/i, 'MKTG'], [/techno/i, 'TECHNO'], [/vie de classe/i, 'VdC'],

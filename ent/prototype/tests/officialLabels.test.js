@@ -47,3 +47,13 @@ test('relevé : absences reliées aux cours de la classe', async () => {
   const [l] = releveLife('A', { releve: { A: [{ ...e, cls: '4e' }] }, timetable: tt });
   assert.equal(l.slot, 'Après-midi · SVT 13h30–15h30');
 });
+
+test('malgache (Tana) : LV3 au collège, langue vivante C au lycée, compte dans la moyenne', async () => {
+  const { inGeneral } = await import('../src/rules/grading.js');
+  assert.equal(officialLabel('Malgache', '4e'), 'LV3 Malgache');
+  assert.equal(officialLabel('Malagasy', '6e'), 'LV3 Malgache');
+  assert.equal(officialLabel('Malgache', '1ère STMG'), 'Langue vivante C : malgache');
+  assert.equal(officialLabel('Malgache', 'Terminale G'), 'Langue vivante C : malgache');
+  assert.equal(inGeneral('Malgache'), true);
+  assert.equal(inGeneral('Mandarin'), false);
+});

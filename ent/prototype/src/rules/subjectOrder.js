@@ -8,7 +8,7 @@ const ORDER = [
   ['histoiregeographie', 'hg'],
   ['emc', 'enseignementmoraletcivique', 'educationmoraleetcivique'],
   ['anglais', 'lva', 'etlv'],
-  ['espagnol', 'mandarin', 'lvb', 'lvc'],
+  ['espagnol', 'mandarin', 'malgache', 'malagasy', 'lvb', 'lvc'],
   // B. Sciences et technologies
   ['enseignementscientifique', 'snt', 'sciencesnumeriquesettechnologie', 'technologie'],
   ['mathematiques', 'maths'],
