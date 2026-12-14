@@ -18,6 +18,7 @@ import { formatDateFr } from '../rules/calendar.js';
 import { today, nowTime } from '../clock.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { liveNotesView } from '../online/autoNotes.js';
+import { inBulletinOrder } from '../rules/studentNotes.js';
 
 // Portail des élèves, version en ligne (test avant l'ouverture du 17 décembre) : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
@@ -218,7 +219,7 @@ export function StudentNotes({ notes, live = false, fresh = [] }) {
         {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">{live ? 'Mis à jour le' : 'Notes arrêtées le'} {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
       <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
-        {notes.subjects.map((x) => (
+        {inBulletinOrder(notes.subjects, notes.order).map((x) => (
           <div key={x.subject}>
             <button type="button" aria-expanded={open === x.subject} onClick={() => setOpen(open === x.subject ? null : x.subject)} className="flex w-full items-baseline justify-between gap-2 px-4 py-2.5 text-left">
               <span className="min-w-0 text-sm font-medium text-navy-900">{sl(x.subject, x.cls)}{fresh.includes(x.subject) && <span className="ml-2 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Nouveau</span>}</span>
@@ -260,7 +261,7 @@ function useNewNotes(me, enabled) {
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
-  const live = liveNotesView(me?.notesLive);
+  const live = liveNotesView(me?.notesLive, me?.notes?.order);
   const latest = live ?? me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
   const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');

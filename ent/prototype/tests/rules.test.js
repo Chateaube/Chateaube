@@ -3156,3 +3156,10 @@ test('constat (retard sans carnet, absence sans billet) : non justifié tout de 
   assert.equal(p.toGive.length, 1);
   assert.equal(p.carnets, 1);
 });
+
+import { inBulletinOrder } from '../src/rules/studentNotes.js';
+test('notes des élèves : même ordre que le bulletin', () => {
+  const s = (subject) => ({ subject });
+  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Anglais'), s('Français'), s('EPS')]).map((x) => x.subject), ['Français', 'Anglais', 'Mathématiques', 'EPS']);
+  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Français')], ['Mathématiques', 'Français']).map((x) => x.subject), ['Mathématiques', 'Français']);
+});
