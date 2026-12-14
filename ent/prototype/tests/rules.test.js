@@ -3270,11 +3270,20 @@ test('appareil sur Tana : aucune écriture dans les documents de Tamatave', asyn
   assert.equal((await tmv.from('ent_doc').upsert({ key: 'roster' })).error, null);
 });
 
-test('import sans matricule : matricule ajouté par classe, ordre alphabétique, sans toucher aux existants', async () => {
+test('import sans matricule : matricule ajouté par classe, dans l\'ordre du fichier, sans toucher aux existants', async () => {
   const { fillMatricules } = await import('../src/rules/enrollment.js');
   const { students, added } = fillMatricules([
     { cls: '6e', lastName: 'B', firstName: 'x', number: '' }, { cls: '6e', lastName: 'A', firstName: 'y', number: '' },
     { cls: '6e', lastName: 'C', firstName: 'z', number: '6E-001' }, { cls: '2de', lastName: 'D', firstName: 'w', number: '' }]);
   assert.equal(added, 3);
-  assert.deepEqual(students.map((s) => s.number), ['6E-003', '6E-002', '6E-001', '2DE-001']);
+  assert.deepEqual(students.map((s) => s.number), ['6E-002', '6E-003', '6E-001', '2DE-001']);
+});
+
+test('matricules ajoutés : ordre du fichier même si d\'autres élèves sont déjà dans l\'ENT', async () => {
+  const { fillMatricules } = await import('../src/rules/enrollment.js');
+  const old = { cls: '6e', lastName: 'Z', firstName: 'ancien', number: '' };
+  const a = { cls: '6e', lastName: 'A', firstName: 'a', number: '' }; const b = { cls: '6e', lastName: 'B', firstName: 'b', number: '' };
+  const order = new Map([[b, 0], [a, 1]]);
+  const { students } = fillMatricules([old, a, b], (s) => order.get(s));
+  assert.deepEqual(students.map((s) => s.number), ['6E-003', '6E-002', '6E-001']);
 });

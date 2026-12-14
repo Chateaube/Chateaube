@@ -203,12 +203,14 @@ export const campaignOpen = (c, today) => Boolean(c?.opens && c?.closes && today
 
 /**
  * Import d'une liste sans matricule (ex. Tana) : chaque élève qui n'en a pas reçoit le suivant de sa classe,
- * dans l'ordre alphabétique (6E-001, 6E-002…). Les matricules déjà donnés ne changent jamais.
+ * dans l'ordre des lignes du fichier, c'est-à-dire l'ordre d'inscription (6E-001, 6E-002…). Les matricules
+ * déjà donnés ne changent jamais.
  */
-export function fillMatricules(students) {
+export function fillMatricules(students, fileOrder = null) {
   const taken = students.map((s) => s.number).filter(Boolean);
-  const fold = (s) => `${s.lastName} ${s.firstName}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-  const todo = students.filter((s) => !s.number && s.cls).sort((a, b) => a.cls.localeCompare(b.cls) || fold(a).localeCompare(fold(b)));
+  // ordre du fichier = ordre d'inscription (fileOrder : rang de chaque élève dans le fichier, les autres après)
+  const rank = (s) => fileOrder?.(s) ?? Infinity;
+  const todo = students.filter((s) => !s.number && s.cls).map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s);
   const given = new Map();
   for (const s of todo) { const n = nextMatricule(s.cls, taken); taken.push(n); given.set(s, n); }
   return { students: students.map((s) => (given.has(s) ? { ...s, number: given.get(s) } : s)), added: given.size };
