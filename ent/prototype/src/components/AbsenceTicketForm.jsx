@@ -13,7 +13,8 @@ const inp = 'mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 te
 const nowHm = () => new Date().toTimeString().slice(0, 5);
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const REASONS = ['Maladie', 'Rendez-vous médical', 'Famille', 'Transport', 'Autre'];
-const DECISIONS = [['VALABLE', 'Justifiée'], ['RESERVES', 'Justifiée avec réserves'], ['ABUSIVE', 'Non justifiée'], ['', 'À décider plus tard']];
+// billet saisi = justifié (sauf « Non justifiée » choisi) ; constat = non justifié
+const DECISIONS = [['VALABLE', 'Justifiée'], ['RESERVES', 'Justifiée avec réserves'], ['ABUSIVE', 'Non justifiée']];
 // durée d'une absence d'un jour : heures servant au calcul des demi-journées
 const SPANS = [['DAY', 'Toute la journée', '', ''], ['AM', 'Le matin', '', '12:00'], ['PM', 'L\'après-midi', '12:30', ''], ['DAYS', 'Plusieurs jours', '', '']];
 
@@ -28,12 +29,12 @@ function Chips({ value, options, onChange, tone = 'navy' }) {
 }
 
 export default function AbsenceTicketForm({ kind, by, onSave, onCancel }) {
-  const caught = kind === 'CONSTAT';
+  const caught = kind === 'CONSTAT' || kind === 'CONSTAT_ABS'; // constat : non justifié
   const profiles = useMemo(() => loadProfiles(), []);
   const names = useMemo(() => profiles.map((p) => ({ name: `${p.lastName} ${p.firstName}`.trim(), cls: p.cls })).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [profiles]);
   const timetable = useMemo(() => loadTimetable() ?? [], []);
-  const fresh = () => ({ kind: kind === 'ABSENCE' ? 'ABSENCE' : 'RETARD', caught, ticket: '', from: today(), span: 'DAY', fromH: '', to: '', toH: '', reason: '', other: '', certificate: false, returnAt: '',
-    halves: '', date: today(), enterH: nowHm(), minutes: '', course: '', sentTo: 'CLASSE', verdict: caught ? 'ABUSIVE' : '' });
+  const fresh = () => ({ kind: kind === 'ABSENCE' || kind === 'CONSTAT_ABS' ? 'ABSENCE' : 'RETARD', caught, ticket: '', from: today(), span: 'DAY', fromH: '', to: '', toH: '', reason: '', other: '', certificate: false, returnAt: '',
+    halves: '', date: today(), enterH: nowHm(), minutes: '', course: '', sentTo: 'CLASSE', verdict: caught ? 'ABUSIVE' : 'VALABLE' });
   const [who, setWho] = useState('');
   const [t, setT] = useState(fresh);
   const [more, setMore] = useState(false);
@@ -59,7 +60,7 @@ export default function AbsenceTicketForm({ kind, by, onSave, onCancel }) {
     onSave(ticketRow(form, { by, at: new Date().toISOString() }), again);
     if (again) { setWho(''); setT(fresh()); }
   };
-  const title = absence ? 'Absence' : caught ? 'Retard constaté (sans carnet)' : 'Retard';
+  const title = absence ? (caught ? 'Absence constatée (cahier de textes, sans billet)' : 'Absence') : caught ? 'Retard constaté (sans carnet)' : 'Retard';
   const today_ = today();
   return (
     <Card title={title} subtitle="L'essentiel suffit : élève, jour, durée. Le cours vient de l'emploi du temps." className="mb-4 border border-navy-200" fold={false}>
@@ -103,9 +104,11 @@ export default function AbsenceTicketForm({ kind, by, onSave, onCancel }) {
         </div>
       )}
 
-      <div className="mt-3 text-xs text-slate-600">Décision
-        <Chips value={t.verdict} options={DECISIONS} onChange={(v) => set({ verdict: v })} tone="green" />
-      </div>
+      {caught ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">Constat sans billet : compté <b>non justifié</b>.</p> : (
+        <div className="mt-3 text-xs text-slate-600">Décision <span className="text-slate-500">(billet saisi : justifié, sauf « Non » sur le billet)</span>
+          <Chips value={t.verdict} options={DECISIONS} onChange={(v) => set({ verdict: v })} tone="green" />
+        </div>
+      )}
 
       <button type="button" onClick={() => setMore(!more)} className="mt-3 text-xs font-medium text-navy-600 underline">{more ? 'Moins de détails' : 'Plus de détails (n° du billet, heures précises, retour)'}</button>
       {more && (

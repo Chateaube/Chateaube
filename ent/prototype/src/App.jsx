@@ -353,7 +353,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, []);
   // Ambiance retenue par l'établissement : Océan (dégradé bleu)
-  const theme = 'ecole';
+  const theme = 'ocean';
   useEffect(() => { document.documentElement.dataset.theme = theme; }, []);
   // Site affiché : la Direction passe de Tamatave à Tana (chaque site a ses propres données, cf. site.js) ;
   // l'Économe et le BVS de Tana restent sur Tana, le reste de l'équipe sur Tamatave
@@ -465,7 +465,7 @@ export default function App() {
         return (
           <div key={g.group}>
             <button type="button" onClick={() => setCollapsed({ ...collapsed, [g.group]: isOpen })} aria-expanded={isOpen}
-              className="flex min-h-6 w-full items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-navy-500 hover:text-navy-700">
+              className="flex min-h-6 w-full items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:text-navy-900">
               <span>{g.group}{!isOpen && n > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-[10px] text-slate-900">{n}</span>}</span>
               <span className={`transition ${isOpen ? '' : '-rotate-90'}`}>▾</span>
             </button>
@@ -518,7 +518,7 @@ export default function App() {
           <button className="flex shrink-0 items-center gap-2.5" onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm"><img src={pillar} alt="" className="h-full" /></span>
             <span className="hidden text-left leading-tight sm:block">
-              <span className="block font-display text-[15px] font-semibold tracking-tight">Lycée Chateaubriand</span>
+              <span className="block font-display text-[15px] font-semibold tracking-wide">Lycée Chateaubriand</span>
               {profile !== 'ENSEIGNANT' && <span className="block text-[11px]" style={{ color: 'var(--topbar-muted)' }}>{(activeSite() === 'TANA' && myself?.title) || PROFILES[profile].title}</span>}
             </span>
           </button>

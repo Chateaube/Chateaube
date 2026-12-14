@@ -16,7 +16,7 @@ import { takeIntent } from '../navIntent.js';
 const lateMinutes = (r) => Number(/\+(\d+) min/.exec(r.slot ?? '')?.[1] ?? 0);
 import { logActivity, ACTOR } from '../activityStore.js';
 import { formatDateFr } from '../rules/calendar.js';
-import PassportTab, { loadPassport, savePassport, ColleSessionsCard, CollesToGiveCard } from './PassportTab.jsx';
+import PassportTab, { loadPassport, savePassport, ColleSessionsCard } from './PassportTab.jsx';
 import { useDraft } from '../draftStore.js';
 import { usePersistent, readStored } from '../persist.js';
 import { RELEVE_KEY } from '../rules/absenceCarry.js';
@@ -68,12 +68,12 @@ const Ack = ({ at }) => (at
 function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const [filter, setFilter] = useState(() => initialFilter ?? (rows.some((r) => justification(r, NOW).status === 'EN_ATTENTE') ? 'REQUESTS' : 'ALL'));
   const [justifying, setJustifying] = useState(null);
-  const [ticket, setTicket] = useState(null); // 'ABSENCE' | 'RETARD' | 'CONSTAT' : billet du carnet ou retard constaté
+  const [ticket, setTicket] = useState(null); // 'ABSENCE' | 'RETARD' : billet ; 'CONSTAT' | 'CONSTAT_ABS' : retard ou absence constatés (non justifiés)
   const actor = ACTOR[role] ?? ACTOR.VIE_SCOLAIRE;
   const addTicket = (row, again = false) => {
     setRows([row, ...rows]); if (!again) setTicket(null);
     toast(`${row.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${sn(row.student)} enregistré${row.kind === 'ABSENCE' ? 'e' : ''}.`);
-    logActivity({ who: actor, role, kind: 'JUSTIF', student: row.student, text: `${row.source === 'CONSTAT' ? 'Retard constaté' : `Billet ${row.kind === 'ABSENCE' ? 'd\'absence' : 'de retard'}${row.ticket ? ` n° ${row.ticket}` : ''}`} : ${row.slot}` });
+    logActivity({ who: actor, role, kind: 'JUSTIF', student: row.student, text: `${row.source === 'CONSTAT' ? (row.kind === 'ABSENCE' ? 'Absence constatée' : 'Retard constaté') : `Billet ${row.kind === 'ABSENCE' ? 'd\'absence' : 'de retard'}${row.ticket ? ` n° ${row.ticket}` : ''}`} : ${row.slot}` });
   };
   const update = (ids, patch, msg, log) => {
     setRows(rows.map((r) => (ids.includes(r.id) ? { ...r, ...patch } : r))); toast(msg);
@@ -125,6 +125,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
       <Button onClick={() => setTicket('ABSENCE')}>＋ Absence</Button>
       <Button onClick={() => setTicket('RETARD')}>＋ Retard</Button>
       <Button variant="secondary" onClick={() => setTicket('CONSTAT')}>＋ Retard constaté (sans carnet)</Button>
+      <Button variant="secondary" onClick={() => setTicket('CONSTAT_ABS')}>＋ Absence constatée (sans billet)</Button>
     </div>
     {ticket && <AbsenceTicketForm key={ticket} kind={ticket} by={meLabel(role)} onSave={addTicket} onCancel={() => setTicket(null)} />}
     <Card title="Absences et retards" subtitle="Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement"
@@ -177,7 +178,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
               </tr>
             ) : (
               <tr key={r.id} className="border-b border-slate-100">
-                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{classOf(r.student)} · {r.source === 'BILLET' ? `billet${r.ticket ? ` n° ${r.ticket}` : ''} saisi par ${r.by}` : r.source === 'CONSTAT' ? `retard constaté par ${r.by}` : `appel de ${r.by}`}{r.reserves ? ' · avec réserves' : ''}</p></td>
+                <td className="px-4 py-2"><p className="font-medium text-slate-900">{sn(r.student)}</p><p className="text-xs text-slate-500">{classOf(r.student)} · {r.source === 'BILLET' ? `billet${r.ticket ? ` n° ${r.ticket}` : ''} saisi par ${r.by}` : r.source === 'CONSTAT' ? `${r.kind === 'ABSENCE' ? 'absence' : 'retard'} constaté${r.kind === 'ABSENCE' ? 'e' : ''} par ${r.by}` : `appel de ${r.by}`}{r.reserves ? ' · avec réserves' : ''}</p></td>
                 <td className="px-2">{r.kind === 'ABSENCE' ? <Badge tone="navy">Absence</Badge> : lateMinutes(r) > LATE_LIMIT ? <span><Badge tone="navy">Absence (1 h)</Badge><span className="block text-[11px] text-slate-600">retard de {lateMinutes(r)} min</span></span> : <Badge tone="slate">Retard</Badge>}</td>
                 <td className="px-2 text-slate-600">{formatDateFr(r.date).replace(/ \d{4}$/, '')}<br /><span className="text-xs">{r.slot}</span></td>
                 <td className="px-2">
@@ -226,7 +227,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
   const errors = [...validateMeasure({ ...draft, authorRole }), ...(retenue && draft.student ? colleErrors({ kind: 'COLLE', hours: draft.hours ?? 1, when: draft.when, student: draft.student, colles }) : [])];
   return (
     <>
-    {authorRole !== 'PROFESSEUR' && <div className="mb-5"><CollesToGiveCard role={role} toast={toast} /></div>}
+    {authorRole !== 'PROFESSEUR' && <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">Colles à donner et historique des colles : onglet « Passeport de vie scolaire ».</p>}
     <div className="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
       <Card title="Punitions et sanctions" subtitle="Chaque mesure a un motif ; le parent confirme en avoir pris connaissance">
         <ul className="divide-y divide-slate-100">

@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
-import { NEW_STUDENTS, CLASSES, classOf } from '../data/schoollife.js';
+import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
 import { latesForColles } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel } from '../rules/discipline.js';
@@ -73,17 +73,6 @@ export default function PassportTab({ role, toast }) {
     const due = passport(student, { attendance: latesForColles(), ...next }, { isNew, today: TODAY }).toGive.some((g) => g.forgetId === f.id);
     if (isTeacher) { toast(`Oubli noté pour ${sn(student)} : la vie scolaire et la Direction le reçoivent.`); return; }
     toast(`Oubli noté pour ${sn(student)}. ${due ? (isTeacher ? 'Une heure de colle est due ; la CPE en fixe la date.' : 'Une heure de colle est à donner.') : carnet ? `Pas encore de colle : nouvel élève, colle au ${carnetPerColle(true)}e oubli du carnet.` : 'Pas de colle demandée.'}`);
-  };
-  // toute l'école : colles à donner, données en un clic (créneau proposé), une ou toutes celles de la liste
-  const giveMany = (items) => {
-    let colles = data.colles; const stamp = Date.now();
-    items.forEach(({ student: s, g, hours }, k) => {
-      const when = nextColleSlot(s, colles, hours, TODAY) ?? '';
-      colles = [...colles, { id: `c${stamp}${k}`, student: s, date: TODAY, status: 'A_FAIRE', by, kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours, when }];
-      logActivity({ who: by, role, kind: 'COLLE', student: s, text: `Colle de ${hours} h : ${g.reason}` });
-    });
-    update({ ...data, colles });
-    toast(items.length === 1 ? `Colle de ${items[0].hours} h pour ${sn(items[0].student)} ; ${familiesTold()}.` : `${items.length} colles données ; ${familiesTold()}.`);
   };
   const give = (entry) => {
     const e = colleErrors({ ...entry, student, colles: data.colles });
@@ -190,44 +179,8 @@ export default function PassportTab({ role, toast }) {
         )}
       </div>
     </div>
-    <ColleQueue data={data} onGive={giveMany} onOpen={setStudent} />
+    <CollesToGiveCard role={role} toast={toast} data={data} onChange={update} onOpen={setStudent} />
     </div>
-  );
-}
-
-/** Colles à donner de toute l'école, filtrées par classe : un clic donne la colle au prochain créneau libre. */
-function ColleQueue({ data, onGive, onOpen }) {
-  const [cls, setCls] = useState('');
-  const classes = Object.keys(CLASSES);
-  const rows = useMemo(() => {
-    const lates = latesForColles();
-    const profiles = new Map(loadProfiles().map((x) => [`${x.lastName} ${x.firstName}`, x]));
-    const isNew = (s) => { const e = profiles.get(s)?.enteredOn; const k = e ? seniority(e) : null; return k ? k.isNew : NEW_STUDENTS.includes(s); };
-    return classes.flatMap((c) => (CLASSES[c] ?? []).flatMap((s) => passport(s, { attendance: lates, ...data }, { isNew: isNew(s), today: TODAY }).toGive.map((g) => ({ student: s, cls: c, g }))));
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = cls ? rows.filter((r) => r.cls === cls) : rows;
-  const count = (c) => rows.filter((r) => r.cls === c).length;
-  return (
-    <Card title={`Colles à donner${rows.length ? ` (${rows.length})` : ''}`} subtitle={`Toute l'école · un clic donne la colle au prochain créneau libre (${colleSlotsLabel()})`}>
-      <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-        <button type="button" onClick={() => setCls('')} className={`rounded-full px-2.5 py-1 ${!cls ? 'bg-navy-900 text-white' : 'bg-slate-100'}`}>Toutes ({rows.length})</button>
-        {classes.filter(count).map((c) => <button key={c} type="button" onClick={() => setCls(c)} className={`rounded-full px-2.5 py-1 ${cls === c ? 'bg-navy-900 text-white' : 'bg-slate-100'}`}>{c} ({count(c)})</button>)}
-      </div>
-      {shown.length === 0 ? <p className="text-sm text-slate-500">Aucune colle à donner{cls ? ` en ${cls}` : ''}.</p> : (
-        <>
-          <ul className="divide-y divide-slate-100 text-sm">
-            {shown.map((r, i) => (
-              <li key={`${r.student}-${i}`} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="min-w-0 flex-1"><button type="button" onClick={() => onOpen(r.student)} className="font-medium text-navy-900 hover:underline">{sn(r.student)}</button> <span className="text-xs text-slate-500">{r.cls}</span>
-                  <span className="block text-xs text-slate-600">{r.g.reason}</span></span>
-                {r.g.choices.map((h) => <Button key={h} variant={h === r.g.hours ? 'primary' : 'secondary'} className="!py-1 text-xs" onClick={() => onGive([{ student: r.student, g: r.g, hours: h }])}>Donner {h} h</Button>)}
-              </li>
-            ))}
-          </ul>
-          {shown.length > 1 && <div className="mt-3"><Button variant="secondary" className="text-xs" onClick={() => onGive(shown.map((r) => ({ student: r.student, g: r.g, hours: r.g.hours })))}>Tout donner{cls ? ` en ${cls}` : ''} ({shown.length}, 1 h chacune)</Button></div>}
-        </>
-      )}
-    </Card>
   );
 }
 
@@ -264,9 +217,13 @@ export function ColleSessionsCard({ role }) {
  * Colles de toute l'école, en haut de « Punitions & sanctions » : à donner (3 retards d'un trimestre — relevé papier
  * du 1er trimestre compris —, carnet oublié, colle demandée) et historique des colles données, avec leur statut.
  */
-export function CollesToGiveCard({ role, toast = () => {} }) {
+export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChange, onOpen }) {
   const by = role === 'DIRECTION' ? me('DIRECTION') : meLabel(role === 'BUREAU' ? 'BUREAU' : 'VIE_SCOLAIRE');
-  const [data, setData] = useState(loadPassport);
+  const [own, setOwn] = useState(loadPassport);
+  const data = shared ?? own; // dans le passeport : mêmes données que la fiche de l'élève (jamais deux copies)
+  const setData = onChange ?? setOwn;
+  const [cls, setCls] = useState('');
+  const [sort, setSort] = useState('CLASS');
   const [view, setView] = useState('GIVE');
   const [find, setFind] = useState('');
   const [limit, setLimit] = useState(30);
@@ -281,6 +238,15 @@ export function CollesToGiveCard({ role, toast = () => {} }) {
     .sort((a, b) => String(a.term ?? '').localeCompare(String(b.term ?? '')) || a.student.localeCompare(b.student, 'fr'));
   const history = [...data.colles].sort((a, b) => String(b.when || b.date).localeCompare(String(a.when || a.date)));
   const write = (next) => { setData(next); save(next); };
+  const giveAll = (list) => {
+    let colles = data.colles; const stamp = Date.now();
+    list.forEach((g, k) => {
+      const when = nextColleSlot(g.student, colles, g.hours, TODAY_) ?? '';
+      colles = [...colles, { id: `c${stamp}${k}`, student: g.student, date: TODAY_, status: 'A_FAIRE', by, kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, hours: g.hours, when }];
+      logActivity({ who: by, role, kind: 'COLLE', student: g.student, text: `Colle de ${g.hours} h : ${g.reason}` });
+    });
+    write({ ...data, colles }); toast(`${list.length} colle${list.length > 1 ? 's' : ''} donnée${list.length > 1 ? 's' : ''} ; ${familiesTold()}.`);
+  };
   const add = (g, extra) => {
     const entry = { kind: 'COLLE', cause: g.cause, term: g.term, forgetId: g.forgetId, reason: g.reason, ...extra };
     write({ ...data, colles: [...data.colles, { id: `c${Date.now()}`, student: g.student, date: TODAY_, by, ...entry }] });
@@ -294,19 +260,39 @@ export function CollesToGiveCard({ role, toast = () => {} }) {
   };
   const doneBefore = (g) => { add(g, { hours: 1, when: '', status: 'FAITE', statusAt: TODAY_, note: 'faite avant la saisie dans l\'ENT' }); toast(`Colle notée comme déjà faite pour ${sn(g.student)}.`); };
   const setStatus = (id, status) => write({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY_ } : c)) });
-  const rows = (view === 'GIVE' ? toGive : history).filter((x) => match(x.student));
+  const clsOf = (x) => classOf(x.student) ?? '';
+  const SORTS = {
+    CLASS: (a, b) => clsOf(a).localeCompare(clsOf(b), 'fr', { numeric: true }) || a.student.localeCompare(b.student, 'fr'),
+    NAME: (a, b) => sn(a.student).localeCompare(sn(b.student), 'fr'),
+    RECENT: (a, b) => String(b.when || b.date || b.term || '').localeCompare(String(a.when || a.date || a.term || '')),
+    OLD: (a, b) => String(a.when || a.date || a.term || '').localeCompare(String(b.when || b.date || b.term || '')),
+  };
+  const list = view === 'GIVE' ? toGive : history;
+  const classes = [...new Set(list.map(clsOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+  const rows = list.filter((x) => match(x.student) && (!cls || clsOf(x) === cls)).sort(SORTS[sort]);
   const chip = (id, label, n) => <button key={id} type="button" onClick={() => { setView(id); setLimit(30); }} className={`rounded-full px-3 py-1 text-xs font-medium ${view === id ? 'bg-navy-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{label} ({n})</button>;
   return (
     <Card title="Colles" fold={false} subtitle={`${LATES_PER_COLLE} retards dans un trimestre (relevé papier du 1er trimestre compris), carnet oublié ou colle demandée · ${colleSlotsLabel()}`}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {chip('GIVE', 'À donner', toGive.length)}{chip('HISTORY', 'Historique', history.length)}
-        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(30); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className={`ml-auto w-48 ${inputCls}`} />
+        <label className="ml-auto flex items-center gap-1 text-xs text-slate-600">Trier
+          <select value={sort} onChange={(e) => setSort(e.target.value)} className={inputCls}>
+            <option value="CLASS">Classe</option><option value="NAME">Élève (A → Z)</option><option value="RECENT">Plus récentes</option><option value="OLD">Plus anciennes</option>
+          </select></label>
+        <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setLimit(30); }} placeholder="Élève ou classe…" aria-label="Chercher un élève ou une classe" className={`w-48 ${inputCls}`} />
       </div>
+      {classes.length > 1 && (
+        <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
+          <button type="button" aria-pressed={!cls} onClick={() => setCls('')} className={`rounded-full px-2.5 py-1 ${!cls ? 'bg-navy-700 text-white' : 'bg-slate-100'}`}>Toutes les classes</button>
+          {classes.map((c) => <button key={c} type="button" aria-pressed={cls === c} onClick={() => { setCls(c); setLimit(30); }} className={`rounded-full px-2.5 py-1 ${cls === c ? 'bg-navy-700 text-white' : 'bg-slate-100'}`}>{c} ({list.filter((x) => clsOf(x) === c).length})</button>)}
+        </div>
+      )}
+      {view === 'GIVE' && rows.length > 1 && <div className="mb-2"><Button variant="secondary" className="!py-1 text-xs" onClick={() => giveAll(rows)}>Tout donner{cls ? ` en ${cls}` : ''} ({rows.length}, au prochain créneau libre)</Button></div>}
       {err.length > 0 && <ul className="mb-2 rounded-md bg-red-50 p-2 text-xs text-red-800">{err.map((e) => <li key={e}>· {e}</li>)}</ul>}
       <ul className="divide-y divide-slate-100 text-sm">
         {view === 'GIVE' ? rows.slice(0, limit).map((g) => (
           <li key={g.key} className="flex flex-wrap items-center gap-2 py-2">
-            <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(g.student)}</span> <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
+            <span className="min-w-0 flex-1">{onOpen ? <button type="button" onClick={() => onOpen(g.student)} className="font-medium text-navy-900 hover:underline">{sn(g.student)}</button> : <span className="font-medium text-slate-900">{sn(g.student)}</span>} <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
             {giving?.key === g.key ? (<>
               {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
               <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />

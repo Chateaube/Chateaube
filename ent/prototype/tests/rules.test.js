@@ -3147,3 +3147,12 @@ test('Abréviations droit / économie : séparées en 1re STMG, réunies en Term
   assert.equal(shortLabel('Économie', 'Terminale STMG'), 'DRT - ECO');
   assert.equal(shortLabel('Droit et économie', 'Terminale STMG'), 'DRT - ECO');
 });
+
+test('constat (retard sans carnet, absence sans billet) : non justifié tout de suite ; carnet oublié deux fois le même jour = un seul oubli', () => {
+  assert.equal(justification({ source: 'CONSTAT', kind: 'ABSENCE', date: '2026-12-14', slot: 'Journée' }, '2026-12-14T08:00').status, 'NON_JUSTIFIEE');
+  assert.equal(justification({ source: 'BILLET', kind: 'ABSENCE', date: '2026-12-14', slot: 'Journée', justified: true }, '2026-12-20T08:00').status, 'JUSTIFIEE');
+  const f = (id, date) => ({ id, student: 'ELEVE Test', date, kind: 'Carnet de liaison', by: 'X' });
+  const p = passport('ELEVE Test', { forgets: [f('a', '2026-12-11'), f('b', '2026-12-11')], colles: [] }, { today: '2026-12-14' });
+  assert.equal(p.toGive.length, 1);
+  assert.equal(p.carnets, 1);
+});
