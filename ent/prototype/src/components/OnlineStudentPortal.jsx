@@ -1,3 +1,4 @@
+import { activeSite, SITE_NAMES } from '../site.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useState } from 'react';
 import { Icon } from './ui.jsx';
@@ -21,9 +22,9 @@ import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { liveNotesView } from '../online/autoNotes.js';
 import { inBulletinOrder } from '../rules/studentNotes.js';
 
-// Portail des élèves, version en ligne (test avant l'ouverture du 17 décembre) : emploi du temps du jour,
+// Portail des élèves, version en ligne  : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
-// avec « en cours de création » ; l'onglet École montre les annonces et la vie de l'école publiées ; les notes s'ouvrent le 17 décembre. Aucune donnée fictive.
+// avec « en cours de création » ; l'onglet École montre les annonces et la vie de l'école publiées ; Aucune donnée fictive.
 const TABS = [['home', 'Accueil', 'home'], ['orientation', 'Orientation', 'compass'], ['notes', 'Notes', 'pen'], ['agenda', 'Agenda', 'calendar'], ['more', 'Autres', 'menu']];
 const MORE = [
   ['viesco', 'Ma vie scolaire', 'alert', true],
@@ -302,7 +303,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-md flex-col">
       <header className="px-5 pb-1 pt-4">
-        <p className="text-xs font-medium text-slate-500">Chateaubriand · Tamatave · {me.cls}</p>
+        <p className="text-xs font-medium text-slate-500">Chateaubriand · {SITE_NAMES[activeSite()]} · {me.cls}</p>
         <h1 className="font-display text-2xl font-semibold text-navy-900">Bonjour {first}</h1>
       </header>
       <main className="flex-1 space-y-3 p-4 pb-24">

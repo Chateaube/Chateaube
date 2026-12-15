@@ -208,7 +208,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
           {visibleCases.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" onClick={() => { const list = visibleCases.filter((c) => !['DANS_LES_DELAIS', 'DELAI'].includes(c.stage)); setPrinting(list); setTimeout(() => printOnly('.relance-print', 'size: A4 portrait;', 'Relances'), 50); list.forEach((c) => mark(c, 'lettre imprimée')); }}>Imprimer toutes les lettres de relance</Button>
-              <span className="text-xs text-slate-500">Une lettre par élève, à remettre à l'élève ou aux parents. L'ENT n'envoie ni SMS ni WhatsApp ; à partir du 17 décembre, les parents verront aussi le montant dû dans leur portail.</span>
+              <span className="text-xs text-slate-500">Une lettre par élève, à remettre à l'élève ou aux parents. L'ENT n'envoie ni SMS ni WhatsApp.</span>
             </div>
           )}
           <div className="relance-print hidden">

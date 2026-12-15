@@ -32,7 +32,9 @@ export function purgeExpired(now = Date.now()) {
   let purged = false;
   try {
     const imp = loadImport();
-    const last = localStorage.getItem(LAST_USE) ?? imp?.importedAt;
+    // en ligne, l'import arrive du serveur (sa date d'import peut avoir plus de 30 jours) : sans date d'utilisation
+    // sur cet appareil, c'est sa première ouverture, pas un appareil abandonné (sinon tout serait effacé, session comprise)
+    const last = localStorage.getItem(LAST_USE) ?? (ONLINE ? null : imp?.importedAt);
     if (imp && isExpired(last, now)) { wipeLocalData(); purged = true; }
     localStorage.setItem(LAST_USE, new Date(now).toISOString());
   } catch { /* stockage indisponible */ }

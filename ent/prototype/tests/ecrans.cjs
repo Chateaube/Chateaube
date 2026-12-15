@@ -99,6 +99,7 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
       const crash = /n'a pas pu s'afficher|Une erreur|Erreur inattendue|Cet écran rencontre un problème/i.test(main);
       if (hits.length || crash || errs.length > before || main.trim().length < 40) report.push(`${w.role} › ${label} : ${[...hits, crash ? 'ÉCRAN EN ERREUR' : '', main.trim().length < 40 ? 'écran presque vide' : '', ...errs.slice(before)].filter(Boolean).join(' | ').slice(0, 300)}`);
     }
+    if (!labels.length) report.push(`${w.role} : aucune rubrique ouverte (écran bloqué avant le menu)`);
     report.push(`— ${w.role} : ${labels.length} rubriques parcourues`);
     await ctx.close();
   }
