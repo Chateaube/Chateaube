@@ -3325,3 +3325,9 @@ test('colle déjà faite : heure de début et durée dans le créneau', async ()
   assert.deepEqual(colleStartHours('2026-12-12', 2), [8, 9, 10]);
   assert.deepEqual(colleStartHours('2026-12-10', 1), []);
 });
+
+test('dernière connexion : date et heure', async () => {
+  const { lastSeen } = await import('../src/rules/logins.js');
+  assert.equal(lastSeen(null), 'jamais connecté·e');
+  assert.match(lastSeen('2026-12-15T05:42:00Z'), /^dernière connexion le \d{2}\/12\/2026 à \d{2}h42$/);
+});

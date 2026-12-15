@@ -8,7 +8,7 @@ import AgentForm, { EMPTY_AGENT, serviceText } from './AgentForm.jsx';
 import { StaffDocumentsButtons } from './StaffDocuments.jsx';
 import BulkTeachers from './BulkTeachers.jsx';
 import { schoolYearOf } from '../rules/documents.js';
-import { loginFor, accessMessage, accessGmail, welcomeFor, welcomeGroup, SCHOOL_MAIL } from '../rules/logins.js';
+import { lastSeen, loginFor, accessMessage, accessGmail, welcomeFor, welcomeGroup, SCHOOL_MAIL } from '../rules/logins.js';
 import { today } from '../clock.js';
 import { activeSite } from '../site.js';
 
@@ -260,7 +260,7 @@ export default function AccountsModule({ embedded = false, settings }) {
                       <p className="text-xs text-slate-600">{(u.user_role ?? []).map((r) => r.title || LABEL[r.role] || r.role).join(', ')}{fiches[u.id]?.contract ? ` · ${fiches[u.id].contract}` : ''}{f.entry ? ` · entré·e le ${fr(f.entry)}` : ''}{f.exit ? (gone ? ` · sorti·e le ${fr(f.exit)}` : ` · fin prévue le ${fr(f.exit)}`) : ''}
                         {gone && u.is_active && <span className="ml-1 font-medium text-red-700">— compte encore actif : à désactiver</span>}</p>
                       {serviceText(f.services) && <p className="text-xs text-slate-500">{serviceText(f.services)}</p>}
-                      <p className="text-xs text-slate-500">{/\.invalid$/.test(u.email) ? 'sans e-mail · ' : ''}{u.last_login_at ? `dernière connexion le ${new Date(u.last_login_at).toLocaleDateString('fr-FR')}` : 'jamais connecté·e'}</p>
+                      <p className="text-xs text-slate-500">{/\.invalid$/.test(u.email) ? 'sans e-mail · ' : ''}{lastSeen(u.last_login_at)}</p>
                       </>)}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

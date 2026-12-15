@@ -11,7 +11,7 @@ import { SCHOOL_EVENTS, seedParcoursup, seedCouncils } from '../data/events.js';
 import { loadChanges } from './TimetableChanges.jsx';
 import { printOnly } from '../print.js';
 import { askConfirm } from './Dialogs.jsx';
-import { loginFor } from '../rules/logins.js';
+import { loginFor, lastSeen } from '../rules/logins.js';
 import StudentNotesPublish from './StudentNotesPublish.jsx';
 
 // Portail des élèves (Direction, version en ligne) :
@@ -36,7 +36,7 @@ export default function StudentAccounts({ settings }) {
   const [locked, setLocked] = useState([]); // bloqués après 5 codes faux : « Nouveau code » les débloque
   const load = async () => {
     try {
-      const [{ data, error }, ecole] = await Promise.all([supabase.from('app_user').select('id, first_name, last_name, login, is_active, must_change_code, user_role(role)').order('last_name'), fetchDoc('ecole')]);
+      const [{ data, error }, ecole] = await Promise.all([supabase.from('app_user').select('id, first_name, last_name, login, is_active, must_change_code, last_login_at, user_role(role)').order('last_name'), fetchDoc('ecole')]);
       if (error) throw new Error(error.message);
       setAccounts((data ?? []).filter((u) => (u.user_role ?? []).some((r) => r.role === 'ELEVE'))); setSchool(ecole?.value ?? null);
       supabase.rpc('ent_locked_logins').then(({ data: lk }) => setLocked(Array.isArray(lk) ? lk : []), () => {});
@@ -135,7 +135,7 @@ export default function StudentAccounts({ settings }) {
               <ul className="divide-y divide-slate-100 text-sm">
                 {list.map((s) => { const u = accountOf(s); return (
                   <li key={`${s.lastName}-${s.firstName}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                    <span className="font-medium text-slate-900">{s.lastName} {s.firstName}</span>
+                    <span className="font-medium text-slate-900">{s.lastName} {s.firstName}{u && <span className="block text-xs font-normal text-slate-500">{lastSeen(u.last_login_at)}</span>}</span>
                     {u ? <span className="flex items-center gap-2"><span className="font-mono text-xs">{u.login}</span>{u.must_change_code ? <Badge tone="amber">code provisoire</Badge> : <Badge tone="green">connecté·e</Badge>}{locked.includes(String(u.login ?? '').toLowerCase()) && <Badge tone="red">bloqué</Badge>}
                       <Button variant="secondary" className="!py-0.5 text-xs" disabled={busy} onClick={() => reset(s, u)}>Nouveau code</Button>
                       <button type="button" disabled={busy} onClick={() => remove([u])} className="text-xs text-red-700 underline">Supprimer</button></span>

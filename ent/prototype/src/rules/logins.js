@@ -52,3 +52,11 @@ export function accessMessage({ login, code, first }, url, welcome = DEFAULT_WEL
 export const accessMailto = (to, message) => `mailto:${encodeURIComponent(to ?? '')}?subject=${encodeURIComponent(ACCESS_SUBJECT)}&body=${encodeURIComponent(message)}`;
 /** Gmail de l'école : nouvelle fenêtre de rédaction, déjà remplie, sur le compte de l'école (rien ne part sans Envoyer). */
 export const accessGmail = (to, message) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(SCHOOL_MAIL)}&view=cm&fs=1&to=${encodeURIComponent(to ?? '')}&su=${encodeURIComponent(ACCESS_SUBJECT)}&body=${encodeURIComponent(message)}`;
+
+/** « dernière connexion le 15/12/2026 à 08h42 » (heure de l'appareil) ; « jamais connecté·e » sinon. */
+export function lastSeen(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return 'jamais connecté·e';
+  const p = (n) => String(n).padStart(2, '0');
+  return `dernière connexion le ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} à ${p(d.getHours())}h${p(d.getMinutes())}`;
+}
