@@ -3,6 +3,7 @@
 // les carnets, sans jamais remplacer une note, une appréciation ou des compétences déjà présentes.
 import { readFiche, readAppreciations, mergeFiche } from './gradeFiche.js';
 import { specialtyOf } from '../online/roster.js';
+import { matchTeacher } from './teacherMatch.js';
 
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const clean = (v) => String(v ?? '').trim();
@@ -93,4 +94,38 @@ export function buildTanaNotes({ fiches = [], students = [], roster = null, carn
     roster: { ...(roster ?? {}), students: nextStudents, services, names, firsts: roster?.firsts ?? {}, owners: roster?.owners ?? {}, writers: roster?.writers ?? {}, sentAt: new Date().toISOString() },
     carnets: out, report,
   };
+}
+
+/**
+ * Fiches des professeurs de Tana (sans compte de connexion) à partir de la liste « Personnel » de l'import :
+ * chaque professeur est rapproché du nom des fiches de notes (« Mme Exemple ») pour garder le même compte
+ * que son carnet. assignments : [{ name: 'NOM Prénoms', subjects, classes }] ; roster : liste publiée ;
+ * fiches : fiches déjà enregistrées (jamais remplacées). Renvoie { fiches, added, matched }.
+ */
+export function buildTanaFiches({ assignments = [], roster = null, fiches = {}, empty = {} }) {
+  const byName = new Map();
+  assignments.forEach((a) => { if (!a?.name) return; const cur = byName.get(a.name) ?? []; cur.push(a); byName.set(a.name, cur); });
+  const fromRoster = Object.entries(roster?.names ?? {}).filter(([id, n]) => id.startsWith('tana-') && n)
+    .map(([id, n]) => ({ id, name: n, subjects: (roster.services?.[id] ?? []).map((s) => s.subject), classes: [...new Set((roster.services?.[id] ?? []).flatMap((s) => s.classes))] }));
+  const out = { ...fiches }; let added = 0; let matched = 0;
+  // services comparés sans accents ni abréviations (fiche sans nom de professeur : rapprochée par ses classes)
+  const sig = (subjects, classes) => `${[...new Set(subjects.map(fold))].sort().length}|${[...new Set(classes.map(fold))].sort().join(',')}`;
+  byName.forEach((list, name) => {
+    if (/\bexemple\b/i.test(name)) return; // ligne d'exemple du modèle
+    const m = matchTeacher(name, fromRoster);
+    let hit = m.teacher ? fromRoster.find((r) => r.name === m.teacher) : null;
+    if (!hit) {
+      const mine = sig(list.flatMap((a) => a.subjects ?? []), list.flatMap((a) => a.classes ?? []));
+      const same = fromRoster.filter((r) => sig(r.subjects, r.classes) === mine);
+      if (same.length === 1) hit = same[0];
+    }
+    const id = hit ? hit.id : `tana-p-${fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+    if (hit) matched += 1;
+    if (out[id]) return;
+    const services = hit ? (roster.services?.[id] ?? []).map((s) => ({ subject: s.subject, classes: [...s.classes], hours: '' }))
+      : list.flatMap((a) => (a.subjects ?? []).map((s) => ({ subject: s, classes: a.classes ?? [], hours: '' })));
+    out[id] = { ...empty, civility: m.civility ?? '', first: m.first, last: m.last, usual: m.usual || (m.first ? '' : m.last) /* un seul nom : prénom d'usage */, role: 'PROFESSEUR', title: 'Professeur', contract: 'Vacataire', services, site: 'TANA' };
+    added += 1;
+  });
+  return { fiches: out, added, matched, total: [...byName.keys()].filter((n) => !/\bexemple\b/i.test(n)).length };
 }

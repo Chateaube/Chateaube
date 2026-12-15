@@ -7,9 +7,17 @@ const KEY = 'ent-import-v1';
 let memory = null;
 export let importStorage = 'LOCAL'; // 'LOCAL' : gardé dans le navigateur ; 'MEMORY' : seulement jusqu'au rechargement
 
+// Lecture gardée en mémoire : l'import (élèves, paiements, emploi du temps…) pèse plusieurs centaines de Ko et
+// était relu et décodé à chaque affichage, souvent des dizaines de fois par écran (lenteur en changeant d'écran).
+// On ne le décode à nouveau que si le texte enregistré a changé.
+let parsed = { raw: null, value: null };
 export function loadImport() {
   if (memory) return memory;
-  try { return JSON.parse(localStorage.getItem(KEY)) ?? null; } catch { return null; }
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw !== parsed.raw) parsed = { raw, value: raw === null ? null : JSON.parse(raw) ?? null };
+    return parsed.value;
+  } catch { return null; }
 }
 /** Enregistre ; renvoie 'LOCAL' ou 'MEMORY' (jamais d'échec silencieux). */
 export function saveImport(data) {
@@ -41,9 +49,15 @@ export function uniqueIds(list) {
   });
 }
 
+let studentsMemo = { imp: null, value: [] };
 export function currentStudents() {
   const imp = loadImport();
   if (!imp?.students?.length) return [];
+  if (studentsMemo.imp === imp) return [...studentsMemo.value];
+  studentsMemo = { imp, value: computeStudents(imp) };
+  return [...studentsMemo.value];
+}
+function computeStudents(imp) {
   if (!imp.profiles?.length) return imp.students;
   const byId = new Map(uniqueIds(imp.profiles).map((p) => [p.id, p]));
   // élève parti (leftOn) ou fiche en double (duplicateOf) : retirés des classes, des carnets et de l'appel

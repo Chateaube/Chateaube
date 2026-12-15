@@ -61,3 +61,15 @@ test('import des fiches de Tana : carnets, classes, spécialités, sans rien rem
   assert.equal(again.carnets[t].grades['2de|Anglais']['EXEMPLE Aïna'][first], '13');
   assert.equal(again.carnets[t].comments['2de|Anglais:EXEMPLE Aïna'].text, 'Corrigée.');
 });
+
+test('fiches des professeurs de Tana reliées aux carnets', async () => {
+  const { buildTanaFiches } = await import('../src/rules/tanaNotes.js');
+  const roster = { names: { 'tana-mme-aina': 'Mme Aina', 'tana-technologie': 'Technologie' }, services: { 'tana-mme-aina': [{ subject: 'Anglais', classes: ['2de'] }], 'tana-technologie': [{ subject: 'Technologie', classes: ['6e', '5e'] }] } };
+  const assignments = [{ name: 'EXEMPLE Lova', subjects: ['Management'], classes: ['1re STMG'] }, { name: 'MODELE Aina Fara', subjects: ['Anglais'], classes: ['2de'] }, { name: 'Nomena', subjects: ['Technologie'], classes: ['6e', '5e'] }];
+  const r = buildTanaFiches({ assignments, roster, fiches: { 'tana-mme-aina': { last: 'GARDÉE' } } });
+  assert.equal(r.total, 2); // ligne d'exemple ignorée
+  assert.equal(r.matched, 2);
+  assert.equal(r.fiches['tana-mme-aina'].last, 'GARDÉE'); // jamais remplacée
+  assert.equal(r.fiches['tana-technologie'].usual, 'Nomena'); // rapprochée par ses classes
+  assert.equal(r.added, 1);
+});
