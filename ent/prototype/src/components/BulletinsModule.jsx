@@ -29,6 +29,8 @@ import { loadGA } from '../appreciationStore.js';
 import { loadEngagements, loadCatalogue, loadValidation } from '../engagementsStore.js';
 import { engagementLabels, attestationLabels } from '../rules/engagements.js';
 import { termCarnets } from '../termView.js';
+import TanaNotesImport from './TanaNotesImport.jsx';
+import { activeSite } from '../site.js';
 
 
 // Bulletins du trimestre (Direction, Bureau) : une page A4 par élève, selon la matrice de l'établissement.
@@ -339,9 +341,12 @@ function OnlineBulletins(props) {
   if (err) return <Card title="Bulletins"><p className="text-sm text-red-800">Les carnets n'ont pas pu être lus ({err}).</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
   if (!data) return <Card title="Bulletins"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
   const students = currentStudents();
+  const tana = activeSite() === 'TANA';
+  if (tana && students.length && !data.roster) return <TanaNotesImport empty onDone={load} />;
   if (!students.length || !data.roster) return <Card title="Bulletins"><p className="text-sm text-slate-700">{!students.length ? 'Aucun élève importé sur cet ordinateur : importez d\'abord le modèle Excel.' : 'Les classes n\'ont pas encore été envoyées aux professeurs (Notes reçues › Envoyer les classes).'}</p></Card>;
   const classes = [...new Set(students.map((s) => s.cls).filter(Boolean))].sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99))
     .map((c) => [c, () => buildClassBulletins({ cls: c, students: currentStudents(), roster: data.roster, carnets: data.carnets, corrections: data.corrections, absences: termAbsences })]);
+  if (tana) return <div className="space-y-5"><BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} /><TanaNotesImport onDone={load} /></div>;
   return <BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} />;
 }
 

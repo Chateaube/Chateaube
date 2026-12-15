@@ -185,7 +185,7 @@ function fromDevice(d, versions, dirty) {
 async function fetchAll() {
   const { data, error } = await supabase.from('ent_doc').select('key, updated_at').eq('kind', 'PARTAGE');
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).filter((d) => ofThisSite(d.key));
+  const rows = (data ?? []).filter((d) => ofThisSite(d.key) && !d.key.startsWith(`${prefix()}doc:`)); // notes de Tana : lues par leurs écrans
   const next = new Map(rows.filter((d) => known.get(d.key)?.at === d.updated_at).map((d) => [d.key, known.get(d.key)]));
   if (!known.size) {
     const versions = readVersions(); const dirty = readDirty();

@@ -3,7 +3,7 @@ import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
-import { fetchDocs, fetchDoc } from '../online/docs.js';
+import { fetchDocs, fetchDoc, docRow } from '../online/docs.js';
 import { servicesFor, shortName, setCurrentRoster } from '../online/roster.js';
 import { checkAppreciation, autoFix } from '../rules/appreciation.js';
 import { buildXlsx } from '../xlsx.js';
@@ -79,7 +79,7 @@ export default function AppreciationsReview() {
         if (r.comp) { const l = lines(text); if (JSON.stringify(l) === JSON.stringify(r.list)) delete next[k]; else next[k] = { text: l, original: r.list, at: new Date().toISOString() }; return; }
         if (text === r.original) delete next[k]; else next[k] = { text, original: r.original, at: new Date().toISOString() };
       });
-      const { error } = await supabase.from('ent_doc').upsert({ key: 'corrections', kind: 'ROSTER', owner: null, value: next });
+      const { error } = await supabase.from('ent_doc').upsert(docRow('corrections', 'ROSTER', null, next));
       if (error) throw new Error(error.message);
       setEdits({}); setMsg('Corrections enregistrées : le bulletin prendra la version corrigée.'); load();
     } catch (e) { setErr(`Enregistrement impossible (${e.message}).`); }

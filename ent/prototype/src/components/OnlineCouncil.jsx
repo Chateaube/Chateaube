@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
 import { RulePanel } from './gradeUi.jsx';
 import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
+import { activeSite } from '../site.js';
 import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
 import { COUNCIL_DECISIONS, fmtAvg } from '../rules/grading.js';
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
@@ -59,7 +60,7 @@ export default function OnlineCouncil({ settings, role, go }) {
   const council = useMemo(() => (data && cls ? buildCouncil({ cls, roster: data.roster, carnets: data.carnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null), [data, cls, settings]);
   if (err) return <Card title="Conseils de classe"><p className="text-sm text-red-800">Les notes n'ont pas pu être lues ({err}). Vérifiez la connexion.</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
   if (!data) return <Card title="Conseils de classe"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
-  if (!data.roster || !cls) return <Card title="Conseils de classe"><p className="text-sm text-slate-700">Les classes n'ont pas encore été envoyées aux professeurs (Direction : Notes reçues › Envoyer les classes).</p></Card>;
+  if (!data.roster || !cls) return <Card title="Conseils de classe"><p className="text-sm text-slate-700">{activeSite() === 'TANA' ? 'Aucune note encore en ligne : importez d\'abord les fiches de notes (Bulletins › Importer les notes).' : 'Les classes n\'ont pas encore été envoyées aux professeurs (Direction : Notes reçues › Envoyer les classes).'}</p></Card>;
 
   const { rows, subjects, entries, classAvg, generalStats } = council;
   const prevCouncil = data.prevCarnets ? buildCouncil({ cls, roster: data.roster, carnets: data.prevCarnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null;

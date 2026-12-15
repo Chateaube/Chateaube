@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseFicheTitle, tanaTeacherId, parseComps, buildTanaNotes } from '../src/rules/tanaNotes.js';
+import { servicesFor } from '../src/online/roster.js';
+
+// fiches fictives au format de l'ENT (feuille de notes + feuille d'appréciations)
+const notes = (cls, subject, teacher, people, marks) => [
+  [`Fiche de notes — ${cls} · ${subject} · ${teacher} · 1er trimestre`], ['Codes…'], [`Code fiche : ${cls}| — ne pas modifier`],
+  ['Devoir', '', '1', '2'], ['', 'Date (JJ/MM)', '27/11/2026', '28/11/2026'], ['', 'Intitulé', 'DS 1', 'DS 2'], ['', 'Type (DS, oral…)', '', ''],
+  ['', 'Coefficient', '1', '2'], ['', 'Noté sur', '20', '20'], ['N°', 'Élève'],
+  ...people.map((p, i) => ['', p, ...(marks[i] ?? [])]),
+];
+const app = (cls, people, texts, comps = 'Compétences travaillées ce trimestre : 1. Lire un texte.  2. Rédiger.') => [
+  ['Appréciations'], [''], [''], [''], [comps], [`Code appréciations : ${cls}| — ne pas modifier`], ['N°', 'Élève', 'Appréciation'],
+  ...people.map((p, i) => ['', p, texts[i] ?? '']),
+];
+const students = [
+  { cls: '2de', lastName: 'EXEMPLE', firstName: 'Aïna', specialties: [] },
+  { cls: '2de', lastName: 'MODELE', firstName: 'Toky', specialties: [] },
+  { cls: '1re Générale', lastName: 'ESSAI', firstName: 'Lova', specialties: [] },
+  { cls: '1re Générale', lastName: 'TEST', firstName: 'Fara', specialties: ['MATHS'] },
+];
+
+test('titre, compte et compétences des fiches de Tana', () => {
+  assert.deepEqual(parseFicheTitle('Fiche de notes — 2de · Anglais · Mme Exemple · 1er trimestre'), { cls: '2de', subject: 'Anglais', teacher: 'Mme Exemple' });
+  assert.deepEqual(parseFicheTitle('', 'Tana T1 - 1re Générale - EMC.xlsx'), { cls: '1re Générale', subject: 'EMC', teacher: '' });
+  assert.equal(tanaTeacherId('Mme Éléa Exemple'), 'tana-mme-elea-exemple');
+  assert.deepEqual(parseComps('Compétences travaillées ce trimestre : 1. Lire.  2. Écrire un récit.'), ['Lire', 'Écrire un récit']);
+  assert.deepEqual(parseComps('Compétences travaillées (3 à 5) : 1. ____  2. ____'), []);
+});
+
+test('import des fiches de Tana : carnets, classes, spécialités, sans rien remplacer', () => {
+  const fiches = [
+    { fileName: 'a.xlsx', notes: notes('2de', 'Anglais', 'Mme Exemple', ['EXEMPLE Aina', 'MODELE  Toky'], [['12', '14'], ['ABS', '9,5']]), app: app('2de', ['EXEMPLE Aina', 'MODELE Toky'], ['Bon trimestre.', '']) },
+    { fileName: 'b.xlsx', notes: notes('1re Générale', 'Spécialité SVT', 'M. Modèle', ['ESSAI Lova'], [['15']]), app: app('1re Générale', ['ESSAI Lova'], ['Très bien.']) },
+    { fileName: 'c.xlsx', notes: notes('3e', 'Maths', 'M. X', ['INCONNU Paul'], [['10']]), app: [] },
+  ];
+  const r = buildTanaNotes({ fiches, students });
+  assert.equal(r.report.fiches, 2);
+  assert.equal(r.report.errors.length, 1); // classe 3e absente de l'import
+  const t = tanaTeacherId('Mme Exemple');
+  const c = r.carnets[t];
+  assert.equal(c.evaluations['2de|Anglais'].length, 2);
+  assert.equal(c.grades['2de|Anglais']['EXEMPLE Aïna'][c.evaluations['2de|Anglais'][0].id], '12'); // nom de l'import (accent)
+  assert.equal(c.comments['2de|Anglais:EXEMPLE Aïna'].text, 'Bon trimestre.');
+  assert.equal(c.comments['2de|Anglais:MODELE Toky'], undefined);
+  assert.deepEqual(c.myComps['2de|Anglais'], ['Lire un texte', 'Rédiger']);
+  assert.equal(c.validated['2de|Anglais'], true);
+  assert.equal(r.roster.names[t], 'Mme Exemple');
+  // spécialité : seul l'élève de la fiche la suit
+  assert.deepEqual(r.roster.students.find((s) => s.lastName === 'ESSAI').specialties, ['SVT']);
+  assert.deepEqual(servicesFor(r.roster, tanaTeacherId('M. Modèle'))[0].students, ['ESSAI Lova']);
+  // deuxième import avec une note déjà changée et une appréciation déjà écrite : rien n'est remplacé
+  const first = c.evaluations['2de|Anglais'][0].id;
+  const edited = structuredClone(r.carnets);
+  edited[t].grades['2de|Anglais']['EXEMPLE Aïna'][first] = '13';
+  edited[t].comments['2de|Anglais:EXEMPLE Aïna'] = { text: 'Corrigée.', validated: true };
+  const again = buildTanaNotes({ fiches, students, roster: r.roster, carnets: edited });
+  assert.equal(again.report.evaluations, 0);
+  assert.equal(again.report.grades, 0);
+  assert.equal(again.carnets[t].grades['2de|Anglais']['EXEMPLE Aïna'][first], '13');
+  assert.equal(again.carnets[t].comments['2de|Anglais:EXEMPLE Aïna'].text, 'Corrigée.');
+});
