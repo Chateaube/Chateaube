@@ -171,8 +171,11 @@ const ADVICE = (cls) => (/^3e/.test(cls) ? ['Après la 3e', [
   'En parler avec ton professeur principal et tes parents dès le 2e trimestre.',
   'Le diplôme national du brevet (DNB) a lieu en juin.',
 ]] : /^1re/.test(cls) ? ['En Première', [
-  /STMG/.test(cls) ? 'En fin de Première, tu choisis ta spécialité de Terminale STMG (par exemple Gestion et finance ou Mercatique), selon ce que propose l\'école.' : 'En fin de Première, tu gardes 2 de tes 3 spécialités pour la Terminale.',
-  'Épreuves anticipées en juin : français, et mathématiques.',
+  'Tu passes le bac en candidat libre : pas de contrôle continu, chaque matière se passe en épreuve.',
+  /STMG/.test(cls)
+    ? 'Épreuves de fin de Première : français (écrit et oral), mathématiques, histoire-géographie, EMC, anglais, espagnol et sciences de gestion et numérique.'
+    : 'Épreuves de fin de Première : français (écrit et oral), mathématiques, histoire-géographie, EMC, enseignement scientifique, anglais, espagnol et la spécialité que tu abandonnes.',
+  /STMG/.test(cls) ? 'En Terminale STMG, l\'école propose la spécialité Mercatique. D\'autres lycées proposent aussi Gestion et finance, Ressources humaines et communication ou Systèmes d\'information de gestion.' : 'En fin de Première, tu gardes 2 de tes 3 spécialités pour la Terminale.',
   'Commence à regarder les formations après le bac (BTS, BUT, licences, écoles) : la Terminale arrive vite.',
 ]] : ['Découvrir les métiers', [
   'Le collège t\'aide à découvrir les métiers et les formations, pas à pas.',
