@@ -24,6 +24,9 @@ export const allowedSites = () => { try { return JSON.parse(read(SITES_KEY)) ?? 
 /** Nom réel d'une donnée dans le stockage de l'appareil. */
 export const storedName = (k, site = current) => (site === 'TANA' && typeof k === 'string' && k.startsWith('ent-') && !COMMON(k) ? `TANA:${k}` : k);
 
+/** Donnée de Tamatave lue depuis Tana (ex. l'ordre des matières du bulletin, repris tant que Tana n'a pas le sien). */
+export const readTamatave = (k) => (raw && typeof window !== 'undefined' ? read(k) : null);
+
 /** À appeler une fois, avant tout le reste (main.jsx). */
 export function installSite() {
   if (!raw) return;

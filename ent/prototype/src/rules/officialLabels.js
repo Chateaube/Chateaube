@@ -17,7 +17,7 @@ export function officialLabel(subject, cls) {
   // classe inconnue : seulement les noms qui ne dépendent pas de la classe
   if (!cls && /^(anglais|espagnol|economie|msgn|management, sciences de gestion et numerique)$/.test(s)) return subject;
   if (isDroitEco(subject, cls)) return 'Droit et économie';
-  if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais';
+  if (s === 'anglais') return isCollege(cls) ? 'LV1 Anglais' : isStmg(cls) && activeSite() !== 'TANA' ? 'Langue vivante A : anglais (dont ETLV)' : 'Langue vivante A : anglais'; // Tana : l'ETLV est faite par le professeur de spécialité
   if (s === 'mandarin' || s === 'chinois') return 'LV3 Mandarin';
   // malgache (Tana) : LV3 au collège, langue vivante C au lycée ; compte dans la moyenne générale
   if (s === 'malgache' || s === 'malagasy') return isCollege(cls) ? 'LV3 Malgache' : 'Langue vivante C : malgache';
@@ -40,7 +40,7 @@ export function officialLabel(subject, cls) {
 export function partsFor(service) {
   if (!service) return [];
   if (isDroitEco(service.subject, service.cls)) return [{ id: 'DROIT', label: 'Droit', min: 4 }, { id: 'ECO', label: 'Économie', min: 4 }];
-  if (isStmg(service.cls) && fold(service.subject) === 'anglais') return [{ id: 'ETLV', label: 'ETLV', min: 1, optional: true }];
+  if (activeSite() !== 'TANA' && isStmg(service.cls) && fold(service.subject) === 'anglais') return [{ id: 'ETLV', label: 'ETLV', min: 1, optional: true }];
   return [];
 }
 

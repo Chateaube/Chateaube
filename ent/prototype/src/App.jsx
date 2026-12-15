@@ -302,14 +302,21 @@ const PERSONAS = {
   VISITEUR: { name: 'Visiteur', short: 'Visiteur', detail: 'Sans compte' },
 };
 
+import { tamataveOrder } from './bulletinOrderStore.js';
 const STORAGE_KEY = 'ent-chateaubriand-settings-v3'; // v3 : base de compétences issue des trimestres précédents
 
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved?.dunning && saved?.tuition && saved?.calendar) return { ...DEFAULT_SETTINGS, ...saved, grading: { ...DEFAULT_SETTINGS.grading, ...saved.grading }, competencies: saved.competencies ?? DEFAULT_SETTINGS.competencies };
+    if (saved?.dunning && saved?.tuition && saved?.calendar) return withTamataveOrder({ ...DEFAULT_SETTINGS, ...saved, grading: { ...DEFAULT_SETTINGS.grading, ...saved.grading }, competencies: saved.competencies ?? DEFAULT_SETTINGS.competencies });
   } catch { /* stockage indisponible : valeurs par défaut */ }
-  return DEFAULT_SETTINGS;
+  return withTamataveOrder(DEFAULT_SETTINGS);
+}
+// Tana : tant que l'ordre des matières du bulletin n'a pas été choisi pour Tana, celui de Tamatave
+function withTamataveOrder(s) {
+  if (activeSite() !== 'TANA' || s.bulletin?.subjectOrder?.length) return s;
+  const order = tamataveOrder();
+  return order.length ? { ...s, bulletin: { ...(s.bulletin ?? {}), subjectOrder: order } } : s;
 }
 
 export default function App() {
