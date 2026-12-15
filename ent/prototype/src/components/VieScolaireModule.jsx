@@ -81,6 +81,14 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
     if (log) rows.filter((r) => ids.includes(r.id)).forEach((r) => logActivity({ who: actor, role, kind: log.kind, student: r.student, text: log.text(r) }));
   };
   const st = (r) => justification(r, NOW);
+  // saisie erronée (test, mauvais élève…) : la ligne disparaît partout (élève, parents, colles) ; le motif reste dans le journal
+  const cancelRow = async (r) => {
+    const why = await askText(`Annuler ${r.kind === 'ABSENCE' ? 'l\'absence' : 'le retard'} de ${sn(r.student)} (${formatDateFr(r.date).replace(/ \d{4}$/, '')}) ? Écrivez pourquoi (gardé dans le journal) :`);
+    if (!why?.trim()) return;
+    setRows(rows.filter((x) => x.id !== r.id));
+    logActivity({ who: actor, role, kind: 'JUSTIF', student: r.student, text: `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} du ${r.date} (${r.slot}) annulé${r.kind === 'ABSENCE' ? 'e' : ''} : ${why.trim()}` });
+    toast(`${r.kind === 'ABSENCE' ? 'Absence annulée' : 'Retard annulé'} pour ${sn(r.student)}${r.notified ? ' ; elle disparaît aussi chez l\'élève et ses parents' : ''}.`);
+  };
   const notInformed = rows.filter((r) => !r.notified);
   const toJustify = rows.filter((r) => st(r).status === 'A_JUSTIFIER');
   const late = rows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
@@ -208,6 +216,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
                 <td className="px-2">{r.notified ? <Ack at={r.parentAck} /> : <span className="text-xs font-medium text-amber-800">Envoi auto à {noticeLabel(nextNotice())}</span>}</td>
                 <td className="px-4 text-right">
                   {!r.notified && <Button variant="secondary" onClick={() => update([r.id], { notified: true }, ONLINE ? `Parents de ${sn(r.student)} : marqué « prévenus » (appel ou message de votre part).` : `Parents de ${sn(r.student)} prévenus (e-mail + application).`, notifyLog)}><Icon name="bell" />Prévenir les parents</Button>}
+                  <button type="button" onClick={() => cancelRow(r)} className="mt-1 block w-full text-right text-xs text-red-700 underline decoration-dotted">Annuler (erreur)</button>
                 </td>
               </tr>
             ))}
