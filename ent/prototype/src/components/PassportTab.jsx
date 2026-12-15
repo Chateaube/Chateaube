@@ -4,7 +4,7 @@ import { ClassStudentPicker } from './VieScolaireModule.jsx';
 import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
 import { latesForColles } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
-import { colleSlotsLabel, pastColleWhen } from '../rules/discipline.js';
+import { colleSlotsLabel, pastColleWhen, colleStartHours } from '../rules/discipline.js';
 import { formatDateFr } from '../rules/calendar.js';
 import { WATCHERS, loadWatch, saveWatch } from '../colleWatchStore.js';
 import { loadProfiles } from '../profilesStore.js';
@@ -267,7 +267,17 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
     add(g, { hours: giving.hours, when: giving.when, status: 'A_FAIRE' }); setGiving(null);
     toast(`Colle de ${giving.hours} h pour ${sn(g.student)} ; ${familiesTold()}.`);
   };
-  const doneBefore = (g) => { add(g, { hours: 1, when: '', status: 'FAITE', statusAt: TODAY_, note: 'faite avant la saisie dans l\'ENT' }); toast(`Colle notée comme déjà faite pour ${sn(g.student)}.`); };
+  // colle déjà faite : jour (mercredi ou samedi), heure de début et durée
+  const [done, setDone] = useState(null); // { key, day, hour, hours }
+  const doneBefore = (g) => {
+    const when = pastColleWhen(done.day, done.hour);
+    if (!done.day || !when) { toast('Choisissez un mercredi (13 h–17 h) ou un samedi (8 h–12 h).'); return; }
+    if (!colleStartHours(done.day, done.hours).includes(Number(when.slice(11, 13)))) { toast('La colle doit finir avant la fin du créneau (17 h le mercredi, 12 h le samedi).'); return; }
+    add(g, { hours: done.hours, when, status: 'FAITE', statusAt: TODAY_, note: 'faite avant la saisie dans l\'ENT' });
+    setDone(null);
+    toast(`Colle de ${done.hours} h notée comme faite le ${done.day.split('-').reverse().join('/')} à ${Number(when.slice(11, 13))} h pour ${sn(g.student)}.`);
+  };
+  const doneDay = (day) => { const hs = colleStartHours(day, done.hours); setDone({ ...done, day, hour: hs.includes(Number(done.hour)) ? done.hour : (hs[0] ?? '') }); if (day && !hs.length) toast('Une colle se fait le mercredi après-midi (ou, rarement, le samedi matin).'); };
   // colle de l'historique : date ajoutée ou corrigée (mercredi après-midi, rarement samedi matin)
   const setWhen = (c, day) => {
     if (!day) return;
@@ -308,15 +318,27 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
       <ul className="divide-y divide-slate-100 text-sm">
         {view === 'GIVE' ? rows.slice(0, limit).map((g) => (
           <li key={g.key} className="flex flex-wrap items-center gap-2 py-2">
-            <span className="min-w-0 flex-1">{onOpen ? <button type="button" onClick={() => onOpen(g.student)} className="font-medium text-navy-900 hover:underline">{sn(g.student)}</button> : <span className="font-medium text-slate-900">{sn(g.student)}</span>} <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
+            <span className="min-w-0 flex-1 basis-56">{onOpen ? <button type="button" onClick={() => onOpen(g.student)} className="font-medium text-navy-900 hover:underline">{sn(g.student)}</button> : <span className="font-medium text-slate-900">{sn(g.student)}</span>} <span className="text-slate-500">· {classOf(g.student) ?? ''}</span><span className="block text-xs text-slate-600">{g.reason}</span></span>
             {giving?.key === g.key ? (<>
               {g.choices.length > 1 && <select value={giving.hours} onChange={(e) => setGiving({ ...giving, hours: Number(e.target.value) })} aria-label="Durée" className={inputCls}>{g.choices.map((h) => <option key={h} value={h}>{h} h</option>)}</select>}
               <input type="datetime-local" value={giving.when} onChange={(e) => setGiving({ ...giving, when: e.target.value })} aria-label="Date de la colle" className={inputCls} />
               <Button className="!py-1 text-xs" onClick={() => give(g)}>Donner</Button>
               <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving(null); setErr([]); }}>Annuler</Button>
+            </>) : done?.key === g.key ? (<>
+              <label className="flex items-center gap-1 text-[11px] text-slate-500">Faite le
+                <input type="date" value={done.day} max={TODAY_} onChange={(e) => doneDay(e.target.value)} aria-label="Jour de la colle (mercredi ou samedi)" className={`${inputCls} !py-1 text-xs`} /></label>
+              <select value={done.hour} onChange={(e) => setDone({ ...done, hour: Number(e.target.value) })} aria-label="Heure de début" disabled={!done.day} className={`${inputCls} !py-1 text-xs`}>
+                {!done.day && <option value="">à … h</option>}
+                {colleStartHours(done.day, done.hours).map((h) => <option key={h} value={h}>à {h} h</option>)}
+              </select>
+              <select value={done.hours} onChange={(e) => { const hours = Number(e.target.value); const hs = colleStartHours(done.day, hours); setDone({ ...done, hours, hour: !done.day || hs.includes(Number(done.hour)) ? done.hour : hs[hs.length - 1] }); }} aria-label="Durée" className={`${inputCls} !py-1 text-xs`}>
+                {[...new Set([1, 2, ...g.choices])].sort().map((h) => <option key={h} value={h}>{h} h</option>)}
+              </select>
+              <Button className="!py-1 text-xs" onClick={() => doneBefore(g)}>Enregistrer</Button>
+              <Button variant="secondary" className="!py-1 text-xs" onClick={() => setDone(null)}>Annuler</Button>
             </>) : (<>
               <Button variant="secondary" className="!py-1 text-xs" onClick={() => { setGiving({ key: g.key, hours: g.hours, when: nextColleSlot(g.student, data.colles, g.hours, TODAY_) ?? '' }); setErr([]); }}>Donner la colle</Button>
-              <button type="button" onClick={() => doneBefore(g)} className="text-xs text-slate-600 underline decoration-dotted">Déjà faite</button>
+              <button type="button" onClick={() => { setDone({ key: g.key, day: '', hour: '', hours: g.hours }); setGiving(null); }} className="text-xs text-slate-600 underline decoration-dotted">Déjà faite</button>
             </>)}
           </li>
         )) : rows.slice(0, limit).map((c) => (

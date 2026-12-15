@@ -3315,3 +3315,13 @@ test('colle déjà faite : date un mercredi (13 h) ou un samedi (8 h) seulement'
   assert.equal(pastColleWhen('2026-12-12'), '2026-12-12T08:00');
   assert.equal(pastColleWhen('2026-12-10'), null);
 });
+
+test('colle déjà faite : heure de début et durée dans le créneau', async () => {
+  const { pastColleWhen, colleStartHours } = await import('../src/rules/discipline.js');
+  assert.equal(pastColleWhen('2026-12-09', 15), '2026-12-09T15:00');
+  assert.equal(pastColleWhen('2026-12-09', 17), null);
+  assert.deepEqual(colleStartHours('2026-12-09', 1), [13, 14, 15, 16]);
+  assert.deepEqual(colleStartHours('2026-12-09', 2), [13, 14, 15]);
+  assert.deepEqual(colleStartHours('2026-12-12', 2), [8, 9, 10]);
+  assert.deepEqual(colleStartHours('2026-12-10', 1), []);
+});
