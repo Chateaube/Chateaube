@@ -262,3 +262,25 @@ export function upcomingColleSessions(colles, today, days = 7) {
     from: toTime(Math.min(...cs.map((c) => toMin(c.when.slice(11, 16))))), to: toTime(Math.max(...cs.map(colleEnd))),
   }));
 }
+
+/**
+ * Date d'une colle déjà faite (historique) : un mercredi (après-midi, 13h) ou, plus rarement, un samedi (matin, 8h).
+ * Renvoie l'heure enregistrée (« 2026-12-09T13:00 ») ou null si le jour ne convient pas.
+ */
+export function pastColleWhen(dateIso, hour) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateIso ?? ''))) return null;
+  const day = new Date(`${dateIso}T12:00:00`).getDay();
+  const start = day === 3 ? 13 : day === 6 ? 8 : null;
+  if (start == null) return null;
+  const h = hour == null || hour === '' ? start : Number(hour);
+  if (!(h >= start && h < start + 4)) return null;
+  return `${dateIso}T${String(h).padStart(2, '0')}:00`;
+}
+
+// heures de début possibles pour une colle déjà faite : mercredi 13 h–17 h, samedi 8 h–12 h
+export function colleStartHours(dateIso, hours = 1) {
+  const first = pastColleWhen(dateIso);
+  if (!first) return [];
+  const start = Number(first.slice(11, 13));
+  return [0, 1, 2, 3].map((k) => start + k).filter((h) => h + Number(hours || 1) <= start + 4);
+}

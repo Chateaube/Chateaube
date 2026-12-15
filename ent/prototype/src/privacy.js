@@ -6,6 +6,7 @@
 //  - tant qu'elles sont là, on ne change plus de profil (sinon « Direction » serait à un clic).
 import { loadImport } from './importStore.js';
 import { ONLINE } from './online/client.js';
+import { siteLocalKeys } from './site.js';
 
 export const REAL_DATA_IDLE_DAYS = 30;
 const LAST_USE = 'ent-derniere-utilisation';
@@ -20,7 +21,7 @@ export const isExpired = (lastUse, now = Date.now()) => !!lastUse && now - Date.
 /** Efface tout ce que l'ENT a gardé dans ce navigateur (sauf réglages et tarifs). Renvoie le nombre de clés effacées. */
 export function wipeLocalData(storage = localStorage) {
   const keys = [];
-  for (let i = 0; i < storage.length; i += 1) { const k = storage.key(i); if (k?.startsWith('ent-') && !kept(k)) keys.push(k); }
+  for (const k of siteLocalKeys(storage)) if (k?.startsWith('ent-') && !kept(k)) keys.push(k); // site choisi seulement (Tana ou Tamatave)
   keys.forEach((k) => storage.removeItem(k));
   try { sessionStorage.clear(); } catch { /* indisponible */ }
   return keys.length;
@@ -31,7 +32,9 @@ export function purgeExpired(now = Date.now()) {
   let purged = false;
   try {
     const imp = loadImport();
-    const last = localStorage.getItem(LAST_USE) ?? imp?.importedAt;
+    // en ligne, l'import arrive du serveur (sa date d'import peut avoir plus de 30 jours) : sans date d'utilisation
+    // sur cet appareil, c'est sa première ouverture, pas un appareil abandonné (sinon tout serait effacé, session comprise)
+    const last = localStorage.getItem(LAST_USE) ?? (ONLINE ? null : imp?.importedAt);
     if (imp && isExpired(last, now)) { wipeLocalData(); purged = true; }
     localStorage.setItem(LAST_USE, new Date(now).toISOString());
   } catch { /* stockage indisponible */ }

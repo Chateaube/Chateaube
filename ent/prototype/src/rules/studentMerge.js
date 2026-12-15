@@ -45,3 +45,20 @@ export function mergeStudentInCarnet(carnet, dup, target) {
   };
   return JSON.stringify(next) === JSON.stringify(carnet) ? carnet : next;
 }
+
+// Réimport d'une liste d'élèves (Importer) : fusion avec ce qui est déjà dans l'ENT, sans jamais rien effacer.
+export const studentId = (x) => `${x.lastName} ${x.firstName} ${x.birthDate ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+/** Fusion d'un réimport : les fiches du fichier remplacent les mêmes élèves, les autres sont gardées. */
+// Même matricule = même élève, même si le nom a été corrigé (ex. JUSTIN → MAURICE) ; sinon : nom + date de naissance.
+export function mergeStudents(previous, incoming) {
+  const byId = new Map(previous.map((x) => [studentId(x), x]));
+  const byNumber = new Map(previous.filter((x) => x.number).map((x) => [x.number, studentId(x)]));
+  incoming.forEach((x) => {
+    const k = (x.number && byNumber.get(x.number)) || studentId(x); // sans matricule (Tana) : nom, prénom, date de naissance
+    const old = byId.get(k);
+    // une case vide du fichier n'efface jamais ce qui est déjà dans l'ENT (matricule, date d'entrée, téléphone…)
+    const filled = old ? Object.fromEntries(Object.entries(x).filter(([f, v]) => !(v === '' || v == null || (Array.isArray(v) && !v.length)) || old[f] == null)) : x;
+    byId.set(k, { ...old, ...filled });
+  });
+  return [...byId.values()];
+}

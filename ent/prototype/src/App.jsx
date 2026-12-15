@@ -26,7 +26,7 @@ const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
 // professeurs : rubriques ouvertes en ligne en plus du carnet (données partagées : online/shared.js, groupes classe / ecole)
 const TEACHER_READY = ['class-timetable', 'teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
 // rubriques de Tamatave seulement (professeurs, élèves et bulletins en ligne), cachées quand on travaille sur Tana
-const TANA_LATER = ['notes-recues', 'my-grades', 'relecture', 'council', 'cpe-appreciations', 'bulletins', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
+const TANA_LATER = ['notes-recues', 'my-grades', 'cpe-appreciations', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
 const ONLINE_READY = ['grades', 'absents-devoirs', 'agenda']; // carnet de notes en ligne (le reste suit à la bascule de décembre)
 const COMING_TEXT = {
   grades: 'La saisie des notes en ligne ouvre très prochainement. En attendant, gardez vos notes comme d\'habitude : vous les recopierez ici évaluation par évaluation.',
@@ -108,6 +108,7 @@ import { me, loadMe, forgetMe, ROLES } from './identity.js';
 import WhoAmI from './components/WhoAmI.jsx';
 import ScreenBoundary from './components/ScreenBoundary.jsx';
 import AccountsModule from './components/AccountsModule.jsx';
+import TanaTeacherFiches from './components/TanaTeacherFiches.jsx';
 import { ONLINE, signOut, espaceKey, rememberPref } from './online/client.js';
 import { currentRoster, servicesFor } from './online/roster.js';
 import { remoteCarnetId } from './gradebookStore.js';
@@ -151,6 +152,7 @@ function StaffHub({ settings }) {
         <p className="text-sm text-slate-600">Une ligne par personne : son accès à l'ENT (identifiant, code) et sa fiche (contrat, entrée, sortie).</p>
       </div>
       <AccountsModule embedded settings={settings} />
+      {activeSite() === 'TANA' && <TanaTeacherFiches />}
     </div>
   );
 }
@@ -300,14 +302,21 @@ const PERSONAS = {
   VISITEUR: { name: 'Visiteur', short: 'Visiteur', detail: 'Sans compte' },
 };
 
+import { tamataveOrder } from './bulletinOrderStore.js';
 const STORAGE_KEY = 'ent-chateaubriand-settings-v3'; // v3 : base de compétences issue des trimestres précédents
 
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved?.dunning && saved?.tuition && saved?.calendar) return { ...DEFAULT_SETTINGS, ...saved, grading: { ...DEFAULT_SETTINGS.grading, ...saved.grading }, competencies: saved.competencies ?? DEFAULT_SETTINGS.competencies };
+    if (saved?.dunning && saved?.tuition && saved?.calendar) return withTamataveOrder({ ...DEFAULT_SETTINGS, ...saved, grading: { ...DEFAULT_SETTINGS.grading, ...saved.grading }, competencies: saved.competencies ?? DEFAULT_SETTINGS.competencies });
   } catch { /* stockage indisponible : valeurs par défaut */ }
-  return DEFAULT_SETTINGS;
+  return withTamataveOrder(DEFAULT_SETTINGS);
+}
+// Tana : tant que l'ordre des matières du bulletin n'a pas été choisi pour Tana, celui de Tamatave
+function withTamataveOrder(s) {
+  if (activeSite() !== 'TANA' || s.bulletin?.subjectOrder?.length) return s;
+  const order = tamataveOrder();
+  return order.length ? { ...s, bulletin: { ...(s.bulletin ?? {}), subjectOrder: order } } : s;
 }
 
 export default function App() {
@@ -539,7 +548,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() !== 'TANA' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
+            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>

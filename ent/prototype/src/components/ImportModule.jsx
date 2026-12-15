@@ -4,6 +4,7 @@ import { csvCell } from '../rules/csv.js';
 import { Badge, Button, Card, Stat } from './ui.jsx';
 import { parseTable, analyzeStudents, parseAssignments, teacherCount, byTeacher } from '../rules/importer.js';
 import { loadImport, saveImport, clearImport, currentStudents } from '../importStore.js';
+import { activeSite } from '../site.js';
 import { resetDemoState } from '../demoData.js';
 import { hoursByClass, checkAgainstAssignments } from '../rules/timetableImport.js';
 import { ASSIGNMENTS } from '../data/staffAssignments.js';
@@ -18,7 +19,8 @@ import { isEduFinance, readEduFinance } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
 import { CLASS_FEES } from '../data/accounting.js';
 import { accountsKey } from './CollectPayment.jsx';
-import { loadStudentLock } from '../rules/studentLock.js';
+import { loadStudentLock, saveStudentLock } from '../rules/studentLock.js';
+import { fillMatricules } from '../rules/enrollment.js';
 
 // Onglets du modèle pris en compte dès maintenant ; les autres seront repris par la version serveur
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -116,18 +118,8 @@ function TemplateZone({ onBook, onEdu, extras }) {
 const fmt = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re Générale', '1re STMG', 'Terminale Générale', 'Terminale STMG'];
 
-const studentId = (x) => `${x.lastName} ${x.firstName} ${x.birthDate ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
-/** Fusion d'un réimport : les fiches du fichier remplacent les mêmes élèves, les autres sont gardées. */
-// Même matricule = même élève, même si le nom a été corrigé (ex. JUSTIN → MAURICE) ; sinon : nom + date de naissance.
-export function mergeStudents(previous, incoming) {
-  const byId = new Map(previous.map((x) => [studentId(x), x]));
-  const byNumber = new Map(previous.filter((x) => x.number).map((x) => [x.number, studentId(x)]));
-  incoming.forEach((x) => {
-    const k = (x.number && byNumber.get(x.number)) ?? studentId(x);
-    byId.set(k, { ...byId.get(k), ...x });
-  });
-  return [...byId.values()];
-}
+import { studentId, mergeStudents } from '../rules/studentMerge.js';
+export { mergeStudents };
 
 export default function ImportModule({ role = 'DIRECTION' }) {
   const [storage, setStorage] = useState(null); // 'LOCAL' ou 'MEMORY' après un import
@@ -140,8 +132,11 @@ export default function ImportModule({ role = 'DIRECTION' }) {
   const [renumber, setRenumber] = useState(true);
   // Onglets à reprendre : au premier import, tout ; à un réimport, ce qui remplacerait des corrections faites
   // dans l'ENT (répartition des classes, notes officielles de 1re, inventaire) est décoché par défaut.
-  const [skip, setSkip] = useState(() => new Set(current?.students?.length ? ['staff', 'official', 'inventory'] : []));
-  const studentsLocked = Boolean(loadStudentLock()) && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
+  // quelques élèves d'un essai (moins de 20) : traité comme un premier import, tout est coché
+  const [skip, setSkip] = useState(() => new Set(current?.students?.length >= 20 ? ['staff', 'official', 'inventory'] : []));
+  const [lockOn, setLockOn] = useState(() => Boolean(loadStudentLock()));
+  const studentsLocked = lockOn && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
+  const unlock = () => { saveStudentLock(null); setLockOn(false); };
   const use = (k) => !skip.has(k) && !(k === 'students' && studentsLocked);
   const [showImport, setShowImport] = useState(false);
   const [extras, setExtras] = useState(null);
@@ -183,6 +178,9 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     let newTimetable = Boolean(extras?.timetable?.slots.length);
     if (newTimetable && role !== 'DIRECTION') newTimetable = false;
     else if (newTimetable && current?.timetable?.length && !(await askConfirm(`Remplacer l'emploi du temps actuel (${current.timetable.length} cours) par celui du fichier (${extras.timetable.slots.length} cours) ?`))) newTimetable = false;
+    // rang de chaque élève dans le fichier (ordre d'inscription) : les matricules ajoutés suivent cet ordre
+    const ranks = new Map((analysis?.students ?? []).map((x, i) => [studentId(x.student), i]));
+    const fileRank = (x) => ranks.get(studentId(x));
     const data = {
       // le reste de l'import actuel est gardé (fiches modifiées dans l'ENT, etc.)
       ...(current ?? {}),
@@ -190,7 +188,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       importedAt: current?.importedAt,
       // Réimport : fusion, jamais d'effacement — un élève déjà importé (même nom, même date de naissance) est
       // mis à jour, un nouveau est ajouté, ceux qui ne figurent pas dans ce fichier sont gardés.
-      students: analysis && use('students') ? mergeStudents(current?.students ?? [], withExtras(analysis.students.map((s) => (renumber && s.student.suggestedNumber ? { ...s.student, number: s.student.suggestedNumber } : s.student)), extras ?? {})) : current?.students ?? [],
+      students: analysis && use('students') ? fillMatricules(mergeStudents(current?.students ?? [], withExtras(analysis.students.map((s) => (renumber && s.student.suggestedNumber ? { ...s.student, number: s.student.suggestedNumber } : s.student)), extras ?? {})), fileRank, { site: activeSite() }).students : current?.students ?? [],
       assignments: (use('staff') ? assignments : null) ?? current?.assignments ?? [],
       // emploi du temps : le nouveau remplace l'ancien en entier (c'est la semaine type de l'année)
       timetable: newTimetable ? extras.timetable.slots : current?.timetable ?? null,
@@ -244,7 +242,10 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     if (newTimetable) more += ` Emploi du temps : ${extras.timetable.slots.length} cours.`;
     else if (extras?.timetable?.slots.length) more += role === 'DIRECTION' ? ' Emploi du temps gardé tel quel.' : ' Emploi du temps non remplacé : seule la Direction peut le faire.';
     // fichier de caisse seule : on ne parle ni d'élèves ni de professeurs (ils n'ont pas bougé)
-    const head = analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.` : 'Élèves et professeurs inchangés.';
+    const noNum = analysis && use('students') ? analysis.students.filter((x) => !x.student.number).length : 0;
+    const notTaken = analysis && !use('students') ? (studentsLocked ? 'liste des élèves verrouillée' : 'case « Élèves » décochée') : '';
+    const head = notTaken ? `Élèves du fichier NON repris (${notTaken}) : ${data.students.length} élève${data.students.length > 1 ? 's' : ''} dans l'ENT, comme avant. ${use('staff') && assignments ? `${teacherCount(data.assignments)} professeurs importés.` : ''}`
+      : analysis || assignments ? `${data.students.length} élèves et ${teacherCount(data.assignments)} professeurs importés.${noNum ? ` Matricule ajouté automatiquement aux élèves qui n'en avaient pas (dans l'ordre d'inscription du fichier : ${activeSite() === 'TANA' ? 'TNR' : 'TMV'}26-001, 002…).` : ''}` : 'Élèves et professeurs inchangés.';
     setDone(analysis || assignments ? `${head}${more} Les données fictives ont disparu de tous les écrans : seuls vos élèves et vos professeurs apparaissent, et le reste (absences, punitions, caisse, annonces, tâches…) part de zéro.` : `${head}${more}`);
     // enregistré dans le navigateur : on recharge pour que tous les écrans (dates, listes) repartent des vraies données
     if (where === 'LOCAL') {
@@ -378,12 +379,18 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       )}
 
       {!analysis && !assignments && !extras && <p className="text-sm text-slate-600">Choisissez le fichier Excel rempli : les élèves et les professeurs s'affichent ici pour vérification avant l'import.</p>}
+      {studentsLocked && analysis && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          <p><strong>La liste des élèves est verrouillée</strong> : les {analysis.students.length} élèves du fichier ne seront pas repris ({current.students.length} élève{current.students.length > 1 ? 's' : ''} dans l'ENT aujourd'hui).</p>
+          {role === 'DIRECTION' ? <Button className="mt-2" onClick={unlock}>Déverrouiller la liste pour importer</Button> : <p className="mt-1">Demandez à la Direction de la déverrouiller (Élèves › Liste et fiches).</p>}
+        </div>
+      )}
       {/* un fichier qui ne contient que la caisse (paiements, dépenses) s'importe aussi : élèves et professeurs restent tels quels */}
       {(analysis || assignments || extras?.timetable?.slots.length > 0 || extras?.payments?.movements.length > 0 || extras?.expenses?.length > 0 || extras?.cashMoves?.length > 0
         || Object.keys(extras?.official ?? {}).length > 0 || extras?.inventory?.length > 0) && (
         <div className="flex flex-wrap items-center gap-3">
           {(() => {
-            const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée par la Direction, non reprise` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
+            const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée, non reprise (${current.students.length} dans l'ENT, ${analysis.students.length} dans le fichier)` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
               ['staff', assignments && `Personnel et classes des professeurs (${teacherCount(assignments)}) : remplace la répartition actuelle`],
               ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : ajoutés à ceux déjà repris, sans doublon`],
               ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],

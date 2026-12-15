@@ -806,9 +806,11 @@ test('un code personnel par responsable, nationalités proposées', () => {
   assert.equal(accessCode(guardianKey(p.guardians[0])), mere.code); // même parent, même code pour ses autres enfants
   assert.deepEqual(nationalityLabels(['MG', 'FR', 'KM']), ['Malgache', 'Française', 'Autre (KM)']);
   assert.deepEqual(nationalityLabels(['MG', 'XX'], 'Comorienne'), ['Malgache', 'Comorienne']);
-  assert.equal(nextMatricule('Terminale Générale', ['TG-001', 'TG-002', 'TSTMG-005']), 'TG-003');
-  assert.equal(nextMatricule('Terminale Générale', ['TG-001', 'TG-004']), 'TG-005'); // un départ ne fait pas reculer
-  assert.equal(nextMatricule('1re STMG', []), '1STMG-001');
+  const on = '2026-12-14';
+  assert.equal(nextMatricule('Terminale Générale', ['TMV26-001', 'TMV26-002', 'TNR26-005', '6E-009'], { on }), 'TMV26-003');
+  assert.equal(nextMatricule('6e', ['TMV26-001', 'TMV26-004'], { on }), 'TMV26-005'); // un départ ne fait pas reculer
+  assert.equal(nextMatricule('1re STMG', [], { site: 'TANA', on }), 'TNR26-001');
+  assert.equal(nextMatricule('1re STMG', ['TNR26-004'], { site: 'TANA', on: '2027-09-02' }), 'TNR27-001');
   assert.ok(hasOtherNationality(['MG', 'KM']));
   assert.deepEqual(toggleNationality(['MG', 'KM'], 'XX'), ['MG']);
   assert.deepEqual(toggleNationality(['MG'], 'XX'), ['MG', 'XX']);
@@ -3229,4 +3231,97 @@ test('punitions et colles : visibles par la famille au premier envoi (8 h, 14 h,
   assert.equal(at10.absences.length, 1); assert.equal(at10.mesures.length, 1); assert.equal(at10.colles.length, 0);
   const at14 = lifeOf('A', data, t('14:01'));
   assert.equal(at14.mesures.length, 2); assert.equal(at14.colles.length, 1);
+});
+
+test('vie scolaire de l\'élève : lignes courtes et filtre par trimestre', async () => {
+  const { lifeLine, lifeInTerm } = await import('../src/rules/studentLife.js');
+  const { termOfDate } = await import('../src/rules/terms.js');
+  const short = (x) => (x.startsWith('Management') ? 'MSGN' : x === 'Mathématiques' ? 'Maths' : x);
+  assert.deepEqual(lifeLine('Matin · Mathématiques 9h45–10h45, Management, sciences de gestion et numérique 10h45–11h45', { short }), { when: 'Matin', courses: ['Maths', 'MSGN'] });
+  assert.deepEqual(lifeLine('Management, sciences de gestion et numérique 7h30–9h30, Économie 9h45–11h45', { short, late: true }), { when: '', courses: ['MSGN'] });
+  assert.deepEqual(lifeLine('07h35 (+5 min) · Management, sciences de gestion et numérique', { short, late: true }), { when: '07h35 (+5 min)', courses: ['MSGN'] });
+  const life = { absences: [{ date: '2026-12-09' }, { date: '2026-09-10' }], retards: [], oublis: [], mesures: [], colles: [{ when: '2026-12-16T13:00' }], objets: [] };
+  const t2 = lifeInTerm(life, 'T2', termOfDate);
+  assert.equal(t2.absences.length, 1); assert.equal(t2.colles.length, 1);
+  assert.equal(lifeInTerm(life, 'ALL', termOfDate).absences.length, 2);
+});
+
+test('effacement des données de l\'appareil : seulement le site choisi', async () => {
+  const { wipeLocalData } = await import('../src/privacy.js');
+  const data = { 'ent-absences-eleves-v1': '1', 'TANA:ent-absences-eleves-v1': '2', 'ent-k-tarifs': '3' };
+  const storage = { get length() { return Object.keys(data).length; }, key: (i) => Object.keys(data)[i], removeItem: (k) => { delete data[k]; } };
+  wipeLocalData(storage);
+  assert.deepEqual(Object.keys(data).sort(), ['TANA:ent-absences-eleves-v1', 'ent-k-tarifs']);
+});
+
+test('appareil sur Tana : aucune écriture dans les documents de Tamatave', async () => {
+  const { guardTana } = await import('../src/online/client.js');
+  const sent = [];
+  const chain = (op) => { const c = { eq: (a, b) => { op.push([a, b]); return c; }, select: () => c, then: (ok) => Promise.resolve({ data: 'ok', error: null }).then(ok) }; return c; };
+  const fakeClient = () => ({ from: (t) => ({
+    upsert: (r) => { sent.push(['upsert', r.key]); return chain([]); }, insert: (r) => { sent.push(['insert', r.key]); return chain([]); },
+    update: () => { const op = []; sent.push(['update', op]); return chain(op); }, select: () => 'lecture', delete: () => chain([]) }) });
+  const tana = guardTana(fakeClient(), () => 'TANA');
+  assert.ok((await tana.from('ent_doc').upsert({ key: 'roster' })).error);
+  assert.ok((await tana.from('ent_doc').update({}).eq('key', 'eleve:1').select('key')).error);
+  assert.equal((await tana.from('ent_doc').insert({ key: 'partage:TANA:caisse' }).select('key')).error, null);
+  assert.equal((await tana.from('ent_doc').update({}).eq('key', 'partage:TANA:x').eq('updated_at', 1)).error, null);
+  assert.equal(tana.from('ent_doc').select(), 'lecture');
+  assert.deepEqual(sent.map((x) => x[0]), ['insert', 'update']);
+  const tmv = guardTana(fakeClient(), () => 'TMV');
+  assert.equal((await tmv.from('ent_doc').upsert({ key: 'roster' })).error, null);
+});
+
+test('import sans matricule : matricule ajouté par classe, dans l\'ordre du fichier, sans toucher aux existants', async () => {
+  const { fillMatricules } = await import('../src/rules/enrollment.js');
+  const { students, added } = fillMatricules([
+    { cls: '6e', lastName: 'B', firstName: 'x', number: '' }, { cls: '6e', lastName: 'A', firstName: 'y', number: '' },
+    { cls: '6e', lastName: 'C', firstName: 'z', number: '6E-001' }, { cls: '2de', lastName: 'D', firstName: 'w', number: '' }, { cls: '5e', lastName: 'E', firstName: 'v', number: 'TNR26-001' }], null, { site: 'TANA', on: '2026-12-14' });
+  assert.equal(added, 3);
+  students.pop();
+  assert.deepEqual(students.map((s) => s.number), ['TNR26-002', 'TNR26-003', '6E-001', 'TNR26-004']);
+});
+
+test('matricules ajoutés : ordre du fichier même si d\'autres élèves sont déjà dans l\'ENT', async () => {
+  const { fillMatricules } = await import('../src/rules/enrollment.js');
+  const old = { cls: '6e', lastName: 'Z', firstName: 'ancien', number: '' };
+  const a = { cls: '6e', lastName: 'A', firstName: 'a', number: '' }; const b = { cls: '6e', lastName: 'B', firstName: 'b', number: '' };
+  const order = new Map([[b, 0], [a, 1]]);
+  const { students } = fillMatricules([old, a, b], (s) => order.get(s), { site: 'TANA', on: '2026-12-14' });
+  assert.deepEqual(students.map((s) => s.number), ['TNR26-003', 'TNR26-002', 'TNR26-001']);
+});
+
+test('date de publication : bornée à la fin de saisie du trimestre, avertissement au-delà de 15 jours', async () => {
+  const { publishCheck } = await import('../src/rules/grading.js');
+  const close = () => '2026-12-07';
+  assert.match(publishCheck({ date: '2026-11-20', publishOn: '2027-01-28' }, close).error, /07\/12\/2026/);
+  assert.match(publishCheck({ date: '2026-11-20', publishOn: '2026-11-19' }, close).error, /précéder/);
+  assert.equal(publishCheck({ date: '2026-11-20', publishOn: '2026-11-28' }, close).warning, '');
+  assert.match(publishCheck({ date: '2026-11-01', publishOn: '2026-12-05' }, close).warning, /34 jours/);
+});
+
+test('réimport des élèves : une case vide du fichier n\'efface rien, sans matricule chacun reste distinct', async () => {
+  const { mergeStudents } = await import('../src/rules/studentMerge.js');
+  const prev = [{ lastName: 'A', firstName: 'a', birthDate: '2014-01-01', number: 'TMV26-001', enteredOn: '2026-09-01', phones: ['034'] }];
+  const out = mergeStudents(prev, [{ lastName: 'A', firstName: 'a', birthDate: '2014-01-01', number: '', enteredOn: '', phones: [], cls: '5e' },
+    { lastName: 'B', firstName: 'b', birthDate: '2014-02-02', number: '' }, { lastName: 'C', firstName: 'c', birthDate: '2014-03-03', number: '' }]);
+  assert.equal(out.length, 3);
+  assert.deepEqual([out[0].number, out[0].enteredOn, out[0].phones[0], out[0].cls], ['TMV26-001', '2026-09-01', '034', '5e']);
+});
+
+test('colle déjà faite : date un mercredi (13 h) ou un samedi (8 h) seulement', async () => {
+  const { pastColleWhen } = await import('../src/rules/discipline.js');
+  assert.equal(pastColleWhen('2026-12-09'), '2026-12-09T13:00');
+  assert.equal(pastColleWhen('2026-12-12'), '2026-12-12T08:00');
+  assert.equal(pastColleWhen('2026-12-10'), null);
+});
+
+test('colle déjà faite : heure de début et durée dans le créneau', async () => {
+  const { pastColleWhen, colleStartHours } = await import('../src/rules/discipline.js');
+  assert.equal(pastColleWhen('2026-12-09', 15), '2026-12-09T15:00');
+  assert.equal(pastColleWhen('2026-12-09', 17), null);
+  assert.deepEqual(colleStartHours('2026-12-09', 1), [13, 14, 15, 16]);
+  assert.deepEqual(colleStartHours('2026-12-09', 2), [13, 14, 15]);
+  assert.deepEqual(colleStartHours('2026-12-12', 2), [8, 9, 10]);
+  assert.deepEqual(colleStartHours('2026-12-10', 1), []);
 });

@@ -105,7 +105,6 @@ function Login({ onDone }) {
   );
   return (
     <Shell title={ESPACES[espace] ?? 'Connexion'}>
-      {espace === 'parents' && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Le portail des familles ouvre le 17 décembre : les identifiants sont remis avec les bulletins.</p>}
       <form onSubmit={(e) => { e.preventDefault(); submit(login, code); }}>
         <label className="block text-sm font-medium text-slate-700">Identifiant<input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" className={field} /></label>
         <label className="mt-3 block text-sm font-medium text-slate-700">Code<CodeInput value={code} onChange={setCodeValue} autoComplete="current-password" /></label>

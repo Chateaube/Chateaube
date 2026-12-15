@@ -167,18 +167,38 @@ const visible = (k, v) => (k === IMPORT && !groups.includes('gestion') && isObj(
 // leur date de modification (quelques centaines d'octets), puis le contenu de ceux qui ont changé. Avant, tout
 // le contenu de tous les dossiers repartait toutes les 30 secondes, même sans aucun changement.
 let known = new Map();
+// versions reçues gardées sur l'appareil (clé → updated_at) : à l'ouverture suivante de l'application, un dossier
+// qui n'a pas changé sur le serveur est repris de l'appareil au lieu d'être retéléchargé (téléphone : bien plus rapide)
+const VERSIONS = 'ent-sync-versions-v1';
+// par sécurité, tout est retéléchargé au moins une fois par jour
+const readVersions = () => { try { const r = JSON.parse(localStorage.getItem(VERSIONS)); return r && Date.now() - Date.parse(r.full) < 86_400_000 ? r.v ?? {} : {}; } catch { return {}; } };
+let fullAt = null;
+const saveVersions = () => { applying = true; try { localStorage.setItem(VERSIONS, JSON.stringify({ full: fullAt ?? new Date().toISOString(), v: Object.fromEntries([...known].map(([k, v]) => [k, v.at])) })); } catch { /* plein */ } applying = false; };
+const localKeyOf = (dk) => dk.slice(prefix().length).split(':').slice(1).join(':').replace(PAY, '');
+// copie de l'appareil identique au serveur : même version reçue, rien modifié ici depuis (l'import, en deux morceaux, est toujours retéléchargé)
+function fromDevice(d, versions, dirty) {
+  if (versions[d.key] !== d.updated_at) return undefined;
+  const k = localKeyOf(d.key);
+  if (k === IMPORT || !allowed(k) || dirty.has(k) || readRestore().has(k)) return undefined;
+  return readLocal(k);
+}
 async function fetchAll() {
   const { data, error } = await supabase.from('ent_doc').select('key, updated_at').eq('kind', 'PARTAGE');
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).filter((d) => ofThisSite(d.key));
-  const changed = rows.filter((d) => known.get(d.key)?.at !== d.updated_at).map((d) => d.key);
+  const rows = (data ?? []).filter((d) => ofThisSite(d.key) && !d.key.startsWith(`${prefix()}doc:`)); // notes de Tana : lues par leurs écrans
   const next = new Map(rows.filter((d) => known.get(d.key)?.at === d.updated_at).map((d) => [d.key, known.get(d.key)]));
+  if (!known.size) {
+    const versions = readVersions(); const dirty = readDirty();
+    try { const r = JSON.parse(localStorage.getItem(VERSIONS)); fullAt = Object.keys(versions).length ? r.full : new Date().toISOString(); } catch { fullAt = new Date().toISOString(); }
+    rows.forEach((d) => { const v = next.has(d.key) ? undefined : fromDevice(d, versions, dirty); if (v !== undefined) next.set(d.key, { value: v, at: d.updated_at }); });
+  }
+  const changed = rows.filter((d) => !next.has(d.key)).map((d) => d.key);
   for (let i = 0; i < changed.length; i += 40) { // par paquets, pour garder des adresses courtes
     const { data: docs, error: e } = await supabase.from('ent_doc').select('key, value, updated_at').eq('kind', 'PARTAGE').in('key', changed.slice(i, i + 40));
     if (e) throw new Error(e.message);
     (docs ?? []).forEach((d) => next.set(d.key, { value: d.value, at: d.updated_at }));
   }
-  known = next;
+  known = next; saveVersions();
   return next;
 }
 const localKeys = () => siteLocalKeys().filter((k) => allowed(k));
@@ -223,7 +243,7 @@ async function writeDocs(docs, map) {
     if (error) { if (error.code === '23505' || /duplicate/i.test(error.message)) return false; throw new Error(error.message); }
     if (!data?.length) return false; // version changée entre-temps
     map.set(d.key, { value: d.value, at: data[0].updated_at });
-    known.set(d.key, { value: d.value, at: data[0].updated_at }); // déjà connu : pas besoin de le retélécharger
+    known.set(d.key, { value: d.value, at: data[0].updated_at }); saveVersions(); // déjà connu : pas besoin de le retélécharger
   }
   return true;
 }

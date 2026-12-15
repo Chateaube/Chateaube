@@ -3,7 +3,7 @@
 // puis envoyée ; en cas d'échec (pas de réseau), elle repart toute seule dès que possible. Rien n'est perdu
 // tant que l'appareil n'a pas confirmé l'envoi.
 import { supabase, ONLINE } from './client.js';
-import { siteLocalKeys } from '../site.js';
+import { siteLocalKeys, activeSite } from '../site.js';
 import { merge3 } from './shared.js';
 import { fixSpecialtyKeys, normalizeRosterSubjects } from '../rules/carnetSpecialty.js';
 
@@ -15,15 +15,29 @@ export const syncState = (key) => state[key] ?? null;
 export function onSync(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const emit = (key, s) => { state[key] = s; listeners.forEach((fn) => fn(key, s)); };
 
+// Tana : notes, conseils, bulletins… rangés à part, avec les données partagées du site (« partage:TANA:doc:… »,
+// règles de 90_sites.sql : Direction, secrétariat et vie scolaire de Tana). Tamatave : documents habituels.
+const TANA_DOC = 'partage:TANA:doc:';
+const onTana = () => activeSite() === 'TANA';
+export const serverKey = (key) => (onTana() ? TANA_DOC + key : key);
+const KIND_PREFIX = { CARNET: 'carnet:', CONSEIL: 'conseil:', ORIENTATION: 'orientation:', ELEVE: 'eleve:', PRISE: 'prise:' };
+
 /** Lit un document sur le serveur ; null s'il n'existe pas ; lève une erreur si le serveur ne répond pas. */
 export async function fetchDoc(key) {
-  const { data, error } = await supabase.from('ent_doc').select('value, updated_at').eq('key', key).maybeSingle();
+  const { data, error } = await supabase.from('ent_doc').select('value, updated_at').eq('key', serverKey(key)).maybeSingle();
   if (error) throw new Error(error.message);
   return data ? { value: key.startsWith('carnet:') ? fixSpecialtyKeys(data.value) : key === 'roster' ? normalizeRosterSubjects(data.value) : data.value, at: data.updated_at } : null;
 }
 
 /** Tous les documents d'un type (Direction, secrétariat : tous les carnets). */
 export async function fetchDocs(kind) {
+  if (onTana()) {
+    const pre = KIND_PREFIX[kind] ?? `${kind.toLowerCase()}:`;
+    const { data, error } = await supabase.from('ent_doc').select('key, value, updated_at').eq('kind', 'PARTAGE').like('key', `${TANA_DOC}${pre}%`);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []).map((d) => { const key = d.key.slice(TANA_DOC.length); return { ...d, key, owner: kind === 'CARNET' ? key.slice(pre.length) : null }; });
+    return kind === 'CARNET' ? rows.map((d) => ({ ...d, value: fixSpecialtyKeys(d.value) })) : rows;
+  }
   const { data, error } = await supabase.from('ent_doc').select('key, owner, value, updated_at').eq('kind', kind);
   if (error) throw new Error(error.message);
   return kind === 'CARNET' ? (data ?? []).map((d) => ({ ...d, value: fixSpecialtyKeys(d.value) })) : data ?? [];
@@ -52,6 +66,10 @@ export function saveDoc(key, kind, owner, value, { delay = 1000 } = {}) {
   timers[key] = setTimeout(() => push(key), delay);
 }
 
+// ligne du serveur : à Tana, rangée avec les données partagées du site
+const row = (doc, value) => (onTana() ? { key: serverKey(doc.key), kind: 'PARTAGE', owner: null, value } : { key: doc.key, kind: doc.kind, owner: doc.owner, value });
+/** Ligne prête pour ent_doc (écriture directe) : à Tana, rangée avec les données du site. */
+export const docRow = (key, kind, owner, value) => row({ key, kind, owner }, value);
 async function push(key) {
   const doc = pendingOf(key);
   if (!doc || !ONLINE) return;
@@ -65,8 +83,8 @@ async function push(key) {
         const cur = await fetchDoc(key);
         const value = cur ? merge3(bases[key], doc.value, cur.value) : doc.value;
         const q = cur
-          ? supabase.from('ent_doc').update({ value }).eq('key', key).eq('updated_at', cur.at).select('key')
-          : supabase.from('ent_doc').insert({ key: doc.key, kind: doc.kind, owner: doc.owner, value }).select('key');
+          ? supabase.from('ent_doc').update({ value }).eq('key', serverKey(key)).eq('updated_at', cur.at).select('key')
+          : supabase.from('ent_doc').insert(row(doc, value)).select('key');
         const { data, error } = await q;
         if (error && !/duplicate|23505/i.test(`${error.code} ${error.message}`)) throw new Error(error.message);
         done = !error && data?.length > 0;
@@ -74,7 +92,7 @@ async function push(key) {
       if (!done) throw new Error('le carnet change sans arrêt sur le serveur ; nouvel essai');
       bases[key] = doc.value; // la prochaine saisie de cet appareil part de ce qu'il a envoyé
     } else {
-      const { error } = await supabase.from('ent_doc').upsert({ key: doc.key, kind: doc.kind, owner: doc.owner, value: doc.value });
+      const { error } = await supabase.from('ent_doc').upsert(row(doc, doc.value));
       if (error) throw new Error(error.message);
     }
     dropPending(key, doc.stamp);
