@@ -196,8 +196,11 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
                             <button type="button" disabled={!refusing[r.id].trim()} onClick={() => update([r.id], { request: { ...r.request, refused: { at: NOW, why: refusing[r.id].trim(), by: actor } } }, `Justification de ${sn(r.student)} refusée : la famille voit la raison.`, { kind: 'JUSTIF', text: () => `Justification refusée : ${refusing[r.id].trim()}` })} className="rounded bg-red-600 px-2 py-1 font-semibold text-white disabled:opacity-50">OK</button></span>}
                       </span>
                     </div>
-                  ) : st(r).status === 'NON_JUSTIFIEE' ? (
-                    <span><Badge tone="red">Non justifiée</Badge><span className="block text-[11px] text-slate-600">délai dépassé le {fmtDT(st(r).deadline)}</span></span>
+                  ) : st(r).status === 'NON_JUSTIFIEE' && justifying !== r.id ? (
+                    <span><Badge tone="red">Non justifiée</Badge>{r.source === 'CONSTAT'
+                      // constat (retard sans carnet, absence sans billet) : l'élève peut passer au bureau s'expliquer, sans nouveau billet
+                      ? <span className="block"><span className="block text-[11px] text-slate-600">constat de la vie scolaire</span><button type="button" onClick={() => setJustifying(r.id)} className="text-xs font-medium text-navy-700 underline decoration-dotted">Justifier (passé au bureau)</button></span>
+                      : <span className="block text-[11px] text-slate-600">délai dépassé le {fmtDT(st(r).deadline)}</span>}</span>
                   ) : justifying === r.id ? (
                     <span className="flex flex-wrap gap-1">{absenceStreak(rows, r) >= PROOF_FROM_DAYS && <span className="w-full text-[11px] font-medium text-amber-800">{absenceStreak(rows, r)} jours d'affilée : justificatif écrit obligatoire (certificat médical pour une maladie).</span>}{REASONS.map((x) => <button key={x} type="button" onClick={() => { update([r.id], { justified: true, reason: x }, `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${sn(r.student)} justifié.`, { kind: 'JUSTIF', text: () => `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} justifié : ${x.toLowerCase()}` }); setJustifying(null); }} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs hover:bg-navy-50">{x}</button>)}</span>
                   ) : <span><button type="button" onClick={() => setJustifying(r.id)} className="text-xs font-medium text-navy-700 underline decoration-dotted">Justifier</button><span className="block text-[11px] text-amber-800">encore {st(r).hoursLeft} h (jusqu'au {fmtDT(st(r).deadline)})</span></span>}
