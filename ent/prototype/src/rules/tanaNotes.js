@@ -32,8 +32,9 @@ export function parseComps(line) {
  * roster : liste déjà publiée (ou null) ; carnets : { compte: carnet déjà en ligne }.
  * Renvoie { roster, carnets (seulement ceux qui changent), report }.
  */
-export function buildTanaNotes({ fiches = [], students = [], roster = null, carnets = {}, newId } = {}) {
-  const report = { fiches: 0, evaluations: 0, grades: 0, kept: 0, comments: 0, comps: 0, errors: [], unknown: [] };
+export function buildTanaNotes({ fiches = [], students = [], roster = null, carnets = {}, corrections = {}, newId } = {}) {
+  const report = { fiches: 0, evaluations: 0, grades: 0, kept: 0, comments: 0, comps: 0, compsFixed: 0, errors: [], unknown: [] };
+  const fixes = {}; // compétences déjà en ligne et différentes sur la fiche : correction de la Direction (comme la relecture)
   const byClass = {};
   students.forEach((s) => (byClass[s.cls] ??= new Map()).set(fold(nameOf(s)), s));
   const spe = new Map(); // élève → spécialités vues dans les fiches
@@ -77,7 +78,13 @@ export function buildTanaNotes({ fiches = [], students = [], roster = null, carn
       c.comments = { ...(c.comments ?? {}), [k]: { text, validated: true } }; report.comments += 1;
     });
     const comps = parseComps(app.map((r) => clean(r?.[0])).find((t) => t.startsWith('Compétences travaillées')));
-    if (comps.length && !(c.myComps?.[sid] ?? []).length) { c.myComps = { ...(c.myComps ?? {}), [sid]: comps }; report.comps += 1; }
+    const had = c.myComps?.[sid] ?? [];
+    if (comps.length && !had.length) { c.myComps = { ...(c.myComps ?? {}), [sid]: comps }; report.comps += 1; } else if (comps.length && JSON.stringify(comps) !== JSON.stringify(had)) {
+      const k = `comp|${tid}|${sid}`; const cur = corrections[k];
+      if (!(cur && JSON.stringify(cur.original ?? []) === JSON.stringify(had) && JSON.stringify(cur.text ?? []) === JSON.stringify(comps))) {
+        fixes[k] = { text: comps, original: had, at: new Date().toISOString() }; report.compsFixed += 1;
+      }
+    }
     if (c.validated?.[sid] === undefined) c.validated = { ...(c.validated ?? {}), [sid]: true }; // fiche rendue = notes arrêtées
     report.fiches += 1;
   });
@@ -92,7 +99,7 @@ export function buildTanaNotes({ fiches = [], students = [], roster = null, carn
   prevStudents.forEach((s, k) => { if (!seen.has(k)) nextStudents.push(s); });
   return {
     roster: { ...(roster ?? {}), students: nextStudents, services, names, firsts: roster?.firsts ?? {}, owners: roster?.owners ?? {}, writers: roster?.writers ?? {}, sentAt: new Date().toISOString() },
-    carnets: out, report,
+    carnets: out, corrections: fixes, report,
   };
 }
 

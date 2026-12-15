@@ -73,3 +73,16 @@ test('fiches des professeurs de Tana reliées aux carnets', async () => {
   assert.equal(r.fiches['tana-technologie'].usual, 'Nomena'); // rapprochée par ses classes
   assert.equal(r.added, 1);
 });
+
+test('compétences réécrites après un premier import : correction de la Direction, carnet inchangé', () => {
+  const people = ['EXEMPLE Aina'];
+  const first = buildTanaNotes({ fiches: [{ fileName: 'a.xlsx', notes: notes('2de', 'Anglais', 'Mme Exemple', people, [['12']]), app: app('2de', people, ['Bien.']) }], students });
+  const fiche2 = { fileName: 'a.xlsx', notes: notes('2de', 'Anglais', 'Mme Exemple', people, [['12']]), app: app('2de', people, ['Bien.'], 'Compétences travaillées ce trimestre : 1. Comprendre un document.  2. Argumenter.') };
+  const t = tanaTeacherId('Mme Exemple');
+  const again = buildTanaNotes({ fiches: [fiche2], students, roster: first.roster, carnets: first.carnets });
+  assert.deepEqual(again.carnets[t].myComps['2de|Anglais'], ['Lire un texte', 'Rédiger']);
+  assert.deepEqual(again.corrections[`comp|${t}|2de|Anglais`].text, ['Comprendre un document', 'Argumenter']);
+  assert.equal(again.report.compsFixed, 1);
+  const third = buildTanaNotes({ fiches: [fiche2], students, roster: first.roster, carnets: first.carnets, corrections: again.corrections });
+  assert.equal(third.report.compsFixed, 0); // déjà corrigé : rien de nouveau
+});
