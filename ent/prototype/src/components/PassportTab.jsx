@@ -4,7 +4,7 @@ import { ClassStudentPicker } from './VieScolaireModule.jsx';
 import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
 import { latesForColles } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
-import { colleSlotsLabel } from '../rules/discipline.js';
+import { colleSlotsLabel, pastColleWhen } from '../rules/discipline.js';
 import { formatDateFr } from '../rules/calendar.js';
 import { WATCHERS, loadWatch, saveWatch } from '../colleWatchStore.js';
 import { loadProfiles } from '../profilesStore.js';
@@ -268,6 +268,13 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
     toast(`Colle de ${giving.hours} h pour ${sn(g.student)} ; ${familiesTold()}.`);
   };
   const doneBefore = (g) => { add(g, { hours: 1, when: '', status: 'FAITE', statusAt: TODAY_, note: 'faite avant la saisie dans l\'ENT' }); toast(`Colle notée comme déjà faite pour ${sn(g.student)}.`); };
+  // colle de l'historique : date ajoutée ou corrigée (mercredi après-midi, rarement samedi matin)
+  const setWhen = (c, day) => {
+    if (!day) return;
+    const when = pastColleWhen(day);
+    if (!when) { toast('Une colle se fait le mercredi après-midi (ou, rarement, le samedi matin) : choisissez un de ces jours.'); return; }
+    write({ ...data, colles: data.colles.map((x) => (x.id === c.id ? { ...x, when } : x)) }); toast(`Date de la colle de ${sn(c.student)} : ${day.split('-').reverse().join('/')}.`);
+  };
   const setStatus = (id, status) => write({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY_ } : c)) });
   const clsOf = (x) => classOf(x.student) ?? '';
   const SORTS = {
@@ -314,8 +321,10 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
           </li>
         )) : rows.slice(0, limit).map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
-            <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{sn(c.student)}</span> <span className="text-slate-500">· {classOf(c.student) ?? ''}</span>
+            <span className="min-w-0 flex-1 basis-56"><span className="font-medium text-slate-900">{sn(c.student)}</span> <span className="text-slate-500">· {classOf(c.student) ?? ''}</span>
               <span className="block text-xs text-slate-600">{c.kind === 'TIG' ? 'TIG' : `Colle de ${c.hours} h`}{c.when ? ` · ${c.when.slice(0, 10).split('-').reverse().join('/')} ${c.when.slice(11, 16).replace(':', 'h')}` : ''} · {c.reason}{c.note ? ` · ${c.note}` : ''} · donnée par {c.by}{c.statusAt && c.status !== 'A_FAIRE' ? ` · statut noté le ${c.statusAt.split('-').reverse().join('/')}` : ''}</span></span>
+            <label className="flex items-center gap-1 text-[11px] text-slate-500">{c.when ? 'Date' : 'Date ?'}
+              <input type="date" value={c.when ? c.when.slice(0, 10) : ''} onChange={(e) => setWhen(c, e.target.value)} aria-label={`Date de la colle — ${sn(c.student)} (mercredi ou samedi)`} title="Mercredi après-midi, ou samedi matin" className={`${inputCls} !py-1 text-xs ${c.when ? '' : 'ring-1 ring-amber-300'}`} /></label>
             <select value={c.status} onChange={(e) => setStatus(c.id, e.target.value)} aria-label={`Statut — ${sn(c.student)}`} className={`${inputCls} !py-1 text-xs ${c.status === 'FAITE' ? 'text-emerald-700' : c.status === 'NON_FAITE' ? 'text-red-700' : 'text-amber-800'}`}>
               {Object.entries(COLLE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>

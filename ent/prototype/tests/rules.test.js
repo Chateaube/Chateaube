@@ -3308,3 +3308,10 @@ test('réimport des élèves : une case vide du fichier n\'efface rien, sans mat
   assert.equal(out.length, 3);
   assert.deepEqual([out[0].number, out[0].enteredOn, out[0].phones[0], out[0].cls], ['TMV26-001', '2026-09-01', '034', '5e']);
 });
+
+test('colle déjà faite : date un mercredi (13 h) ou un samedi (8 h) seulement', async () => {
+  const { pastColleWhen } = await import('../src/rules/discipline.js');
+  assert.equal(pastColleWhen('2026-12-09'), '2026-12-09T13:00');
+  assert.equal(pastColleWhen('2026-12-12'), '2026-12-12T08:00');
+  assert.equal(pastColleWhen('2026-12-10'), null);
+});
