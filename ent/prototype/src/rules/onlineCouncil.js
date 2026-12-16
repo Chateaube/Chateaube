@@ -1,4 +1,5 @@
 import { activeSite } from '../site.js';
+import { TERM } from '../termState.js';
 import { subjectForClass } from './timetableImport.js';
 // Grille du conseil de classe à partir des carnets en ligne des professeurs (Direction et secrétariat) :
 // moyennes par matière (ES : une seule colonne, 50/50), moyenne générale (grille seulement, jamais sur le
@@ -10,9 +11,11 @@ import { commonAverage } from './onlineBulletins.js';
 
 export const nameOf = (s) => `${s.lastName} ${s.firstName}`.trim();
 /** Clé du document du conseil d'un élève (décision + appréciation générale). */
-export const councilKey = (cls, student) => `conseil:${cls}|${student}`;
+// 1er trimestre : clés d'avant ; trimestres suivants : « conseil:T2:… » (le 1er trimestre n'est jamais écrasé)
+const termPart = (termId) => (termId && termId !== 'T1' ? `${termId}:` : '');
+export const councilKey = (cls, student, termId = TERM.id) => `conseil:${termPart(termId)}${cls}|${student}`;
 /** Résumé d'une classe pour la CPE : moyenne générale et vie de classe de chaque élève (pas d'autre note). */
-export const councilSummaryKey = (cls) => `conseil:resume|${cls}`;
+export const councilSummaryKey = (cls, termId = TERM.id) => `conseil:${termPart(termId)}resume|${cls}`;
 
 /** Classes de la liste envoyée aux professeurs, dans l'ordre de l'école. */
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];

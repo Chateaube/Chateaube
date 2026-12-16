@@ -3398,3 +3398,19 @@ test('nom et prénom : écriture automatique, même élève malgré une majuscul
   assert.equal(b.displayName, 'TEST Un Deux');
   assert.equal(b.rows[0]?.avg, 14);
 });
+
+test('trimestre en cours : bascule 4 jours après le début du conseil ; clés du 1er trimestre inchangées', async () => {
+  const { currentTermAt } = await import('../src/rules/terms.js');
+  assert.equal(currentTermAt('2026-12-10').id, 'T1');
+  assert.equal(currentTermAt('2026-12-16').id, 'T2');
+  assert.equal(currentTermAt('2027-03-25').id, 'T2'); // fermeture et conseil du 2e trimestre
+  assert.equal(currentTermAt('2027-04-05').id, 'T3');
+  assert.equal(currentTermAt('2027-07-10').id, 'T3');
+  const { councilKey, councilSummaryKey } = await import('../src/rules/onlineCouncil.js');
+  assert.equal(councilKey('3e', 'TEST Un', 'T1'), 'conseil:3e|TEST Un');
+  assert.equal(councilKey('3e', 'TEST Un', 'T2'), 'conseil:T2:3e|TEST Un');
+  assert.equal(councilSummaryKey('3e', 'T3'), 'conseil:T3:resume|3e');
+  const { termDocKey } = await import('../src/termState.js');
+  assert.equal(termDocKey('corrections', 'T1'), 'corrections');
+  assert.equal(termDocKey('corrections', 'T2'), 'corrections:T2');
+});

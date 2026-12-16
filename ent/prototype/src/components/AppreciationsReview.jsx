@@ -1,4 +1,5 @@
 import { fetchRoster } from '../online/roster.js';
+import { termDocKey } from '../termState.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
@@ -27,7 +28,7 @@ export default function AppreciationsReview() {
   const load = async () => {
     setErr('');
     try {
-      const [carnets, roster, corr] = await Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc('corrections')]);
+      const [carnets, roster, corr] = await Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc(termDocKey('corrections'))]);
       setCurrentRoster(roster?.value ?? null);
       setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: roster?.value ?? null, corrections: corr?.value ?? {} });
     } catch (e) { setErr(`Lecture impossible (${e.message}).`); }
@@ -70,7 +71,7 @@ export default function AppreciationsReview() {
   const save = async () => {
     setBusy(true); setErr(''); setMsg('');
     try {
-      const latest = (await fetchDoc('corrections'))?.value ?? {};
+      const latest = (await fetchDoc(termDocKey('corrections')))?.value ?? {};
       const byKey = Object.fromEntries(allRows.map((r) => [r.key, r]));
       const next = { ...latest };
       const lines = (t) => String(t).split(/\n|\s\|\s/).map((x) => x.trim()).filter(Boolean);
@@ -79,7 +80,7 @@ export default function AppreciationsReview() {
         if (r.comp) { const l = lines(text); if (JSON.stringify(l) === JSON.stringify(r.list)) delete next[k]; else next[k] = { text: l, original: r.list, at: new Date().toISOString() }; return; }
         if (text === r.original) delete next[k]; else next[k] = { text, original: r.original, at: new Date().toISOString() };
       });
-      const { error } = await supabase.from('ent_doc').upsert(docRow('corrections', 'ROSTER', null, next));
+      const { error } = await supabase.from('ent_doc').upsert(docRow(termDocKey('corrections'), 'ROSTER', null, next));
       if (error) throw new Error(error.message);
       setEdits({}); setMsg('Corrections enregistrées : le bulletin prendra la version corrigée.'); load();
     } catch (e) { setErr(`Enregistrement impossible (${e.message}).`); }

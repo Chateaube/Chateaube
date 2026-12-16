@@ -119,6 +119,8 @@ import { signOutAndWipe } from './online/logout.js';
 import { sharedPending } from './online/shared.js';
 import { hasPending } from './online/docs.js';
 import { askConfirm } from './components/Dialogs.jsx';
+import TermSwitch from './components/TermSwitch.jsx';
+import { TERM, onTermChange } from './termState.js';
 
 // Un portail par profil (cf. docs/02-architecture-ux.md, matrice des droits).
 // Direction = administrateur (accès à tout). Bureau = administration / économat,
@@ -408,6 +410,9 @@ export default function App() {
   const openItem = (item) => (item.tabs ? goTo(item.tabs.some((t) => t.id === lastTab(item.hub)) ? lastTab(item.hub) : item.tabs[0].id) : goTo(item.id));
   const goTo = (raw) => { const id = NAV.some((g) => g.items.some((i) => i.id === raw)) ? raw : (ALIASES[raw] ?? raw); setScreen(id); setNavSeq((n) => n + 1); setMobileOpen(false); setBellOpen(false); setQuickOpen(false); setTick((t) => t + 1); };
   const staffProfile = !['PARENT', 'ELEVE', 'VISITEUR'].includes(profile);
+  // trimestre choisi en haut de l'écran : les écrans se rechargent dessus
+  const [termId, setTermIdState] = useState(TERM.id);
+  useEffect(() => onTermChange((t) => setTermIdState(t.id)), []);
   const notes = staffProfile ? notificationsFor(profile, { account }) : { urgent: [], todo: [], info: [] };
   const counts = countsByScreen(notes.todo);
   // pastille de la cloche : seulement ce qui n'a pas encore été vu (les « à faire » restent dans la liste tant
@@ -549,7 +554,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <SavedBadge />{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
+            <SavedBadge />{staffProfile && profile !== 'ENSEIGNANT' && <TermSwitch />}{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>
@@ -674,8 +679,8 @@ export default function App() {
           <div className={currentHub ? 'hub-screen' : undefined}>
           <ReadOnlyGuard key={`${profile}-${screen}-guard`} active={!!currentItem?.readOnly}>
           {profile === 'ENSEIGNANT'
-            ? <TermsGate viewer="ENSEIGNANT" account={ONLINE ? (loadMe()?.id ?? 'prof') : 'mme-ranaivo'}><ScreenBoundary key={`b-${profile}-${screen}-${navSeq}`} onHome={() => goTo(PROFILES[profile].home)}><Current key={`${profile}-${screen}-${navSeq}`} account={account} settings={settings} onChange={setSettings} onReset={() => setSettings(DEFAULT_SETTINGS)} go={goTo} role={profile} site={site} /></ScreenBoundary></TermsGate>
-            : <ScreenBoundary key={`b-${profile}-${screen}-${navSeq}`} onHome={() => goTo(PROFILES[profile].home)}><Current key={`${profile}-${screen}-${navSeq}`} account={account} settings={settings} onChange={setSettings} onReset={() => setSettings(DEFAULT_SETTINGS)} go={goTo} role={profile} site={site} ambiance={ambiance} readOnly={!!currentItem?.readOnly} /></ScreenBoundary>}
+            ? <TermsGate viewer="ENSEIGNANT" account={ONLINE ? (loadMe()?.id ?? 'prof') : 'mme-ranaivo'}><ScreenBoundary key={`b-${profile}-${screen}-${navSeq}-${termId}`} onHome={() => goTo(PROFILES[profile].home)}><Current key={`${profile}-${screen}-${navSeq}-${termId}`} account={account} settings={settings} onChange={setSettings} onReset={() => setSettings(DEFAULT_SETTINGS)} go={goTo} role={profile} site={site} /></ScreenBoundary></TermsGate>
+            : <ScreenBoundary key={`b-${profile}-${screen}-${navSeq}-${termId}`} onHome={() => goTo(PROFILES[profile].home)}><Current key={`${profile}-${screen}-${navSeq}-${termId}`} account={account} settings={settings} onChange={setSettings} onReset={() => setSettings(DEFAULT_SETTINGS)} go={goTo} role={profile} site={site} ambiance={ambiance} readOnly={!!currentItem?.readOnly} /></ScreenBoundary>}
           </ReadOnlyGuard>
           </div>
         </main>

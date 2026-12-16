@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card } from './ui.jsx';
 import { fetchDoc, fetchDocs } from '../online/docs.js';
 import { studentLabel as sn } from '../studentNames.js';
+import { termOfDate } from '../rules/terms.js';
+import { TERM } from '../termState.js';
 
 // « Absents aux évaluations » (Direction et secrétariat, version en ligne) : tous les « ABS » saisis par les
 // professeurs dans leurs carnets, pour organiser les rattrapages et vérifier les justificatifs.
@@ -24,14 +26,14 @@ export default function AbsentAtTests({ embedded = false }) {
   const [rows, setRows] = useState(null); const [err, setErr] = useState(''); const [cls, setCls] = useState('');
   const load = async () => {
     setErr('');
-    try { const [carnets, roster] = await Promise.all([fetchDocs('CARNET'), fetchRoster()]); setRows(absencesAtTests(carnets, roster?.value?.names ?? {})); }
+    try { const [carnets, roster] = await Promise.all([fetchDocs('CARNET'), fetchRoster()]); setRows(absencesAtTests(carnets, roster?.value?.names ?? {}).filter((r) => !r.date || termOfDate(r.date) === TERM.id)); }
     catch (e) { setErr(`Lecture impossible pour l'instant (${e.message}).`); }
   };
   useEffect(() => { load(); }, []);
   const classes = useMemo(() => [...new Set((rows ?? []).map((r) => r.cls))].sort(), [rows]);
   const shown = (rows ?? []).filter((r) => !cls || r.cls === cls);
   const card = (
-    <Card title={`Absents aux évaluations${rows ? ` (${shown.length})` : ''}`} subtitle="Les « ABS » saisis par les professeurs : pour organiser les rattrapages et vérifier les justificatifs. Rien n'est envoyé aux familles."
+    <Card title={`Absents aux évaluations — ${TERM.label}${rows ? ` (${shown.length})` : ''}`} subtitle="Les « ABS » saisis par les professeurs : pour organiser les rattrapages et vérifier les justificatifs. Rien n'est envoyé aux familles."
       action={<div className="flex gap-2">
         <select value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Classe" className="rounded-lg border border-slate-300 px-2 py-1 text-xs"><option value="">Toutes les classes</option>{classes.map((c) => <option key={c}>{c}</option>)}</select>
         <Button variant="secondary" className="!py-1 text-xs" onClick={load}>Actualiser</Button></div>}>

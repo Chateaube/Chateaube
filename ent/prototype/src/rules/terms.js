@@ -24,6 +24,15 @@ export function bulletinTermAt(today) {
   return (done.length ? done[done.length - 1] : TERMS[0]);
 }
 
+/**
+ * Trimestre de travail (écrans de la Direction, vie scolaire…) : celui en cours, jusqu'à 4 jours après le début
+ * de son conseil de classe ; ensuite le suivant (1er trimestre jusqu'au 15 décembre, 2e jusqu'au 3 avril…).
+ */
+export function currentTermAt(today) {
+  const plus4 = (iso) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 4); return d.toISOString().slice(0, 10); };
+  return TERMS.find((t) => !t.councilFrom || today <= plus4(t.councilFrom)) ?? TERMS[TERMS.length - 1];
+}
+
 /** Saisie fermée pour ce professeur ? now : Date ; reopen : { T1: ['ALL' | idDuProfesseur…] } (liste des classes). */
 export function termClosed(termId, now, reopen = {}, teacherId = null) {
   const t = termById(termId);

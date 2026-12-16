@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { termDocKey } from '../termState.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { fetchDoc } from '../online/docs.js';
 import { fetchRoster, servicesFor } from '../online/roster.js';
@@ -39,7 +40,7 @@ export default function BulletinChanges() {
     setErr('');
     try {
       const me = loadMe()?.id;
-      const [corr, roster, carnet] = await Promise.all([fetchDoc('corrections'), fetchRoster(), fetchDoc(carnetKey(me))]);
+      const [corr, roster, carnet] = await Promise.all([fetchDoc(termDocKey('corrections')), fetchRoster(), fetchDoc(carnetKey(me))]);
       setData(bulletinChanges({ me, carnet: carnet?.value, roster: roster?.value, corrections: corr?.value ?? {} }));
     } catch (e) { setErr(`Lecture impossible (${e.message}).`); }
   };

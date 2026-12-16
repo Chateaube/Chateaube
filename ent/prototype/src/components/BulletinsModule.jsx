@@ -1,4 +1,5 @@
 import { fetchRoster } from '../online/roster.js';
+import { termDocKey } from '../termState.js';
 import { termGrades, subjectAverage } from '../termGrades.js';
 import { absenceTotals } from '../rules/absenceCarry.js';
 import { termAbsences } from '../absencesNow.js';
@@ -268,7 +269,7 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
               {CLASSES.map(([c]) => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <BulletinHandover cls={cls} students={bulletins.map((x) => x.student)} settings={settings} role={role} term="T1" />
+          <BulletinHandover cls={cls} students={bulletins.map((x) => x.student)} settings={settings} role={role} term={TERM.id} />
         </>
       )}
       {mode === 'print' && (<>
@@ -333,7 +334,7 @@ function OnlineBulletins(props) {
     Object.keys(r.names ?? {}).forEach((id) => { if (fiches[id]) firsts[id] = teacherLabel(fiches[id]) || firsts[id]; });
     return { ...r, firsts };
   };
-  const load = () => { setErr(''); Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc('corrections'), fetchDocs('CONSEIL').catch(() => [])]).then(([carnets, roster, corr, conseil]) => setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: liveFirsts(roster?.value ?? null), corrections: corr?.value ?? {}, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])) }), (e) => setErr(e.message)); };
+  const load = () => { setErr(''); Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc(termDocKey('corrections')), fetchDocs('CONSEIL').catch(() => [])]).then(([carnets, roster, corr, conseil]) => setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: liveFirsts(roster?.value ?? null), corrections: corr?.value ?? {}, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])) }), (e) => setErr(e.message)); };
   useEffect(load, []);
   if (err) return <Card title="Bulletins"><p className="text-sm text-red-800">Les carnets n'ont pas pu être lus ({err}).</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
   if (!data) return <Card title="Bulletins"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
@@ -342,8 +343,8 @@ function OnlineBulletins(props) {
   if (tana && students.length && !data.roster) return <TanaNotesImport empty onDone={load} />;
   if (!students.length || !data.roster) return <Card title="Bulletins"><p className="text-sm text-slate-700">{!students.length ? 'Aucun élève importé sur cet ordinateur : importez d\'abord le modèle Excel.' : 'Les classes n\'ont pas encore été envoyées aux professeurs (Notes reçues › Envoyer les classes).'}</p></Card>;
   const classes = [...new Set(students.map((s) => s.cls).filter(Boolean))].sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99))
-    .map((c) => [c, () => buildClassBulletins({ cls: c, students: currentStudents(), roster: data.roster, carnets: data.carnets, corrections: data.corrections, absences: termAbsences })]);
-  if (tana) return <div className="space-y-5"><BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} /><TanaNotesImport onDone={load} /></div>;
+    .map((c) => [c, () => buildClassBulletins({ cls: c, students: currentStudents(), roster: data.roster, carnets: data.carnets, corrections: data.corrections, absences: (n) => termAbsences(n), term: TERM.label.replace('trimestre', 'Trimestre') })]);
+  if (tana) return <div className="space-y-5"><BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} />{TERM.id === 'T1' && <TanaNotesImport onDone={load} />}</div>;
   return <BulletinsModuleInner {...props} classes={classes} councilGa={data.ga} />;
 }
 

@@ -1,5 +1,6 @@
 import AbsenceCarryTab from './AbsenceCarryTab.jsx';
 import PeriodSelect from './PeriodSelect.jsx';
+import { TERM } from '../termState.js';
 import { inPeriod } from '../rules/terms.js';
 import AbsenceTicketForm from './AbsenceTicketForm.jsx';
 import { siteName } from '../site.js';
@@ -91,7 +92,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
     logActivity({ who: actor, role, kind: 'JUSTIF', student: r.student, text: `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} du ${r.date} (${r.slot}) annulé${r.kind === 'ABSENCE' ? 'e' : ''} : ${why.trim()}` });
     toast(`${r.kind === 'ABSENCE' ? 'Absence annulée' : 'Retard annulé'} pour ${sn(r.student)}${r.notified ? ' ; elle disparaît aussi chez l\'élève' : ''}.`);
   };
-  const [period, setPeriod] = useState('ALL');
+  const [period, setPeriod] = useState(TERM.id); // trimestre choisi (par défaut celui en cours)
   const [moreFilters, setMoreFilters] = useState(false);
   const pRows = rows.filter((r) => inPeriod(r.date, period));
   const notInformed = pRows.filter((r) => !r.notified);
@@ -247,7 +248,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
   const [draft, setDraft, clearDraft] = useDraft('punition', blank);
   const colles = loadPassport().colles;
   const retenue = draft.measureId === 'RETENUE';
-  const [period, setPeriod] = useState('ALL');
+  const [period, setPeriod] = useState(TERM.id); // trimestre choisi (par défaut celui en cours)
   const errors = [...validateMeasure({ ...draft, authorRole }), ...(retenue && draft.student ? colleErrors({ kind: 'COLLE', hours: draft.hours ?? 1, when: draft.when, student: draft.student, colles }) : [])];
   return (
     <>

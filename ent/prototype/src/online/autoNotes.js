@@ -104,9 +104,9 @@ export async function publishCouncilSummaries(pre = null) {
     const vdc = subjects.find((sub) => /vie de classe/i.test(sub));
     const value = { cls, term: TERM.label, rows: rows.map((r) => ({ name: r.name, general: r.general ?? null, vdc: vdc ? r.avgs[vdc] ?? null : null })) };
     const sig = JSON.stringify(value);
-    if (summarySent[cls] === sig) continue;
+    if (summarySent[`${TERM.id}|${cls}`] === sig) continue;
     saveDoc(councilSummaryKey(cls), 'CONSEIL', null, { ...value, at: new Date().toISOString() }, { delay: 0 });
-    summarySent[cls] = sig; n += 1;
+    summarySent[`${TERM.id}|${cls}`] = sig; n += 1;
   }
   return n;
 }

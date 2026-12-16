@@ -11,7 +11,7 @@ import { loadEngagements, loadCatalogue } from '../engagementsStore.js';
 import { engagementLabels } from '../rules/engagements.js';
 import { loadProfiles, profileKey } from '../profilesStore.js';
 import { MEASURES } from '../rules/discipline.js';
-import { bulletinTermAt } from '../rules/terms.js';
+import { TERM } from '../termState.js';
 import { sheetKind } from '../rules/orientationSheet.js';
 import { loadSheets } from './OrientationSheet.jsx';
 import { summary as orientationSummary } from './CouncilOrientation.jsx';
@@ -57,7 +57,7 @@ const H2 = ({ children }) => <p style={{ margin: '10px 0 4px' }}><span style={pi
 
 /** Vie scolaire du trimestre (absences, retards, punitions, sanctions) : une fonction par livret. */
 function lifeOf() {
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const t = TERM;
   const sanctions = (readStored('ent-s-sanctions') ?? []).filter((m) => !m.cancelled && m.date >= t.start && m.date <= t.stop);
   const objects = (loadObjects() ?? []).filter((o) => o.action !== 'AVERTISSEMENT' && String(o.at ?? '').slice(0, 10) >= t.start && String(o.at ?? '').slice(0, 10) <= t.stop);
   return (name) => {
@@ -102,7 +102,7 @@ function FirstResultsGrid({ cls, rows, printName = (n) => n }) {
 /** Terminale : grille du dernier bac blanc de la classe (notes par épreuve, moyenne sur les coefficients). */
 function BacBlancGrid({ cls, rows, specs = {}, printName = (n) => n }) {
   const data = loadMockExams();
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const t = TERM;
   const s = (data.sessions ?? []).filter((x) => x.cls === cls && isBac(x.kind) && (!x.date || (x.date >= t.start && x.date <= t.stop))).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
   if (!s) return null;
   // spécialités : une colonne par spécialité suivie dans la classe (Math, PC, SVT…) au lieu de « Spé 1 / Spé 2 »
@@ -182,7 +182,7 @@ const LEGEND = 'Pastille rose : moyenne sous 10, baisse d\'un point ou plus, 4 d
 
 /** Page de garde (impression de tous les livrets) : titre et sommaire des classes. */
 export function BookletCover({ termLabel, year = '2026-2027', classes = [] }) {
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const t = TERM;
   const th = { ...headCell, padding: '4px 6px' }; const tc = { ...cell, padding: '4px 6px' };
   return (
     <section style={{ ...PRINT, pageBreakAfter: 'always', minHeight: '265mm', display: 'flex', flexDirection: 'column', color: INK }}>
@@ -239,7 +239,7 @@ export function TeacherAttendance({ termLabel, teachers = [], sessions = COUNCIL
 
 export default function CouncilBooklet({ cls, termLabel, rows, subjects, classAvg, generalStats, entries, decisionOf, gaOf, prev = null, prevLabel = '', bare = false, printName, specs = {} }) {
   const kind = sheetKind(cls); const sheets = kind ? loadSheets() : {};
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const t = TERM;
   const life = lifeOf();
   const gen = rows.map((r) => r.general).filter((v) => v != null);
   const count = (re) => rows.filter((r) => re.test(decisionOf(r) ?? '')).length;
@@ -315,7 +315,7 @@ const shortRole = (d) => d.replace(/^délégué/, 'dél.').replace(/^suppléant/
 /** Note d'une matière : en couleur seulement si elle compte dans la moyenne générale. */
 const SubMark = ({ v, counted = true }) => (v == null ? '' : counted ? <Mark tight v={v} /> : fmtAvg(v));
 export function ClassOnePage({ cls, termLabel, rows, subjects, classAvg, generalStats, decisionOf, entries = [], vdcOf = null, specs = {}, prev = null, printName = (n) => n }) {
-  const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const life = lifeOf(); const t = TERM;
   const td = { ...TD, border: '1px solid #555' };
   const vdc = vdcOf && /^(6e|5e|4e|3e)/.test(cls) ? (n) => { const v = vdcOf(n); return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); } : null;
   const vdcAll = vdc ? rows.map((r) => vdc(r.name)).filter((v) => v != null) : [];
@@ -401,7 +401,7 @@ export function TeacherGrid({ cls, termLabel, rows, subjects, classAvg, generalS
   const ROW = Math.max(Math.ceil(LINES * RFS * 1.25 + 6), Math.min(34, Math.floor(470 / (n + 2))));
   const td = { ...TD, border: '1px solid #555', padding: '2px 4px' };
   const free = { border: 0, background: '#fff' };
-  const life = lifeOf(); const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const life = lifeOf(); const t = TERM;
   // matières notées : celles de la moyenne générale, puis celles hors moyenne (arts plastiques, musique, CHN…) marquées *
   // (vie de classe et parcours d'ouverture : appréciation seulement, pas de colonne)
   // collège : vie de classe (note seule, saisie par la Direction au conseil) en dernière colonne

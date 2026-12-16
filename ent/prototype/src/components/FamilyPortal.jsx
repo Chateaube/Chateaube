@@ -1,5 +1,6 @@
 import OrientationSheet, { loadSheets } from './OrientationSheet.jsx';
 import PeriodSelect from './PeriodSelect.jsx';
+import { TERM } from '../termState.js';
 import { inPeriod } from '../rules/terms.js';
 import { currentStep, sheetKind } from '../rules/orientationSheet.js';
 import FamilyContact from './FamilyContact.jsx';
@@ -422,7 +423,7 @@ function SchoolTab({ child, isParent, acks, setAcks, settings, audience, pending
 function SchoolLife({ child, isParent, acks, setAcks, settings }) {
   const name = fullName(child);
   const [attendance, setAttendance] = useState(loadAttendance);
-  const [period, setPeriod] = useState('ALL');
+  const [period, setPeriod] = useState(TERM.id); // trimestre choisi (par défaut celui en cours)
   const pp = passport(name, { attendance, ...loadPassport() }, { isNew: isNewStudent(name), today: new Date().toISOString().slice(0, 10) });
   const items = [
     ...attendance.filter((a) => a.student === name).map((a) => ({ key: a.id, date: a.date, tone: a.kind === 'ABSENCE' ? 'red' : 'amber', title: a.kind === 'ABSENCE' ? 'Absence' : 'Retard', body: `${a.slot}${a.justified ? ` · justifié : ${a.reason}` : ''}`, absence: a, ack: a.parentAck })),

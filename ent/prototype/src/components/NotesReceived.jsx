@@ -19,7 +19,8 @@ import { askConfirm } from './Dialogs.jsx';
 import { CASH_ACCOUNTS } from './CollectPayment.jsx';
 import { termCarnets } from '../termView.js';
 import { NOUVEAU } from '../essai.js';
-import { TERMS, carnetForTerm, bulletinTermAt } from '../rules/terms.js';
+import { TERMS, carnetForTerm } from '../rules/terms.js';
+import { TERM } from '../termState.js';
 import { gradebookTodo } from '../rules/teacherTodo.js';
 import { minEvaluationsFor } from '../rules/grading.js';
 import TeacherPortal from './TeacherPortal.jsx';
@@ -285,7 +286,7 @@ export default function NotesReceived({ settings, go }) {
 
 /** Ce qui manque, tous professeurs confondus (trimestre des bulletins) : seulement les classes incomplètes. */
 function MissingWork({ rows, settings, open }) {
-  const t = bulletinTermAt(new Date().toISOString().slice(0, 10));
+  const t = TERM;
   const minFor = (sv) => minEvaluationsFor(sv, settings?.grading?.minEvaluations, t.id);
   const list = rows.filter((r) => r.services.length).map((r) => ({ r, todo: gradebookTodo(r.services, carnetForTerm(r.carnet, t.id), minFor) }));
   const late = list.filter((x) => x.todo.length);
@@ -319,7 +320,7 @@ function MissingWork({ rows, settings, open }) {
 function TermClosing({ roster, teachers, busy, onChange }) {
   const [pick, setPick] = useState('');
   const now = new Date();
-  const list = TERMS.filter((t) => t.closeAt && t.start <= new Date().toISOString().slice(0, 10));
+  const list = TERMS.filter((t) => t.closeAt && t.id === TERM.id); // trimestre choisi en haut de l'écran
   if (!list.length) return null;
   return (
     <Card title="Fermeture de la saisie des notes" subtitle="À la date de fermeture, les professeurs ne peuvent plus modifier le trimestre (consultation seulement). Vous pouvez rouvrir pour un professeur qui le demande.">
@@ -332,7 +333,7 @@ function TermClosing({ roster, teachers, busy, onChange }) {
             <p><strong>{t.label}</strong> : arrêt des notes le {t.stopText} · saisie {closed ? 'fermée depuis' : 'fermée automatiquement le'} {t.closeText}.</p>
             {open.includes('ALL') ? <p className="text-emerald-800">Rouverte pour tous les professeurs.</p>
               : names.length > 0 && <p className="text-emerald-800">Rouverte pour : {names.join(', ')}.</p>}
-            <div className="flex flex-wrap items-center gap-2">
+            {closed && <div className="flex flex-wrap items-center gap-2">
               <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Professeur" className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
                 <option value="">Choisir un professeur…</option>
                 {teachers.filter((x) => !open.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -340,7 +341,7 @@ function TermClosing({ roster, teachers, busy, onChange }) {
               <Button variant="secondary" disabled={busy || !pick} onClick={() => { const n = teachers.find((x) => x.id === pick)?.name; onChange(t.id, [...open, pick], `${t.label} rouvert pour ${n}.`); setPick(''); }}>Rouvrir pour ce professeur</Button>
               {!open.includes('ALL') && <Button variant="secondary" disabled={busy} onClick={() => onChange(t.id, ['ALL'], `${t.label} rouvert pour tous.`)}>Rouvrir pour tous</Button>}
               {open.length > 0 && <Button variant="ghost" disabled={busy} onClick={() => onChange(t.id, [], `${t.label} refermé pour tous.`)}>Refermer pour tous</Button>}
-            </div>
+            </div>}
           </div>
         );
       })}
