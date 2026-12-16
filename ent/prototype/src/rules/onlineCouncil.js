@@ -3,7 +3,7 @@ import { subjectForClass } from './timetableImport.js';
 // Grille du conseil de classe à partir des carnets en ligne des professeurs (Direction et secrétariat) :
 // moyennes par matière (ES : une seule colonne, 50/50), moyenne générale (grille seulement, jamais sur le
 // bulletin), avis des enseignants, état des saisies (nombre de notes, validation) et proposition de décision.
-import { studentAverage, generalAverage, classStats, councilProposal, minEvaluationsFor, inGeneral } from './grading.js';
+import { studentAverage, generalAverage, classStats, councilSuggestion, minEvaluationsFor, inGeneral } from './grading.js';
 import { combineTeachers, orderSubjects } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { commonAverage } from './onlineBulletins.js';
@@ -55,7 +55,7 @@ export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjec
       if (parts.length > 1 && parts.some((p) => p.service.common)) avgs[sub] = commonAverage(parts, name); // classe commune
     });
     const general = generalAverage(subjects.map((sub) => ({ inAverage: inGeneral(sub), coef: 1, avg: avgs[sub] })));
-    return { name, avgs, general, flags, proposal: councilProposal(general, flags.filter((f) => f.flag).map((f) => f.flag)) };
+    return { name, avgs, general, flags, proposal: councilSuggestion({ general, subjects: subjects.map((sub) => ({ label: sub, avg: avgs[sub] })), flags }).id };
   });
   const classAvg = Object.fromEntries(subjects.map((sub) => [sub, classStats(rows.map((r) => r.avgs[sub]).filter((v) => v != null))]));
   const generalStats = classStats(rows.map((r) => r.general).filter((v) => v != null));

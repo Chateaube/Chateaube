@@ -1,5 +1,5 @@
 import { termGrades, subjectAverage } from '../termGrades.js';
-import MentionPicker from './MentionPicker.jsx';
+import MentionPicker, { MentionCell } from './MentionPicker.jsx';
 import React, { useMemo, useState } from 'react';
 import { loadCouncilFeedback } from '../studentInitiativesStore.js';
 import { saveFile } from '../download.js';
@@ -15,7 +15,7 @@ import { RulePanel } from './gradeUi.jsx';
 import { TERM, EVALUATIONS, GRADES, CLASS_SUBJECTS, OTHER_AVERAGES, OTHER_FLAGS, COUNCIL_FLAGS, ABSENCES } from '../data/grades.js';
 
 import { CLASS_LIST } from '../data/people.js';
-import { studentAverage, generalAverage, classStats, councilProposal, COUNCIL_DECISIONS, fmtAvg, councilCsv } from '../rules/grading.js';
+import { studentAverage, generalAverage, classStats, councilSuggestion, COUNCIL_DECISIONS, fmtAvg, councilCsv } from '../rules/grading.js';
 import { decisionText, checkAppreciation, autoFix } from '../rules/appreciation.js';
 import { usePersistent } from '../persist.js';
 import { studentLabel as sn } from '../studentNames.js';
@@ -72,7 +72,8 @@ export default function CouncilGrid({ settings, role, go }) {
       ...(name === 'RAJAONARIVELO Tsiry' ? [{ subject: 'Management', flag: 'BAVARD' }] : []),
     ];
     const general = generalAverage(subjects);
-    return { name, subjects, general, flags, abs: ABSENCES[name], proposal: councilProposal(general, flags.map((f) => f.flag)) };
+    const suggestion = councilSuggestion({ general, subjects: subjects.map((s) => ({ label: s.label, avg: s.avg })), flags });
+    return { name, subjects, general, flags, abs: ABSENCES[name], proposal: suggestion.id, suggestion };
   }), [excluded]);
 
   const ranked = [...rows].sort((a, b) => (b.general ?? 0) - (a.general ?? 0));
@@ -95,7 +96,7 @@ export default function CouncilGrid({ settings, role, go }) {
     { label: 'Retards', value: (r) => ABSENCES[r.name]?.late ?? 0 },
     { label: 'Avis des enseignants', small: true, wide: true, value: (r) => flagText(rows.find((x) => x.name === r.name)) },
   ];
-  const decisionCol = { label: 'Décision', wide: true, value: (r) => DECISION[decisions[r.name] ?? rows.find((x) => x.name === r.name).proposal]?.label.replace('—', '').trim() ?? '' };
+  const decisionCol = { label: 'Décision', wide: true, value: (r) => DECISION[decisions[r.name]]?.label.replace('—', '').trim() ?? '' };
   // choix avant impression : matières, absences, avis (la décision n'est jamais imprimée : prise pendant le conseil)
   const [hiddenSubjects, setHiddenSubjects] = useState([]);
   const [printAbs, setPrintAbs] = useState(true);
@@ -159,7 +160,6 @@ export default function CouncilGrid({ settings, role, go }) {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const decision = decisions[r.name] ?? r.proposal;
                 const grouped = Object.entries(r.flags.reduce((acc, f) => ({ ...acc, [f.flag]: (acc[f.flag] ?? 0) + 1 }), {}));
                 return (
                   <React.Fragment key={r.name}>
@@ -179,8 +179,7 @@ export default function CouncilGrid({ settings, role, go }) {
                         </div>
                       </td>
                       <td className="px-3 py-1.5 text-xs">
-                        <span className={decisions[r.name] === undefined ? 'text-slate-600' : 'font-medium text-slate-900'}>{DECISION[decision]?.label ?? '—'}</span>
-                        {decisions[r.name] === undefined && r.proposal && <span className="block text-[10px] text-navy-500">proposition — à saisir avec l'appréciation</span>}
+                        <MentionCell decided={ga[r.name]?.decision} suggestion={r.suggestion} canEdit={canWriteGeneral && ['DIRECTION', 'BUREAU'].includes(role)} onPick={(id) => act(() => setGa({ ...ga, [r.name]: saveDecision(ga[r.name], id, role) }))} />
                       </td>
                       <td className="px-2 text-center">
                         <button onClick={() => setCurrent(r.name)} disabled={!canWriteGeneral} title={canWriteGeneral ? 'Rédiger l\'appréciation générale' : 'Rédigée par la Direction'}>
@@ -250,12 +249,12 @@ export default function CouncilGrid({ settings, role, go }) {
             const r = rows.find((x) => x.name === current);
             return (
               <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                Moyenne générale {fmtAvg(r.general)} · {DECISION[decisions[r.name] ?? r.proposal]?.label} · {r.flags.length ? flagText(r) : 'aucun avis particulier'}
+                Moyenne générale {fmtAvg(r.general)} · {ga[r.name]?.decision === undefined ? 'mention pas encore choisie' : DECISION[ga[r.name].decision]?.label.replace('—', 'aucune mention')} · {r.flags.length ? flagText(r) : 'aucun avis particulier'}
               </p>
             );
           })()}
           {(() => { const r = rows.find((x) => x.name === current); return (
-            <MentionPicker value={ga[current]?.decision} proposal={r?.proposal} average={r?.general} onPick={(id) => act(() => setGa({ ...ga, [current]: saveDecision(ga[current], id, role) }))} />
+            <MentionPicker value={ga[current]?.decision} suggestion={r?.suggestion} average={r?.general} onPick={(id) => act(() => setGa({ ...ga, [current]: saveDecision(ga[current], id, role) }))} />
           ); })()}
           {ga[current]?.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[ga[current].status][0]}>{GA_STATUS[ga[current].status][1]}</Badge>{ga[current].note && <span className="ml-2 text-red-700">Remarque de la Direction : {ga[current].note}</span>}</p>}
           <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => setGa({ ...ga, [current]: saveText(ga[current], e.target.value, role) })}

@@ -19,12 +19,14 @@ export function saveText(entry, text, role) {
 }
 /**
  * Décision du conseil (encouragements, avertissement…) : saisie avec l'appréciation générale, validée avec
- * elle par la Direction ; même règle qu'un changement de texte.
+ * elle par la Direction.
  */
 export function saveDecision(entry, decision, role) {
   if (!['DIRECTION', 'BUREAU'].includes(role)) throw new Error('Réservé à la Direction et au secrétariat.');
-  const keep = role === 'DIRECTION' && entry?.status === 'A_VALIDER';
-  return { ...entry, decision, status: keep ? 'A_VALIDER' : 'BROUILLON', note: entry?.note ?? '' };
+  // la Direction qui choisit la mention ne remet pas en cause l'appréciation déjà validée ; venant du secrétariat,
+  // elle repasse en brouillon pour être revue par la Direction
+  const keep = role === 'DIRECTION' && ['A_VALIDER', 'VALIDEE'].includes(entry?.status);
+  return { ...entry, decision, status: keep ? entry.status : 'BROUILLON', note: entry?.note ?? '' };
 }
 /** Le secrétariat ou la CPE envoie à la Direction. */
 export function submit(entry, role) {

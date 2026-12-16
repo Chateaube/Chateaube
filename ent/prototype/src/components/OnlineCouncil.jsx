@@ -1,5 +1,5 @@
 import { fetchRoster, shortName, servicesFor } from '../online/roster.js';
-import MentionPicker from './MentionPicker.jsx';
+import MentionPicker, { MentionCell } from './MentionPicker.jsx';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
@@ -7,7 +7,7 @@ import { RulePanel } from './gradeUi.jsx';
 import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
 import { activeSite } from '../site.js';
 import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
-import { COUNCIL_DECISIONS, fmtAvg } from '../rules/grading.js';
+import { COUNCIL_DECISIONS, fmtAvg, councilSuggestion } from '../rules/grading.js';
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
 import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack, gaSheetRows, gaCorrections } from '../rules/generalAppreciation.js';
 import { readXlsx, sheetRows } from '../xlsxRead.js';
@@ -66,6 +66,8 @@ export default function OnlineCouncil({ settings, role, go }) {
   const { rows, subjects, entries, classAvg, generalStats } = council;
   const prevCouncil = data.prevCarnets ? buildCouncil({ cls, roster: data.roster, carnets: data.prevCarnets, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder }) : null;
   const prev = prevCouncil ? Object.fromEntries(prevCouncil.rows.map((r) => [r.name, r])) : null;
+  // mention suggérée : chaque matière, avis des professeurs, progrès depuis le trimestre précédent (jamais appliquée d'office)
+  const suggestionOf = (r) => councilSuggestion({ general: r.general, subjects: subjects.map((s) => ({ label: s, avg: r.avgs[s] })), flags: r.flags, prevGeneral: prev?.[r.name]?.general });
   const prevLabel = data.prevId ? TERMS.find((t) => t.id === data.prevId)?.label : '';
   // grille imprimée : initiale du nom + prénom d'usage (« R. Aina ») ; deux élèves qui s'écriraient pareil
   // gardent leur nom complet pour ne pas les confondre
@@ -80,7 +82,8 @@ export default function OnlineCouncil({ settings, role, go }) {
     saveDoc(key, 'CONSEIL', null, { ...entry, cls, student: n });
   };
   const act = (fn) => { try { setGaError(''); fn(); } catch (e) { setGaError(e.message); } };
-  const decisionOf = (r) => gaOf(r.name).decision ?? r.proposal;
+  const decisionOf = (r) => gaOf(r.name).decision; // seulement la mention choisie, jamais la suggestion
+  const canDecide = ['DIRECTION', 'BUREAU'].includes(role);
   const pending = entries.filter((e) => !e.validated);
   const written = rows.filter((r) => gaOf(r.name).status === 'VALIDEE').length;
   const toValidate = rows.filter((r) => gaOf(r.name).status === 'A_VALIDER').map((r) => r.name);
@@ -190,8 +193,7 @@ export default function OnlineCouncil({ settings, role, go }) {
                         {r.flags.some((f) => f.note) && <Badge>remarque</Badge>}
                       </div></td>
                       <td className="px-3 py-1.5 text-xs">
-                        <span className={g.decision === undefined ? 'text-slate-600' : 'font-medium text-slate-900'}>{DECISION[decisionOf(r)]?.label ?? '—'}</span>
-                        {g.decision === undefined && r.proposal && <span className="block text-[10px] text-navy-500">proposition</span>}
+                        <MentionCell decided={g.decision} suggestion={suggestionOf(r)} canEdit={canDecide} onPick={(id) => act(() => setGa(r.name, saveDecision(g, id, role)))} />
                       </td>
                       <td className="px-2 text-center"><button type="button" onClick={() => setCurrent(r.name)} title="Rédiger l'appréciation générale">
                         {g.status ? <Badge tone={GA_STATUS[g.status][0]}>{GA_STATUS[g.status][1]}</Badge> : <Badge>à rédiger</Badge>}
@@ -232,9 +234,9 @@ export default function OnlineCouncil({ settings, role, go }) {
             )}
             <StudentSelect students={rows.map((r) => r.name)} value={name} onChange={setCurrent} suffix={(n) => (gaOf(n).status ? `  · ${GA_STATUS[gaOf(n).status][1]}` : '')} />
             <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              Moyenne générale {fmtAvg(row.general)} · {DECISION[decisionOf(row)]?.label} · {row.flags.length ? row.flags.map(flagLine).join(' / ') : 'aucun avis particulier'}
+              Moyenne générale {fmtAvg(row.general)} · {entry.decision === undefined ? 'mention pas encore choisie' : DECISION[entry.decision]?.label.replace('—', 'aucune mention')} · {row.flags.length ? row.flags.map(flagLine).join(' / ') : 'aucun avis particulier'}
             </p>
-            <MentionPicker value={entry.decision} proposal={row.proposal} average={row.general} onPick={(id) => act(() => setGa(name, saveDecision(entry, id, role)))} />
+            <MentionPicker value={entry.decision} suggestion={suggestionOf(row)} average={row.general} onPick={(id) => act(() => setGa(name, saveDecision(entry, id, role)))} />
             {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.by && <span className="ml-2 text-slate-500">tapée par {{ DIRECTION: 'la Direction', BUREAU: 'le secrétariat', VIE_SCOLAIRE: 'la CPE' }[entry.by] ?? entry.by}</span>}{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
             <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => act(() => setGa(name, saveText(entry, e.target.value, role)))}
               aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
@@ -260,7 +262,7 @@ export default function OnlineCouncil({ settings, role, go }) {
 
       {sheetKind(cls) && <CouncilOrientation cls={cls} role={role} />}
 
-      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={decisionOf} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} printName={printName} specs={specs} />
+      <CouncilBooklet cls={cls} termLabel={TERM.label} rows={rows} subjects={subjects} classAvg={classAvg} generalStats={generalStats} entries={entries} decisionOf={(r) => gaOf(r.name).decision ?? suggestionOf(r).id} gaOf={gaOf} flagLine={flagLine} prev={prev} prevLabel={prevLabel} printName={printName} specs={specs} />
       {printAll && (() => {
         const opts = { roster: data.roster, defaultMin: settings?.grading?.minEvaluations ?? 4, subjectOrder: settings?.bulletin?.subjectOrder };
         const all = rosterClasses(data.roster).map((c) => {

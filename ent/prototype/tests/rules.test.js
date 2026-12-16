@@ -3340,10 +3340,21 @@ test('justification : 24 h en jours de classe (week-ends et vacances sautés)', 
   assert.equal(justifyDeadline({ date: '2026-12-18' }, settings), '2027-01-04T07:00'); // veille des vacances → rentrée
 });
 
-test('conseil : mention suggérée selon la moyenne (16, 14, 12)', async () => {
-  const { councilProposal } = await import('../src/rules/grading.js');
-  assert.equal(councilProposal(16.5, []), 'FELICITATIONS');
-  assert.equal(councilProposal(14.2, []), 'COMPLIMENTS');
-  assert.equal(councilProposal(12, []), 'ENCOURAGEMENTS');
-  assert.equal(councilProposal(11.9, []), '');
+test('conseil : mention suggérée selon chaque matière, les avis et les progrès, pas la seule moyenne', async () => {
+  const { councilSuggestion } = await import('../src/rules/grading.js');
+  const subj = (...avgs) => avgs.map((avg, i) => ({ label: `Matière ${i + 1}`, avg }));
+  assert.equal(councilSuggestion({ general: 16.5, subjects: subj(17, 15, 13) }).id, 'FELICITATIONS');
+  // 16 de moyenne mais 11 dans une matière : compliments, pas félicitations
+  assert.equal(councilSuggestion({ general: 16.2, subjects: subj(19, 18, 11) }).id, 'COMPLIMENTS');
+  // la règle essentielle : 15 de moyenne avec 5 dans une matière, pas de compliments
+  const s = councilSuggestion({ general: 15, subjects: subj(18, 17, 5) });
+  assert.equal(s.id, '');
+  assert.match(s.why, /pas de compliments : 5,00 en Matière 3/);
+  // bavardages signalés : pas de félicitations, compliments seulement si travail régulier
+  assert.equal(councilSuggestion({ general: 16.5, subjects: subj(17, 16), flags: [{ flag: 'BAVARD' }] }).id, 'COMPLIMENTS');
+  assert.equal(councilSuggestion({ general: 14.5, subjects: subj(15, 14), flags: [{ flag: 'MANQUE_TRAVAIL' }] }).id, '');
+  // encouragements : efforts ou progrès, même avec des résultats fragiles ; jamais pour la seule moyenne
+  assert.equal(councilSuggestion({ general: 12.5, subjects: subj(13, 12) }).id, '');
+  assert.equal(councilSuggestion({ general: 9.5, subjects: subj(9, 10), flags: [{ flag: 'ENCOURAGEMENTS' }] }).id, 'ENCOURAGEMENTS');
+  assert.equal(councilSuggestion({ general: 10.5, subjects: subj(10, 11), prevGeneral: 9 }).id, 'ENCOURAGEMENTS');
 });

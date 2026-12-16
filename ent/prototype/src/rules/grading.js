@@ -114,23 +114,60 @@ export const COUNCIL_DECISIONS = [
   { id: 'AVERT_TRAVAIL_COMPORTEMENT', label: 'Avertissement travail et conduite', tone: 'red' },
 ];
 
-/**
- * Proposition à partir de la moyenne générale et des avis des enseignants.
- * Moyenne : félicitations dès 16, compliments dès 14, encouragements dès 12.
- * Un avertissement est proposé dès que `warnFrom` matières le signalent.
- */
-export function councilProposal(avg, flagIds, { felicitations = 16, compliments = 14, encouragements = 12, warnFrom = 2 } = {}) {
-  const count = (id) => flagIds.filter((f) => f === id).length;
-  const work = count('AVERT_TRAVAIL') + count('MANQUE_TRAVAIL') >= warnFrom;
-  const behaviour = count('AVERT_COMPORTEMENT') + count('BAVARD') >= warnFrom;
-  if (work && behaviour) return 'AVERT_TRAVAIL_COMPORTEMENT';
-  if (work) return 'AVERT_TRAVAIL';
-  if (behaviour) return 'AVERT_COMPORTEMENT';
-  if (avg === null) return '';
-  if (avg >= felicitations) return 'FELICITATIONS';
-  if (avg >= compliments) return 'COMPLIMENTS';
-  if (avg >= encouragements || count('ENCOURAGEMENTS') > 0 || count('EXEMPLAIRE') > 0) return 'ENCOURAGEMENTS';
-  return '';
+/* ---------- Mention suggérée au conseil ----------
+ * Jamais d'après la seule moyenne générale : on regarde aussi chaque matière, les avis des professeurs
+ * (sérieux, comportement, efforts) et les progrès. La suggestion est seulement écrite à côté : la Direction
+ * l'ajoute ou la refuse.
+ * - Félicitations : moyenne ≥ 16, aucune matière sous 12, aucun avis négatif (attitude sérieuse partout).
+ * - Compliments : moyenne ≥ 14, aucune matière sous 10 (pas de faiblesse importante), pas de manque de travail
+ *   ni d'avertissement, au plus un « bavardages ».
+ * - Encouragements : efforts ou volonté signalés par un professeur (« encouragements », « exemplaire »), ou
+ *   progrès d'au moins 1 point sur le trimestre précédent ; même si les résultats restent fragiles.
+ * - Avertissement : dès que 2 matières le signalent (passe avant tout). */
+export const NEGATIVE_FLAGS = ['BAVARD', 'MANQUE_TRAVAIL', 'AVERT_TRAVAIL', 'AVERT_COMPORTEMENT'];
+const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+const fr = (v) => Number(v).toFixed(2).replace('.', ',');
+
+/** subjects : [{ label, avg }] ; flags : [{ subject, flag }] ; prevGeneral : moyenne du trimestre précédent. */
+export function councilSuggestion({ general, subjects = [], flags = [], prevGeneral = null }, { felicitations = 16, compliments = 14, warnFrom = 2 } = {}) {
+  const ids = flags.map((f) => f.flag).filter(Boolean);
+  const count = (id) => ids.filter((f) => f === id).length;
+  const work = count('AVERT_TRAVAIL') + count('MANQUE_TRAVAIL');
+  const behaviour = count('AVERT_COMPORTEMENT') + count('BAVARD');
+  if (work >= warnFrom && behaviour >= warnFrom) return { id: 'AVERT_TRAVAIL_COMPORTEMENT', why: `${work} avis sur le travail et ${behaviour} sur la conduite` };
+  if (work >= warnFrom) return { id: 'AVERT_TRAVAIL', why: `${work} matières signalent un manque de travail` };
+  if (behaviour >= warnFrom) return { id: 'AVERT_COMPORTEMENT', why: `${behaviour} matières signalent la conduite` };
+  const avg = num(general);
+  if (avg === null) return { id: '', why: 'pas de moyenne' };
+  const marks = subjects.map((x) => ({ label: x.label, avg: num(x.avg) })).filter((x) => x.avg !== null);
+  const weakest = marks.reduce((m, x) => (m === null || x.avg < m.avg ? x : m), null);
+  const below = (t) => marks.filter((x) => x.avg < t);
+  const weakText = (t) => below(t).map((x) => `${fr(x.avg)} en ${x.label}`).join(', ');
+  const neg = ids.filter((f) => NEGATIVE_FLAGS.includes(f));
+  const blocked = [];
+  if (avg >= felicitations) {
+    if (!below(12).length && !neg.length) return { id: 'FELICITATIONS', why: `moyenne ${fr(avg)}, aucune matière sous 12, attitude sérieuse` };
+    blocked.push(`pas de félicitations : ${below(12).length ? weakText(12) : 'avis négatif d\'un professeur'}`);
+  }
+  if (avg >= compliments) {
+    const serious = !work && count('AVERT_COMPORTEMENT') === 0 && count('BAVARD') <= 1;
+    if (!below(10).length && serious) return { id: 'COMPLIMENTS', why: [...blocked, `moyenne ${fr(avg)}, aucune matière sous 10`].join(' ; ') };
+    blocked.push(`pas de compliments : ${below(10).length ? weakText(10) : 'avis négatif sur le travail ou la conduite'}`);
+  }
+  const efforts = count('ENCOURAGEMENTS') + count('EXEMPLAIRE');
+  const prev = num(prevGeneral);
+  const progress = prev === null ? null : avg - prev;
+  const noWarning = !count('AVERT_TRAVAIL') && !count('AVERT_COMPORTEMENT');
+  if (noWarning && (efforts > 0 || (progress !== null && progress >= 1))) {
+    const reasons = [efforts ? `efforts signalés par ${efforts} professeur${efforts > 1 ? 's' : ''}` : '', progress !== null && progress >= 1 ? `progrès de +${fr(progress)} point${progress >= 2 ? 's' : ''}` : ''].filter(Boolean);
+    return { id: 'ENCOURAGEMENTS', why: [...blocked, ...reasons].join(' ; ') };
+  }
+  return { id: '', why: blocked.join(' ; ') || (weakest && weakest.avg < 8 ? `${fr(weakest.avg)} en ${weakest.label}` : 'résultats sans distinction particulière') };
+}
+
+/** Compatibilité : la mention suggérée seule (moyenne et avis, sans le détail des matières). */
+export function councilProposal(avg, flagIds, opts) {
+  return councilSuggestion({ general: avg, flags: flagIds.map((flag) => ({ flag })) }, opts).id;
 }
 
 /**
