@@ -15,7 +15,7 @@ import { saveFile } from '../download.js';
 // professeur n'est pas modifié, le bulletin prend la version corrigée. Aller-retour Excel possible, pour une classe ou
 // pour toutes (une feuille par classe), compétences du bulletin comprises (une ligne par matière, une compétence par ligne).
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
-import { correctionKey, finalText, compCorrectionKey, finalComps } from '../rules/onlineBulletins.js';
+import { correctionKey, finalText, compCorrectionKey, finalComps, sameText, sameList } from '../rules/onlineBulletins.js';
 import { termCarnets } from '../termView.js';
 import { isRealChange } from '../rules/textChange.js';
 
@@ -42,12 +42,12 @@ export default function AppreciationsReview() {
     // compétences du bulletin : une ligne par classe × matière (celles du professeur, corrigées le cas échéant)
     const comps = services.filter(({ tid, s }) => (data.carnets[tid]?.myComps?.[s.id] ?? []).length).map(({ tid, s }) => {
       const list = data.carnets[tid].myComps[s.id]; const key = compCorrectionKey(tid, s.id); const corr = data.corrections[key];
-      return { key, comp: true, tid, sid: s.id, student: '', subject: s.subject, teacher: data.roster.names?.[tid] ?? '', list, original: list.join('\n'), corr, stale: corr && JSON.stringify(corr.original ?? []) !== JSON.stringify(list) };
+      return { key, comp: true, tid, sid: s.id, student: '', subject: s.subject, teacher: data.roster.names?.[tid] ?? '', list, original: list.join('\n'), corr, stale: corr && !sameList(corr.original, list) };
     }).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));
     const apps = services.filter(({ s }) => !s.noAppreciation).flatMap(({ tid, s }) => s.students.map((st) => {
       const original = data.carnets[tid]?.comments?.[`${s.id}:${st}`]?.text ?? '';
       const key = correctionKey(tid, s.id, st); const corr = data.corrections[key];
-      return { key, tid, sid: s.id, student: st, subject: s.subject, teacher: data.roster.names?.[tid] ?? '', original, corr, stale: corr && (corr.original ?? '') !== original };
+      return { key, tid, sid: s.id, student: st, subject: s.subject, teacher: data.roster.names?.[tid] ?? '', original, corr, stale: corr && !sameText(corr.original, original) };
     })).sort((a, b) => a.student.localeCompare(b.student, 'fr') || a.subject.localeCompare(b.subject, 'fr'));
     return [...comps, ...apps];
   };

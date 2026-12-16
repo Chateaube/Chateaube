@@ -28,7 +28,10 @@ const textOf = (c) => (c?.validated || c?.text ? (c.text ?? '').trim() : '');
 export const correctionKey = (tid, sid, student) => `${tid}|${sid}:${student}`;
 /** Compétences d'une classe × matière corrigées par la Direction (relecture) : clé dans le document « corrections ». */
 export const compCorrectionKey = (tid, sid) => `comp|${tid}|${sid}`;
-const sameList = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+// comparaison sans tenir compte des espaces (fin de ligne, double espace, retour à la ligne des fiches Excel) :
+// sinon une correction de la Direction serait écartée pour un simple espace
+export const sameText = (a, b) => String(a ?? '').replace(/\s+/g, ' ').trim() === String(b ?? '').replace(/\s+/g, ' ').trim();
+export const sameList = (a, b) => { const x = (a ?? []).filter((t) => String(t).trim()); const y = (b ?? []).filter((t) => String(t).trim()); return x.length === y.length && x.every((t, i) => sameText(t, y[i])); };
 /** Compétences retenues pour le bulletin : la version corrigée si elle porte sur la liste actuelle du professeur. */
 export function finalComps(original, correction) {
   if (correction && sameList(correction.original, original)) return correction.text ?? [];
@@ -36,7 +39,7 @@ export function finalComps(original, correction) {
 }
 /** Texte retenu pour le bulletin : la correction de la Direction si elle porte sur le texte actuel du professeur. */
 export function finalText(original, correction) {
-  if (correction && (correction.original ?? '') === (original ?? '')) return correction.text;
+  if (correction && sameText(correction.original, original)) return correction.text;
   return original ?? '';
 }
 

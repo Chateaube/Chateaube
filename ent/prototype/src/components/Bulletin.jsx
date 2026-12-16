@@ -15,7 +15,7 @@ export function BulletinSheet({ b }) {
     <div className="bulletin mx-auto w-full max-w-[1000px] break-after-page bg-white p-8 text-[9pt] leading-[1.2] text-black shadow-soft print:max-w-none print:p-0 print:shadow-none"
       style={{ fontFamily: "Calibri, Carlito, 'Segoe UI', sans-serif" }}>
       {/* Calibri : élève 11 pt gras ; trimestre, année, naissance, classe 10 pt ; matières 9 pt gras ; moyennes 9 pt gras ;
-          professeurs 8,5 pt ; compétences 8,5 pt ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 10 pt gras.
+          professeurs 8,5 pt ; compétences 8,5 pt ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 9,5 pt gras.
           Le nom de l'établissement est dans le logo. */}
       <div className="flex items-start justify-between gap-6">
         <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[88px] w-auto shrink-0" />
@@ -69,7 +69,7 @@ export function BulletinSheet({ b }) {
       <div className="mt-3 w-[62%] border border-black p-2">
         <p className="font-bold">Appréciation Générale :</p>
         <p className="min-h-[36px] text-[9.5pt]">{b.generalAppreciation}</p>
-        {b.mention && <p className="mt-1 text-[10pt] font-bold">{b.mention}</p>}
+        {b.mention && <p className="mt-1 text-[9.5pt] font-bold">{b.mention}</p>}
       </div>
       {/* à l'impression, cette mention est imprimée dans la marge du bas de chaque page (bulletinPage) : elle ne prend
           aucune place au bulletin. À l'écran, elle figure comme pied de page ; elle n'est pas comptée dans la mesure des pages. */}

@@ -3358,3 +3358,11 @@ test('conseil : mention suggérée selon chaque matière, les avis et les progr�
   assert.equal(councilSuggestion({ general: 9.5, subjects: subj(9, 10), flags: [{ flag: 'ENCOURAGEMENTS' }] }).id, 'ENCOURAGEMENTS');
   assert.equal(councilSuggestion({ general: 10.5, subjects: subj(10, 11), prevGeneral: 9 }).id, 'ENCOURAGEMENTS');
 });
+
+test('bulletin : la correction de la Direction reste prise malgré un espace de plus dans le texte du professeur', async () => {
+  const { finalText, finalComps } = await import('../src/rules/onlineBulletins.js');
+  assert.equal(finalText('Bon trimestre. ', { original: 'Bon trimestre.', text: 'Très bon trimestre.' }), 'Très bon trimestre.');
+  assert.equal(finalText('Bon  trimestre.\n', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Corrigé.');
+  assert.equal(finalText('Autre texte.', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Autre texte.'); // le professeur a réécrit
+  assert.deepEqual(finalComps(['Courir ', 'Nager'], { original: ['Courir', 'Nager'], text: ['Courir vite'] }), ['Courir vite']);
+});
