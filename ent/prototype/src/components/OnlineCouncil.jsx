@@ -1,4 +1,5 @@
 import { fetchRoster, shortName, servicesFor } from '../online/roster.js';
+import MentionPicker from './MentionPicker.jsx';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
@@ -233,24 +234,7 @@ export default function OnlineCouncil({ settings, role, go }) {
             <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
               Moyenne générale {fmtAvg(row.general)} · {DECISION[decisionOf(row)]?.label} · {row.flags.length ? row.flags.map(flagLine).join(' / ') : 'aucun avis particulier'}
             </p>
-            {/* mention du conseil : à cocher ; la suggestion vient de la moyenne (et des avis des professeurs). Seule une mention
-                cochée figure sur le bulletin. */}
-            <fieldset className="mt-3">
-              <legend className="text-xs font-medium text-slate-600">Mention du conseil (imprimée sur le bulletin)
-                {row.proposal && <span className="ml-1 font-normal text-navy-700">· suggestion : {DECISION[row.proposal]?.label} (moyenne {fmtAvg(row.general)})</span>}</legend>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {[...COUNCIL_DECISIONS.filter((d) => d.id), { id: '', label: 'Aucune' }].map((d) => {
-                  const on = entry.decision === d.id || (d.id === '' && entry.decision === '');
-                  return (
-                    <button key={d.id || 'aucune'} type="button" role="checkbox" aria-checked={on} onClick={() => act(() => setGa(name, saveDecision(entry, on ? undefined : d.id, role)))}
-                      className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ${on ? (d.tone === 'red' ? 'bg-red-700 text-white ring-red-700' : 'bg-navy-700 text-white ring-navy-700') : d.id && d.id === row.proposal ? 'bg-navy-50 text-navy-900 ring-navy-400' : 'bg-white text-slate-700 ring-slate-300'}`}>
-                      {on ? '☑' : '☐'} {d.label}{!on && d.id && d.id === row.proposal ? ' · suggérée' : ''}
-                    </button>
-                  );
-                })}
-              </div>
-              {entry.decision === undefined && <p className="mt-1 text-[11px] text-slate-500">Rien de coché : pas de mention sur le bulletin.</p>}
-            </fieldset>
+            <MentionPicker value={entry.decision} proposal={row.proposal} average={row.general} onPick={(id) => act(() => setGa(name, saveDecision(entry, id, role)))} />
             {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.by && <span className="ml-2 text-slate-500">tapée par {{ DIRECTION: 'la Direction', BUREAU: 'le secrétariat', VIE_SCOLAIRE: 'la CPE' }[entry.by] ?? entry.by}</span>}{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
             <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => act(() => setGa(name, saveText(entry, e.target.value, role)))}
               aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />

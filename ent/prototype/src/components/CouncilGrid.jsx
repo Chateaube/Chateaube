@@ -1,4 +1,5 @@
 import { termGrades, subjectAverage } from '../termGrades.js';
+import MentionPicker from './MentionPicker.jsx';
 import React, { useMemo, useState } from 'react';
 import { loadCouncilFeedback } from '../studentInitiativesStore.js';
 import { saveFile } from '../download.js';
@@ -253,12 +254,9 @@ export default function CouncilGrid({ settings, role, go }) {
               </p>
             );
           })()}
-          <label className="mt-3 block text-xs font-medium text-slate-600">Décision du conseil
-            <select value={decisions[current] ?? rows.find((x) => x.name === current)?.proposal ?? ''} onChange={(e) => act(() => setGa({ ...ga, [current]: saveDecision(ga[current], e.target.value, role) }))}
-              className="mt-1 block w-72 rounded-md border border-slate-300 px-2 py-1.5 text-sm">
-              {COUNCIL_DECISIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-            </select>
-          </label>
+          {(() => { const r = rows.find((x) => x.name === current); return (
+            <MentionPicker value={ga[current]?.decision} proposal={r?.proposal} average={r?.general} onPick={(id) => act(() => setGa({ ...ga, [current]: saveDecision(ga[current], id, role) }))} />
+          ); })()}
           {ga[current]?.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[ga[current].status][0]}>{GA_STATUS[ga[current].status][1]}</Badge>{ga[current].note && <span className="ml-2 text-red-700">Remarque de la Direction : {ga[current].note}</span>}</p>}
           <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => setGa({ ...ga, [current]: saveText(ga[current], e.target.value, role) })}
             aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
