@@ -111,6 +111,15 @@ export async function publishCouncilSummaries(pre = null) {
   return n;
 }
 
+/** Ordre des matières du bulletin, recopié dans la fiche de l'école : les élèves voient leurs notes dans le même ordre. */
+export async function syncSchoolOrder() {
+  const order = savedBulletinOrder(); if (!order.length) return false;
+  const doc = await fetchDoc('ecole'); if (!doc?.value) return false; // fiche de l'école pas encore envoyée
+  if (JSON.stringify(doc.value.subjectOrder ?? []) === JSON.stringify(order)) return false;
+  const { error } = await supabase.from('ent_doc').upsert({ key: 'ecole', kind: 'ECOLE', owner: null, value: { ...doc.value, subjectOrder: order } });
+  return !error;
+}
+
 export function startTermNotes() {
   if (termTimer) return;
   // Travail lourd (tous les carnets, toutes les classes) : carnets téléchargés une seule fois pour les deux calculs,
@@ -124,6 +133,7 @@ export function startTermNotes() {
       const [carnets, rosterDoc] = await Promise.all([fetchDocs('CARNET'), fetchDoc('roster')]);
       await publishCouncilSummaries({ carnets, rosterDoc }).catch(() => {});
       await republishTermNotes(undefined, { carnets, rosterDoc }).catch(() => {});
+      await syncSchoolOrder().catch(() => {});
     } catch { /* hors ligne : nouvel essai au tour suivant */ } finally { busy = false; }
   };
   setTimeout(run, phone ? 3 * 60 * 1000 : 45 * 1000);

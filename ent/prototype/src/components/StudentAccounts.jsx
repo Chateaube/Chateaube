@@ -1,4 +1,5 @@
 import { labelsFor } from '../engagementsStore.js';
+import { savedBulletinOrder } from '../bulletinOrderStore.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
@@ -56,7 +57,7 @@ export default function StudentAccounts({ settings }) {
     if (!timetable.length && !(await askConfirm('Aucun emploi du temps importé sur cet ordinateur. Envoyer quand même le calendrier seul ?'))) return;
     setBusy(true); setErr(''); setMsg('');
     seedParcoursup(); seedCouncils();
-    const value = buildSchool({ timetable, changes: loadChanges(), calendar: settings?.calendar ?? null, events: readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS] });
+    const value = { ...buildSchool({ timetable, changes: loadChanges(), calendar: settings?.calendar ?? null, events: readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS] }), subjectOrder: savedBulletinOrder() };
     const { error } = await supabase.from('ent_doc').upsert({ key: 'ecole', kind: 'ECOLE', owner: null, value });
     setBusy(false);
     if (error) { setErr(`Envoi impossible : ${error.message}. Avez-vous lancé le script 40_eleves.sql ?`); return; }

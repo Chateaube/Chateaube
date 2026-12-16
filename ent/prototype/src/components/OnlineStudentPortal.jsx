@@ -237,6 +237,33 @@ export function BacProjection({ bac }) {
   );
 }
 
+/** Trimestre d'un libellé (« 2e trimestre », « 1er Trimestre ») ; null s'il est inconnu. */
+const termIdOf = (label) => TERMS.find((t) => String(label ?? '').toLowerCase().startsWith(t.label.toLowerCase()))?.id ?? null;
+/**
+ * Mes notes par trimestre : trois boutons. Le trimestre en cours montre les devoirs validés par les professeurs
+ * (au fil du trimestre) ; un trimestre fini, les notes arrêtées publiées par la Direction.
+ */
+function NotesByTerm({ live, published, fresh }) {
+  const byTerm = {};
+  if (published?.subjects?.length && termIdOf(published.term)) byTerm[termIdOf(published.term)] = { notes: published, live: false };
+  if (live?.subjects?.length && termIdOf(live.term)) byTerm[termIdOf(live.term)] = { notes: live, live: true };
+  const now = termOfDate(today());
+  const [term, setTerm] = useState(() => (byTerm[now] ? now : Object.keys(byTerm).sort().pop() ?? now));
+  const shown = byTerm[term];
+  return (
+    <div className="space-y-3">
+      <div role="tablist" aria-label="Trimestre" className="flex gap-2">
+        {TERMS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={term === t.id} onClick={() => setTerm(t.id)}
+            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium ${term === t.id ? 'bg-navy-900 text-white' : 'bg-white text-navy-800 ring-1 ring-slate-200'}`}>{t.label.replace(' trimestre', ' trim.')}</button>
+        ))}
+      </div>
+      {shown ? <StudentNotes notes={shown.notes} live={shown.live} fresh={fresh} />
+        : <Box title={`Mes notes — ${TERMS.find((t) => t.id === term)?.label}`}><p className="text-sm text-slate-600">{term > now ? 'Ce trimestre n\'a pas encore commencé.' : 'Pas encore de note pour ce trimestre. Une note apparaît ici dès que ton professeur a validé le devoir.'}</p></Box>}
+    </div>
+  );
+}
+
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
 export function StudentNotes({ notes, live = false, fresh = [] }) {
   const [open, setOpen] = useState(null);
@@ -244,7 +271,7 @@ export function StudentNotes({ notes, live = false, fresh = [] }) {
   return (
     <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
-        {!notes.partial && <p className="flex items-baseline justify-between text-sm text-slate-700"><span>Moyenne générale</span><span><strong className="text-lg text-navy-900">{fmt(notes.general)}</strong><span className="text-xs text-slate-500"> · classe {fmt(notes.classGeneral)}</span></span></p>}
+        {/* pas de moyenne générale (choix de la Direction) : une bonne moyenne peut cacher une matière très faible */}
         {notes.publishedAt && <p className="mt-1 text-xs text-slate-500">{live ? 'Mis à jour le' : 'Notes arrêtées le'} {shortDate(notes.publishedAt.slice(0, 10))}. Touche une matière pour voir les devoirs.</p>}
       </Box>
       <section className="divide-y divide-slate-100 rounded-2xl bg-white shadow-soft">
@@ -290,7 +317,10 @@ function useNewNotes(me, enabled) {
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
-  const live = liveNotesView(me?.notesLive, me?.notes?.order);
+  // ordre des matières du bulletin (fiche de l'école, recopié par la Direction), sinon celui des notes publiées
+  const order = school?.subjectOrder?.length ? school.subjectOrder : (me?.notes?.order ?? []);
+  const live = liveNotesView(me?.notesLive, order);
+  const published = me?.notes?.subjects?.length ? { ...me.notes, subjects: inBulletinOrder(me.notes.subjects, order) } : me?.notes;
   const latest = live ?? me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
   const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
   const [view, setView] = useState('home');
@@ -334,13 +364,13 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
             {latest?.subjects?.length ? (
               <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}{latest.partial ? '' : ` · moyenne générale ${fmt(latest.general)}`}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
               </button>
             ) : <StudentNotes notes={null} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
           {view === 'notes' && me.bac && <div className="mb-4"><BacProjection bac={me.bac} /></div>}
-          {view === 'notes' && (live ? <div className="space-y-4"><StudentNotes notes={live} live fresh={news.subjects} />{me.notes?.subjects?.length > 0 && me.notes.term !== live.term && <StudentNotes notes={me.notes} fresh={news.subjects} />}</div> : <StudentNotes notes={me.notes} fresh={news.subjects} />)}
+          {view === 'notes' && <NotesByTerm live={live} published={published} fresh={news.subjects} />}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
