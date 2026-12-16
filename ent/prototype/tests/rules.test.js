@@ -3363,6 +3363,6 @@ test('bulletin : la correction de la Direction reste prise malgré un espace de 
   const { finalText, finalComps } = await import('../src/rules/onlineBulletins.js');
   assert.equal(finalText('Bon trimestre. ', { original: 'Bon trimestre.', text: 'Très bon trimestre.' }), 'Très bon trimestre.');
   assert.equal(finalText('Bon  trimestre.\n', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Corrigé.');
-  assert.equal(finalText('Autre texte.', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Autre texte.'); // le professeur a réécrit
+  assert.equal(finalText('Autre texte.', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Corrigé.'); // la relecture prime toujours
   assert.deepEqual(finalComps(['Courir ', 'Nager'], { original: ['Courir', 'Nager'], text: ['Courir vite'] }), ['Courir vite']);
 });

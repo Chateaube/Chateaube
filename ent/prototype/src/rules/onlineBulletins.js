@@ -32,15 +32,24 @@ export const compCorrectionKey = (tid, sid) => `comp|${tid}|${sid}`;
 // sinon une correction de la Direction serait écartée pour un simple espace
 export const sameText = (a, b) => String(a ?? '').replace(/\s+/g, ' ').trim() === String(b ?? '').replace(/\s+/g, ' ').trim();
 export const sameList = (a, b) => { const x = (a ?? []).filter((t) => String(t).trim()); const y = (b ?? []).filter((t) => String(t).trim()); return x.length === y.length && x.every((t, i) => sameText(t, y[i])); };
-/** Compétences retenues pour le bulletin : la version corrigée si elle porte sur la liste actuelle du professeur. */
+/** Compétences retenues pour le bulletin : la version de la relecture dès qu'elle existe (elle prime toujours). */
 export function finalComps(original, correction) {
-  if (correction && sameList(correction.original, original)) return correction.text ?? [];
+  if (correction && Array.isArray(correction.text)) return correction.text;
   return original ?? [];
 }
-/** Texte retenu pour le bulletin : la correction de la Direction si elle porte sur le texte actuel du professeur. */
+/** Texte retenu pour le bulletin : celui de la relecture de la Direction dès qu'il existe, même si le professeur
+ *  a retouché le sien depuis (la relecture prime toujours) ; sinon celui du professeur. */
 export function finalText(original, correction) {
-  if (correction && sameText(correction.original, original)) return correction.text;
+  if (correction && typeof correction.text === 'string') return correction.text;
   return original ?? '';
+}
+/** Correction d'un élève dans une matière : par la clé exacte, sinon par service et élève (compte du professeur différent). */
+export function correctionFor(corrections, tid, sid, student) {
+  const exact = corrections[correctionKey(tid, sid, student)];
+  if (exact) return exact;
+  const end = `|${sid}:${student}`;
+  const k = Object.keys(corrections).find((x) => !x.startsWith('comp|') && x.endsWith(end));
+  return k ? corrections[k] : undefined;
 }
 
 /**
@@ -59,7 +68,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   const rowFor = (subject, name) => {
     const parts = bySubject[subject].filter((p) => p.service.students.includes(name)).map((p) => {
       const c = p.carnet ?? {}; const sid = p.service.id;
-      return { teacher: p.teacher, average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), corrections[correctionKey(p.tid, sid, name)]).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
+      return { teacher: p.teacher, average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), correctionFor(corrections, p.tid, sid, name)).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
     });
     if (!parts.length) return null; // matière que l'élève ne suit pas (spécialité)
     const x = combineTeachers(parts);

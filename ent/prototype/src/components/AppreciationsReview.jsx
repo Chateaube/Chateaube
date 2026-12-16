@@ -138,7 +138,7 @@ export default function AppreciationsReview() {
                   <p className="text-xs text-slate-600">{sl(r.subject, r.cls)}<span className="block text-slate-400">{r.teacher}</span>
                     {!v.trim() ? <Badge tone="slate">vide</Badge> : n ? <Badge tone="amber">{n} point(s) à revoir</Badge> : null}
                     {realChange(r) && <span className="ml-1 inline-flex items-center gap-1 text-amber-700" title="Texte modifié par la Direction"><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />modifiée</span>}
-                    {r.stale && <Badge tone="amber">modifiée par le prof après votre correction</Badge>}</p>
+                    {r.stale && <Badge tone="amber">le professeur a retouché son texte après votre correction : c'est votre version qui va au bulletin</Badge>}</p>
                   <textarea spellCheck lang="fr" rows={r.comp ? Math.max(2, v.split('\n').length) : 2} value={v} onChange={(e) => setEdits({ ...edits, [r.key]: e.target.value })} aria-label={r.comp ? `Compétences — ${r.subject}` : `Appréciation — ${r.student} — ${r.subject}`}
                     className={`w-full resize-y rounded-lg border px-2 py-1.5 text-sm ${edits[r.key] !== undefined ? 'border-violet-300 bg-violet-50/40' : 'border-slate-200'}`} />
                 </div>
