@@ -13,6 +13,9 @@
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url(../node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url(../node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2) format('woff2'); }
+/* Bulletin : Calibri si l'ordinateur l'a (Windows, Office) ; sinon Carlito, libre et aux mêmes dimensions (même mise en page partout) */
+@font-face { font-family: 'Carlito'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/carlito/files/carlito-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Carlito'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/carlito/files/carlito-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Quicksand'; font-style: normal; font-weight: 300 700; font-display: swap; src: url(../node_modules/@fontsource-variable/quicksand/files/quicksand-latin-wght-normal.woff2) format('woff2-variations'); }
 @font-face { font-family: 'Alice'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/alice/files/alice-latin-400-normal.woff2) format('woff2'); }
 
@@ -185,7 +188,7 @@ main .bulletin thead th { color: #000; }
 #print-root { display: none; }
 .blank-page { display: none; }
 /* Mesure des bulletins : mêmes réglages qu'à l'impression */
-.bulletin-measure .bulletin { padding: 0; max-width: none; box-shadow: none; font-size: 9px; line-height: 1.25; }
+.bulletin-measure .bulletin { padding: 0; max-width: none; box-shadow: none; }
 /* bulletin : colonne de la moyenne de l'élève légèrement grisée, aussi à l'impression */
 .bulletin .student-col { background: #ececec; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* la mention « aucun duplicata » est dans la marge du bas : elle ne compte pas dans la hauteur du bulletin */

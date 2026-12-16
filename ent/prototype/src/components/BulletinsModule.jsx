@@ -9,7 +9,7 @@ import { TERM, EVALUATIONS, GRADES, CLASS_SUBJECTS, OTHER_AVERAGES, ABSENCES, TE
 import { CLASS_LIST } from '../data/people.js';
 import { TLE_G_SUBJECTS, TLE_G_STUDENTS } from '../data/bulletins.js';
 import { COMPETENCY_HISTORY } from '../data/competencyHistory.js';
-import { studentAverage, generalAverage, classStats } from '../rules/grading.js';
+import { studentAverage, generalAverage, classStats, COUNCIL_DECISIONS } from '../rules/grading.js';
 import { onBulletin } from '../rules/generalAppreciation.js';
 import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, moveSubject } from '../rules/bulletin.js';
 import { loadImport, saveImport, currentStudents } from '../importStore.js';
@@ -51,7 +51,7 @@ const marginOf = (settings) => settings.bulletin?.marginMm ?? 13;
 const pageW = (m) => Math.round((210 - 2 * m) * MM);
 const pageH = (m) => Math.round((297 - 2 * m) * MM);
 export const bulletinPage = (m) => `size: A4 portrait; margin: ${m}mm;
-  @bottom-left { content: "CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ."; font-family: Poppins, sans-serif; font-size: 6pt; color: #a3a3a3; vertical-align: top; }`;
+  @bottom-left { content: "CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ."; font-family: Calibri, Carlito, sans-serif; font-size: 7pt; color: #a3a3a3; vertical-align: top; }`;
 
 function buildPremiereSTMG(settings) {
   const excluded = settings.grading.excludedSubjects;
@@ -203,6 +203,8 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   // en ligne : appréciations générales du conseil, enregistrées sur le serveur (conseil:<classe>|<élève>)
   const gaEntry = (name) => (councilGa ? councilGa[councilKey(cls, name)] : ga[name]);
   const generalOf = (name) => (gaEntry(name)?.status === 'VALIDEE' ? gaEntry(name).text ?? '' : '');
+  // mention décidée au conseil (Félicitations, Encouragements, avertissement…) : jamais une simple proposition
+  const mentionOf = (name) => COUNCIL_DECISIONS.find((d) => d.id && d.id === gaEntry(name)?.decision)?.label ?? '';
   const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderSubjects(b.rows, settings.bulletin?.subjectOrder) })), [cls, settings, version]);
   const margin = marginOf(settings);
   const [student, setStudent] = useState(bulletins[0].student);
@@ -214,14 +216,9 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const [engagements] = useState(loadEngagements);
   const [custom] = useState(loadCatalogue);
   const validated = loadValidation()[TERM.id];
-  // collège : dernière ligne « Vie de classe », appréciation tapée par l'administration au conseil (Direction, secrétariat)
-  const college = /^(6e|5e|4e|3e)/.test(cls);
-  // une note sur 20 seulement (ni compétences ni appréciation), avec la moyenne de la classe
-  const vdcOf = (n) => { const v = gaEntry(n)?.vdcNote; return v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v); };
-  const vdcNotes = bulletins.map((b) => vdcOf(b.student)).filter((v) => v != null);
-  const vdcClass = vdcNotes.length ? vdcNotes.reduce((a, v) => a + v, 0) / vdcNotes.length : null;
-  const withVdc = (x) => (college ? [...x.rows.filter((r) => !/vie de classe/i.test(r.label)), { label: 'Vie de classe', teacher: '', avg: vdcOf(x.student), classAvg: vdcClass, competencies: [], appreciation: '' }] : x.rows);
-  const enrich = (x) => ({ ...x, rows: withVdc(x), showGeneral, generalAppreciation: generalOf(x.student), engagements: engagementLabels(engagements[x.student], x.sex, custom), attestations: attestationLabels(engagements[x.student], custom) });
+  // « Vie de classe » ne figure plus sur les bulletins (Tana et Tamatave), ni note ni appréciation
+  const withVdc = (x) => x.rows.filter((r) => !/vie de classe/i.test(r.label));
+  const enrich = (x) => ({ ...x, rows: withVdc(x), showGeneral, generalAppreciation: generalOf(x.student), mention: mentionOf(x.student), engagements: engagementLabels(engagements[x.student], x.sex, custom), attestations: attestationLabels(engagements[x.student], custom) });
   // Mesure de chaque bulletin à la taille d'impression : 1 page (recto) ou 2 (recto-verso), jamais plus
   useLayoutEffect(() => {
     const el = measureRef.current;

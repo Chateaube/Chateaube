@@ -3339,3 +3339,11 @@ test('justification : 24 h en jours de classe (week-ends et vacances sautés)', 
   assert.equal(justifyDeadline({ date: '2026-12-11', slot: '14h00–15h00' }, settings), '2026-12-14T14:00'); // vendredi → lundi
   assert.equal(justifyDeadline({ date: '2026-12-18' }, settings), '2027-01-04T07:00'); // veille des vacances → rentrée
 });
+
+test('conseil : mention suggérée selon la moyenne (16, 14, 12)', async () => {
+  const { councilProposal } = await import('../src/rules/grading.js');
+  assert.equal(councilProposal(16.5, []), 'FELICITATIONS');
+  assert.equal(councilProposal(14.2, []), 'COMPLIMENTS');
+  assert.equal(councilProposal(12, []), 'ENCOURAGEMENTS');
+  assert.equal(councilProposal(11.9, []), '');
+});

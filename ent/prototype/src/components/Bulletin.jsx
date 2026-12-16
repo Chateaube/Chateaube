@@ -12,15 +12,17 @@ const two = (v) => (v === null || v === undefined ? '' : Number(v).toFixed(2));
 
 export function BulletinSheet({ b }) {
   return (
-    <div className="bulletin mx-auto w-full max-w-[1000px] break-after-page bg-white p-8 text-[10.5px] leading-snug text-black shadow-soft print:max-w-none print:p-0 print:text-[9px] print:leading-tight print:shadow-none"
-      style={{ fontFamily: 'Poppins, sans-serif' }}>
-      {/* logo de la même hauteur que le bloc de droite (trimestre, année, élève, naissance, classe) : 91 px à l'écran, 78 px imprimé */}
+    <div className="bulletin mx-auto w-full max-w-[1000px] break-after-page bg-white p-8 text-[9pt] leading-[1.2] text-black shadow-soft print:max-w-none print:p-0 print:shadow-none"
+      style={{ fontFamily: "Calibri, Carlito, 'Segoe UI', sans-serif" }}>
+      {/* Calibri : élève 11 pt gras ; trimestre, année, naissance, classe 10 pt ; matières 9 pt gras ; moyennes 9 pt gras ;
+          professeurs 8,5 pt ; compétences 8,5 pt ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 10 pt gras.
+          Le nom de l'établissement est dans le logo. */}
       <div className="flex items-start justify-between gap-6">
-        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[91px] w-auto shrink-0 print:h-[78px]" />
-        <div className="text-right">
-          <p className="text-[14px] font-bold">Bulletin du {b.term}</p>
-          <p className="font-bold">Année Scolaire {b.year}</p>
-          <p className="mt-3 text-[12px] font-bold">{b.displayName ?? b.student}</p>
+        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[88px] w-auto shrink-0" />
+        <div className="text-right text-[10pt]">
+          <p>Bulletin du {b.term}</p>
+          <p>Année Scolaire {b.year}</p>
+          <p className="mt-2 text-[11pt] font-bold">{b.displayName ?? b.student}</p>
           <p>{b.birthLine}</p>
           <p>{b.classLine}</p>
         </div>
@@ -28,21 +30,21 @@ export function BulletinSheet({ b }) {
       <table data-grid className="mt-5 w-full border-collapse" style={{ tableLayout: 'fixed' }}>
         <colgroup><col style={{ width: '17%' }} /><col style={{ width: '37%' }} /><col style={{ width: '7%' }} /><col style={{ width: '7%' }} /><col style={{ width: '32%' }} /></colgroup>
         <thead>
-          <tr className="text-[10px] font-bold">
+          <tr className="font-bold">
             <th rowSpan={2} className="border border-black px-2 py-1 text-left">MATIÈRES<br /><span className="font-normal">PROFESSEURS</span></th>
             <th rowSpan={2} className="border border-black px-2">COMPÉTENCES</th>
             <th colSpan={2} className="border border-black">MOYENNE</th>
             <th rowSpan={2} className="border border-black px-2">APPRÉCIATIONS</th>
           </tr>
-          <tr className="text-[9px] font-bold"><th className="student-col border border-black">ÉLÈVE</th><th className="border border-black">CLASSE</th></tr>
+          <tr className="font-bold"><th className="student-col border border-black">ÉLÈVE</th><th className="border border-black">CLASSE</th></tr>
         </thead>
         <tbody>
           {b.rows.map((r) => (
             <tr key={r.label} className="break-inside-avoid align-middle">
-              <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block font-normal">{r.teacher.toUpperCase()}</span></td>
-              <td className="whitespace-pre-line break-words border border-black px-2 py-1">{r.competencies.join('\n') || ''}</td>
+              <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block text-[8.5pt] font-normal">{r.teacher.toUpperCase()}</span></td>
+              <td className="whitespace-pre-line break-words border border-black px-2 py-1 text-[8.5pt]">{r.competencies.join('\n') || ''}</td>
               <td className="student-col border border-black text-center font-bold tabular-nums">{two(r.avg)}</td>
-              <td className="border border-black text-center tabular-nums">{two(r.classAvg)}</td>
+              <td className="border border-black text-center font-bold tabular-nums">{two(r.classAvg)}</td>
               <td className="break-words border border-black px-2 py-1">{r.appreciation}</td>
             </tr>
           ))}
@@ -64,10 +66,10 @@ export function BulletinSheet({ b }) {
         </div>
         <p className="w-[30%] text-center font-bold">La Cheffe d'Établissement</p>
       </div>
-      <div className="mt-3 w-[62%] border border-black p-2 font-bold">
-        <p>Appréciation Générale :</p>
-        <p className="min-h-[36px]">{b.generalAppreciation}</p>
-        {b.decision && <p className="mt-1 font-normal">Décision du conseil : {b.decision}</p>}
+      <div className="mt-3 w-[62%] border border-black p-2">
+        <p className="font-bold">Appréciation Générale :</p>
+        <p className="min-h-[36px] text-[9.5pt]">{b.generalAppreciation}</p>
+        {b.mention && <p className="mt-1 text-[10pt] font-bold">{b.mention}</p>}
       </div>
       {/* à l'impression, cette mention est imprimée dans la marge du bas de chaque page (bulletinPage) : elle ne prend
           aucune place au bulletin. À l'écran, elle figure comme pied de page ; elle n'est pas comptée dans la mesure des pages. */}

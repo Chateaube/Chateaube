@@ -233,11 +233,24 @@ export default function OnlineCouncil({ settings, role, go }) {
             <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
               Moyenne générale {fmtAvg(row.general)} · {DECISION[decisionOf(row)]?.label} · {row.flags.length ? row.flags.map(flagLine).join(' / ') : 'aucun avis particulier'}
             </p>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Décision du conseil
-              <select value={decisionOf(row) ?? ''} onChange={(e) => act(() => setGa(name, saveDecision(entry, e.target.value, role)))} className="mt-1 block w-72 max-w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
-                {COUNCIL_DECISIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-              </select>
-            </label>
+            {/* mention du conseil : à cocher ; la suggestion vient de la moyenne (et des avis des professeurs). Seule une mention
+                cochée figure sur le bulletin. */}
+            <fieldset className="mt-3">
+              <legend className="text-xs font-medium text-slate-600">Mention du conseil (imprimée sur le bulletin)
+                {row.proposal && <span className="ml-1 font-normal text-navy-700">· suggestion : {DECISION[row.proposal]?.label} (moyenne {fmtAvg(row.general)})</span>}</legend>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {[...COUNCIL_DECISIONS.filter((d) => d.id), { id: '', label: 'Aucune' }].map((d) => {
+                  const on = entry.decision === d.id || (d.id === '' && entry.decision === '');
+                  return (
+                    <button key={d.id || 'aucune'} type="button" role="checkbox" aria-checked={on} onClick={() => act(() => setGa(name, saveDecision(entry, on ? undefined : d.id, role)))}
+                      className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ${on ? (d.tone === 'red' ? 'bg-red-700 text-white ring-red-700' : 'bg-navy-700 text-white ring-navy-700') : d.id && d.id === row.proposal ? 'bg-navy-50 text-navy-900 ring-navy-400' : 'bg-white text-slate-700 ring-slate-300'}`}>
+                      {on ? '☑' : '☐'} {d.label}{!on && d.id && d.id === row.proposal ? ' · suggérée' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+              {entry.decision === undefined && <p className="mt-1 text-[11px] text-slate-500">Rien de coché : pas de mention sur le bulletin.</p>}
+            </fieldset>
             {entry.status && <p className="mt-2 text-xs">État : <Badge tone={GA_STATUS[entry.status][0]}>{GA_STATUS[entry.status][1]}</Badge>{entry.by && <span className="ml-2 text-slate-500">tapée par {{ DIRECTION: 'la Direction', BUREAU: 'le secrétariat', VIE_SCOLAIRE: 'la CPE' }[entry.by] ?? entry.by}</span>}{entry.note && <span className="ml-2 text-red-700">Remarque de la Direction : {entry.note}</span>}</p>}
             <textarea spellCheck lang="fr" rows={4} value={appText} onChange={(e) => act(() => setGa(name, saveText(entry, e.target.value, role)))}
               aria-label="Appréciation générale du conseil de classe" placeholder="Appréciation générale du conseil de classe…" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
@@ -255,13 +268,6 @@ export default function OnlineCouncil({ settings, role, go }) {
               <Button variant="ghost" className="ml-auto" disabled={rows.findIndex((r) => r.name === name) === rows.length - 1}
                 onClick={() => setCurrent(rows[rows.findIndex((r) => r.name === name) + 1].name)}>Élève suivant ›</Button>
             </div>
-            {/^(6e|5e|4e|3e)/.test(cls) && (
-              <label className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">Note de vie de classe (collège : dernière ligne du bulletin, note seule)
-                <input type="number" inputMode="decimal" min="0" max="20" step="0.5" value={entry.vdcNote ?? ''}
-                  onChange={(e) => { const v = e.target.value.replace(',', '.'); if (v !== '' && (Number(v) < 0 || Number(v) > 20)) return; act(() => setGa(name, { ...entry, vdcNote: v })); }}
-                  aria-label="Note de vie de classe sur 20" className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900" /> / 20
-              </label>
-            )}
             <p className="mt-2 text-xs text-slate-500">Enregistré sur le serveur à chaque frappe. Seules les appréciations validées par la Direction vont sur le bulletin.</p>
           </Card>
           <Card title="Contrôleur de rédaction"><RulePanel result={appCheck} /></Card>

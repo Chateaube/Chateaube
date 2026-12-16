@@ -116,9 +116,10 @@ export const COUNCIL_DECISIONS = [
 
 /**
  * Proposition à partir de la moyenne générale et des avis des enseignants.
+ * Moyenne : félicitations dès 16, compliments dès 14, encouragements dès 12.
  * Un avertissement est proposé dès que `warnFrom` matières le signalent.
  */
-export function councilProposal(avg, flagIds, { felicitations = 16, compliments = 14, warnFrom = 2 } = {}) {
+export function councilProposal(avg, flagIds, { felicitations = 16, compliments = 14, encouragements = 12, warnFrom = 2 } = {}) {
   const count = (id) => flagIds.filter((f) => f === id).length;
   const work = count('AVERT_TRAVAIL') + count('MANQUE_TRAVAIL') >= warnFrom;
   const behaviour = count('AVERT_COMPORTEMENT') + count('BAVARD') >= warnFrom;
@@ -128,7 +129,7 @@ export function councilProposal(avg, flagIds, { felicitations = 16, compliments 
   if (avg === null) return '';
   if (avg >= felicitations) return 'FELICITATIONS';
   if (avg >= compliments) return 'COMPLIMENTS';
-  if (count('ENCOURAGEMENTS') > 0 || count('EXEMPLAIRE') > 0) return 'ENCOURAGEMENTS';
+  if (avg >= encouragements || count('ENCOURAGEMENTS') > 0 || count('EXEMPLAIRE') > 0) return 'ENCOURAGEMENTS';
   return '';
 }
 
