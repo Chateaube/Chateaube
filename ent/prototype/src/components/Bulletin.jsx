@@ -34,14 +34,14 @@ export function BulletinSheet({ b }) {
             <th colSpan={2} className="border border-black">MOYENNE</th>
             <th rowSpan={2} className="border border-black px-2">APPRÉCIATIONS</th>
           </tr>
-          <tr className="text-[9px] font-bold"><th className="border border-black">ÉLÈVE</th><th className="border border-black">CLASSE</th></tr>
+          <tr className="text-[9px] font-bold"><th className="student-col border border-black">ÉLÈVE</th><th className="border border-black">CLASSE</th></tr>
         </thead>
         <tbody>
           {b.rows.map((r) => (
             <tr key={r.label} className="break-inside-avoid align-middle">
               <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block font-normal">{r.teacher.toUpperCase()}</span></td>
               <td className="whitespace-pre-line break-words border border-black px-2 py-1">{r.competencies.join('\n') || ''}</td>
-              <td className="border border-black text-center font-bold tabular-nums">{two(r.avg)}</td>
+              <td className="student-col border border-black text-center font-bold tabular-nums">{two(r.avg)}</td>
               <td className="border border-black text-center tabular-nums">{two(r.classAvg)}</td>
               <td className="break-words border border-black px-2 py-1">{r.appreciation}</td>
             </tr>
@@ -49,7 +49,7 @@ export function BulletinSheet({ b }) {
           {b.showGeneral && (
             <tr className="font-bold">
               <td colSpan={2} className="border border-black px-2 py-1 text-right">MOYENNE GÉNÉRALE</td>
-              <td className="border border-black text-center tabular-nums">{fmtAvg(b.general)}</td>
+              <td className="student-col border border-black text-center tabular-nums">{fmtAvg(b.general)}</td>
               <td className="border border-black text-center tabular-nums">{fmtAvg(b.classGeneral)}</td>
               <td className="border border-black" />
             </tr>
@@ -69,8 +69,9 @@ export function BulletinSheet({ b }) {
         <p className="min-h-[36px]">{b.generalAppreciation}</p>
         {b.decision && <p className="mt-1 font-normal">Décision du conseil : {b.decision}</p>}
       </div>
-      {/* à l'impression, cette mention est le pied de page de chaque page (bulletinPage) */}
-      <p className="mt-6 text-left text-[7px] text-slate-400 print:hidden">CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ.</p>
+      {/* à l'impression, cette mention est imprimée dans la marge du bas de chaque page (bulletinPage) : elle ne prend
+          aucune place au bulletin. À l'écran, elle figure comme pied de page ; elle n'est pas comptée dans la mesure des pages. */}
+      <p className="bulletin-mention mt-4 border-t border-dashed border-slate-200 pt-1 text-left text-[7px] text-slate-400 print:hidden">CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ. <span className="italic">(pied de page, dans la marge)</span></p>
     </div>
   );
 }
