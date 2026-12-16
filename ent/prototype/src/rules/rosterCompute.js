@@ -4,6 +4,7 @@
 import { buildRoster } from '../online/roster.js';
 import { matchTeacher, refineByTimetable, timetableAssignments, withScienceShare } from './teacherMatch.js';
 import { sameSubject, subjectForClass } from './timetableImport.js';
+import { foldName } from './names.js';
 
 /**
  * staff : [{ id, name, first, line, prof }] ; students : élèves à jour ; slots : emploi du temps ;
@@ -44,7 +45,12 @@ export function computeRoster({ staff = [], students = [], fiches = {}, slots = 
   const merged = { ...fiches, ...auto };
   const sendTo = staff.filter((t) => t.prof || merged[t.id]?.services?.length);
   // élève arrivé en cours d'année : le professeur se voit proposer « NN » pour les devoirs faits avant son arrivée
-  const withArrival = students.map((st) => ({ ...st, arrivedOn: arrivals.get(st.id) ?? (st.enteredOn > '2026-09-05' ? st.enteredOn : '') }));
+  // nom réécrit seulement en majuscules / accents : les professeurs gardent l'écriture déjà envoyée (leurs notes y sont rangées)
+  const sent = new Map((prev?.students ?? []).map((x) => [`${x.cls}|${foldName(`${x.lastName} ${x.firstName ?? ''}`)}`, x]));
+  const withArrival = students.map((st) => {
+    const old = sent.get(`${st.cls}|${foldName(`${st.lastName} ${st.firstName ?? ''}`)}`);
+    return { ...st, ...(old ? { lastName: old.lastName, firstName: old.firstName ?? '' } : {}), arrivedOn: arrivals.get(st.id) ?? (st.enteredOn > '2026-09-05' ? st.enteredOn : '') };
+  });
   // emploi du temps complet : chaque professeur voit celui des classes qu'il a en cours (rattrapages)
   const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject: subjectForClass(subject, cls), ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
   const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: prev?.owners ?? {}, writers: prev?.writers ?? {}, reopen: prev?.reopen ?? {} };

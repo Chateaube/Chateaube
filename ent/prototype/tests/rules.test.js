@@ -2542,7 +2542,7 @@ test('Bulletin en ligne : élève en nom complet, professeur en prénom seulemen
   const { buildClassBulletins, teacherFirst } = await import('../src/rules/onlineBulletins.js');
   const roster = { students: [{ cls: '6e', lastName: 'TSIMBA', firstName: 'Fanilo Dylan' }], services: { t1: [{ subject: 'Espagnol', classes: ['6e'] }] }, names: { t1: 'Myriam Henriette RANDRIANARIJAONA' }, firsts: { t1: 'Henriette' } };
   const b = buildClassBulletins({ cls: '6e', students: [{ cls: '6e', lastName: 'TSIMBA', firstName: 'Fanilo Dylan', usualName: 'Dylan' }], roster });
-  assert.equal(b[0].student, 'TSIMBA Fanilo Dylan'); assert.equal(b[0].displayName, undefined);
+  assert.equal(b[0].student, 'TSIMBA Fanilo Dylan'); assert.equal(b[0].displayName, 'TSIMBA Fanilo Dylan');
   assert.equal(b[0].rows[0].teacher, 'Henriette');
   assert.equal(teacherFirst({ names: { x: 'Hery RAKOTO' } }, 'x'), 'Hery');
 });
@@ -3376,4 +3376,25 @@ test('relevé du 1er trimestre : chaque retard compte, même marqué « Non » d
     row('03/10/2026', 'Retard', 'Cahier de textes', ''), row('03/10/2026', 'Retard', 'Ticket BVS', 'Oui'), // même jour : un seul retard
     row('05/10/2026', 'Absence', 'Ticket BVS', 'Non')]);
   assert.deepEqual(totals['TEST Élève'], { justified: 0, unjustified: 0, late: 3 });
+});
+
+test('nom et prénom : écriture automatique, même élève malgré une majuscule', async () => {
+  const { formatFirstName, formatLastName, foldName } = await import('../src/rules/names.js');
+  assert.equal(formatFirstName('test eleve'), 'Test Eleve');
+  assert.equal(formatFirstName('TEST  ÉLÈVE'), 'Test Élève');
+  assert.equal(formatFirstName('jean-marc o’neil'), 'Jean-Marc O’Neil');
+  assert.equal(formatFirstName('McTest'), 'McTest');
+  assert.equal(formatLastName(' dupont  test '), 'DUPONT TEST');
+  assert.equal(foldName('TEST Élève kevin'), foldName('TEST Eleve  Kevin'));
+  const { computeRoster, rosterDiff } = await import('../src/rules/rosterCompute.js');
+  const prev = { students: [{ cls: '2de', lastName: 'TEST', firstName: 'Un deux' }], services: {} };
+  const { roster } = computeRoster({ students: [{ id: 'a', cls: '2de', lastName: 'TEST', firstName: 'Un Deux' }], prev });
+  assert.equal(roster.students[0].firstName, 'Un deux'); // l'écriture des professeurs est gardée
+  assert.deepEqual(rosterDiff(prev, roster).removedStudents, []);
+  const { buildClassBulletins } = await import('../src/rules/onlineBulletins.js');
+  const r = { students: [{ cls: '2de', lastName: 'TEST', firstName: 'Un deux' }], services: { t: [{ subject: 'Mathématiques', classes: ['2de'] }] }, names: { t: 'Prof' } };
+  const carnets = { t: { evaluations: { '2de|Mathématiques': [{ id: 'e', scale: 20, coef: 1 }] }, grades: { '2de|Mathématiques': { 'TEST Un deux': { e: '14' } } } } };
+  const [b] = buildClassBulletins({ cls: '2de', students: [{ cls: '2de', lastName: 'test', firstName: 'un Deux' }], roster: r, carnets });
+  assert.equal(b.displayName, 'TEST Un Deux');
+  assert.equal(b.rows[0]?.avg, 14);
 });

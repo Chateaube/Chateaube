@@ -8,6 +8,7 @@ import { combineTeachers, classLine } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { formatDateFr } from './calendar.js';
 import { accord } from './documents.js';
+import { foldName, formatFirstName, formatLastName } from './names.js';
 
 const longDate = (iso) => (iso ? formatDateFr(iso).replace(/^\S+ /, '') : '');
 /** Professeur sur le bulletin : son prénom seulement (prénom d'usage de sa fiche, sinon premier prénom). */
@@ -76,14 +77,17 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
     if (raw.length > 1 && raw.some((p) => p.service.common)) x.average = commonAverage(raw, name);
     return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, appreciation: x.appreciation, competencies: x.competencies.slice(0, 6) };
   };
-  const perStudent = inClass.map((st) => ({ st, rows: subjects.map((sub) => rowFor(sub, nameOf(st))).filter(Boolean) }));
+  // nom écrit autrement que dans la liste des professeurs (majuscule, accent) : leurs notes sont rangées sous leur écriture
+  const sent = new Map((roster?.students ?? []).filter((x) => x.cls === cls).map((x) => [foldName(nameOf(x)), nameOf(x)]));
+  const keyOf = (st) => sent.get(foldName(nameOf(st))) ?? nameOf(st);
+  const perStudent = inClass.map((st) => ({ st, rows: subjects.map((sub) => rowFor(sub, keyOf(st))).filter(Boolean) }));
   // moyennes de la classe par matière
   const classAvg = Object.fromEntries(subjects.map((sub) => [sub, classStats(perStudent.map((p) => p.rows.find((r) => r.label === sub)?.avg).filter((v) => v != null)).avg ?? null]));
   const generals = perStudent.map((p) => generalAverage(p.rows.map((r) => ({ inAverage: inGeneral(r.label), coef: 1, avg: r.avg }))));
   const classGeneral = classStats(generals.filter((g) => g != null)).avg ?? null;
   return perStudent.map(({ st, rows }, i) => ({
     // élève : nom complet (nom juridique) ; professeurs : prénom seulement
-    term, year, student: nameOf(st), sex: st.sex,
+    term, year, student: keyOf(st), displayName: `${formatLastName(st.lastName)} ${formatFirstName(st.firstName ?? '')}`.trim(), sex: st.sex,
     birthLine: st.birthDate ? `${accord(st.sex, 'Né', 'Née')} le ${longDate(st.birthDate)}` : '',
     classLine: classLine(cls, st.specialties ?? []),
     rows: rows.map((r) => ({ ...r, title: officialLabel(r.label, cls), classAvg: classAvg[r.label] })),

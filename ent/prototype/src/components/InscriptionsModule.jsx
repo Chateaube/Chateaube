@@ -13,7 +13,7 @@ import { loadRequests, updateOnlinePrereg, loadCampaign, saveCampaign } from '..
 import { campaignOpen } from '../rules/enrollment.js';
 import { NATIONALITY_CHOICES, nationalityLabels, toggleNationality, hasOtherNationality } from '../rules/enrollment.js';
 import { PhotoInput, DocumentThumb } from './PhotoInput.jsx';
-import { firstNames, usualFirstName } from '../rules/names.js';
+import { firstNames, usualFirstName, foldName as fold, formatFirstName, formatLastName } from '../rules/names.js';
 import { RequestsTab } from './FamilyRequests.jsx';
 import { seniority } from '../rules/documents.js';
 import { SPECIALTIES, SPECIALTY_COUNT } from '../rules/bulletin.js';
@@ -36,7 +36,7 @@ import { SIBLINGS_KEY } from '../siblingsStore.js';
 import { siblingIdsOf, linkSiblings, unlinkSibling } from '../rules/siblings.js';
 import { parseIneList, matchIne } from '../rules/ine.js';
 import { ONLINE } from '../online/client.js';
-import { fetchDocs, saveDoc, setBase } from '../online/docs.js';
+import { fetchDoc, fetchDocs, saveDoc, setBase } from '../online/docs.js';
 import { mergeStudentInCarnet } from '../rules/studentMerge.js';
 const EXIT_OPTIONS = AUTHORIZATIONS.find((a) => a.id === 'SORTIE').options;
 
@@ -192,8 +192,8 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
         <h4 className="mb-2 text-sm font-semibold text-slate-800">Identité</h4>
         <div className="mb-3"><PhotoInput value={p.photo} onChange={(photo) => set({ photo })} /></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Nom">{input('lastName')}</Field>
-          <Field label="Prénom(s)">{input('firstName')}
+          <Field label="Nom">{input('lastName', { onBlur: () => set({ lastName: formatLastName(p.lastName) }) })}</Field>
+          <Field label="Prénom(s)">{input('firstName', { onBlur: () => set({ firstName: formatFirstName(p.firstName) }) })}
             {firstNames(p.firstName).length > 1 && (
               <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-500">Prénom d'usage :
                 {firstNames(p.firstName).map((n) => <button key={n} type="button" aria-pressed={usualFirstName(p) === n} onClick={() => set({ usualName: n })}
@@ -338,7 +338,7 @@ function ProfileForm({ initial, kind, onSave, onCancel, role }) {
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => { setTried(true); if (!errors.length) onSave(gone ? { ...p, guardians: p.guardians.filter((g) => g.name || g.phone || g.email) } : p); }}>{{ REINSCRIPTION: 'Valider la réinscription', COMPLETER: 'Enregistrer la fiche' }[kind] ?? 'Créer la fiche et inscrire'}</Button>
+          <Button onClick={() => { setTried(true); if (!errors.length) { const q = { ...p, lastName: formatLastName(p.lastName), firstName: formatFirstName(p.firstName), ...(p.usualName ? { usualName: formatFirstName(p.usualName) } : {}) }; onSave(gone ? { ...q, guardians: q.guardians.filter((g) => g.name || g.phone || g.email) } : q); } }}>{{ REINSCRIPTION: 'Valider la réinscription', COMPLETER: 'Enregistrer la fiche' }[kind] ?? 'Créer la fiche et inscrire'}</Button>
           <Button variant="secondary" onClick={onCancel}>Annuler</Button>
           <p className="self-center text-xs text-slate-500">Les frais d'inscription ou de réinscription s'ajoutent ensuite au compte de l'élève, dans « Encaisser ».</p>
         </div>
@@ -521,10 +521,13 @@ const frDate = (iso) => String(iso ?? '').split('-').reverse().join('/');
 async function mergeIntoCarnets(dup, target) {
   if (!ONLINE || activeSite() !== 'TMV') return 0; // carnets en ligne : professeurs de Tamatave seulement
   try {
-    const docs = await fetchDocs('CARNET');
+    const [docs, roster] = await Promise.all([fetchDocs('CARNET'), fold(dup) === fold(target) ? fetchDoc('roster').catch(() => null) : null]);
+    // seulement des majuscules ou accents changés : les notes vont (ou reviennent) à l'écriture de la liste des professeurs
+    const sent = roster && (roster.value?.students ?? []).map((x) => `${x.lastName} ${x.firstName ?? ''}`.trim()).find((x) => fold(x) === fold(target));
+    const moves = sent ? [dup, target].filter((x) => x !== sent).map((x) => [x, sent]) : [[dup, target]];
     let n = 0;
     docs.forEach((d) => {
-      const next = mergeStudentInCarnet(d.value, dup, target);
+      const next = moves.reduce((c, [a, b]) => mergeStudentInCarnet(c, a, b), d.value);
       if (next === d.value) return;
       setBase(d.key, d.value); // fusion avec ce que le professeur saisit en même temps (rien n'est écrasé)
       saveDoc(d.key, 'CARNET', d.owner, next, { delay: 0 });
