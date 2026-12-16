@@ -223,9 +223,10 @@ main label { min-width: 0; max-width: 100%; }
   table.auto-cards td:empty { display: none; }
   /* les blocs « -mx-5 overflow-x-auto » ne débordent plus */
   div:has(> table.auto-cards) { overflow-x: visible !important; margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
-  /* onglets : sur plusieurs lignes, tous visibles */
-  [role="tablist"] { flex-wrap: wrap !important; overflow-x: visible !important; }
-  [role="tablist"] > * { white-space: normal; }
+  /* onglets : une seule ligne qui défile au doigt (le contenu commence plus haut) ; fondu à droite = il y a une suite */
+  [role="tablist"] { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  [role="tablist"]::-webkit-scrollbar { display: none; }
+  [role="tablist"] > * { flex-shrink: 0; white-space: nowrap; }
 }
 /* Grilles qui défilent : ombre sur le bord quand il y a une suite */
 .overflow-x-auto:has(> table), [role="region"].overflow-x-auto {

@@ -1,4 +1,6 @@
 import AbsenceCarryTab from './AbsenceCarryTab.jsx';
+import PeriodSelect from './PeriodSelect.jsx';
+import { inPeriod } from '../rules/terms.js';
 import AbsenceTicketForm from './AbsenceTicketForm.jsx';
 import { siteName } from '../site.js';
 import React, { useEffect, useState } from 'react';
@@ -89,10 +91,13 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
     logActivity({ who: actor, role, kind: 'JUSTIF', student: r.student, text: `${r.kind === 'ABSENCE' ? 'Absence' : 'Retard'} du ${r.date} (${r.slot}) annulé${r.kind === 'ABSENCE' ? 'e' : ''} : ${why.trim()}` });
     toast(`${r.kind === 'ABSENCE' ? 'Absence annulée' : 'Retard annulé'} pour ${sn(r.student)}${r.notified ? ' ; elle disparaît aussi chez l\'élève' : ''}.`);
   };
-  const notInformed = rows.filter((r) => !r.notified);
-  const toJustify = rows.filter((r) => st(r).status === 'A_JUSTIFIER');
-  const late = rows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
-  const requests = rows.filter((r) => st(r).status === 'EN_ATTENTE');
+  const [period, setPeriod] = useState('ALL');
+  const [moreFilters, setMoreFilters] = useState(false);
+  const pRows = rows.filter((r) => inPeriod(r.date, period));
+  const notInformed = pRows.filter((r) => !r.notified);
+  const toJustify = pRows.filter((r) => st(r).status === 'A_JUSTIFIER');
+  const late = pRows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
+  const requests = pRows.filter((r) => st(r).status === 'EN_ATTENTE');
   // relevé papier du 1er trimestre (importé dans « Reprise du 1er trimestre ») : ses lignes rejoignent le tableau, en lecture seule
   const releve = readStored(RELEVE_KEY) ?? { students: {} };
   const timetable = loadTimetable() ?? [];
@@ -100,9 +105,9 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
     const cls = e.cls ?? classOf(student);
     const slot = [e.to ? `jusqu'au ${e.to.split('-').reverse().slice(0, 2).join('/')}` : '', e.eval ? `devoir${typeof e.eval === 'string' ? ` « ${e.eval} »` : ''}` : '', e.part, ...(e.hours ?? []).map(([x, y]) => `${x}–${y}`), coursesAt(timetable, cls, e.date, e).join(', ')].filter(Boolean).join(' · ');
     return { id: `rel-${student}-${i}`, paper: true, student, cls, kind: e.late ? 'RETARD' : 'ABSENCE', eval: Boolean(e.eval), date: e.date || '', slot, justified: Boolean(e.justified) };
-  })).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
+  })).filter((r) => inPeriod(r.date, period)).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
   const paperLate = paper.filter((r) => !r.justified);
-  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', rows.length + paper.length], [`PARENTS`, ONLINE ? `Visibles par l'élève à ${noticeLabel(nextNotice())}` : `Envoi aux parents à ${noticeLabel(nextNotice())}`, notInformed.length], ['JUSTIFY', 'À justifier (24 h)', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
+  const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', pRows.length + paper.length], [`PARENTS`, ONLINE ? `Visibles par l'élève à ${noticeLabel(nextNotice())}` : `Envoi aux parents à ${noticeLabel(nextNotice())}`, notInformed.length], ['JUSTIFY', 'À justifier', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
   const [kind, setKind] = useState('ALL'); // Absences / Retards
   const [find, setFind] = useState('');
   const [limit, setLimit] = useState(50);
@@ -110,7 +115,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const isLate = (r) => r.kind === 'RETARD' && !(r.kind === 'RETARD' && lateMinutes(r) > LATE_LIMIT);
   const byKind = (r) => kind === 'ALL' || (kind === 'RETARD' ? isLate(r) : !isLate(r));
   const byName = (r) => !find.trim() || foldTxt(`${r.student} ${r.cls ?? classOf(r.student) ?? ''}`).includes(foldTxt(find.trim()));
-  const base = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...rows, ...paper];
+  const base = filter === 'REQUESTS' ? requests : filter === 'PARENTS' ? notInformed : filter === 'JUSTIFY' ? toJustify : filter === 'LATE' ? [...late, ...paperLate] : [...pRows, ...paper];
   // tri de l'affichage seulement (les lignes enregistrées ne changent pas)
   const [sort, setSort] = useState('RECENT');
   const clsOf = (r) => r.cls ?? classOf(r.student) ?? '';
@@ -137,7 +142,7 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
       <Button variant="secondary" onClick={() => setTicket('CONSTAT_ABS')}>＋ Absence constatée (sans billet)</Button>
     </div>
     {ticket && <AbsenceTicketForm key={ticket} kind={ticket} by={meLabel(role)} onSave={addTicket} onCancel={() => setTicket(null)} />}
-    <Card title="Absences et retards" subtitle={`Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible pendant 24 h après le début de l'absence ; ensuite, non justifiée automatiquement. ${ONLINE ? 'Visibles par l\'élève' : 'Parents prévenus automatiquement'} à 8 h, 14 h et 17 h (ce qui a été saisi avant).`}
+    <Card title="Absences et retards" subtitle={`Issus de l'appel des enseignants et des billets saisis au bureau. Justification possible jusqu'à la même heure le jour de classe suivant (week-ends et vacances non comptés) ; ensuite, non justifiée automatiquement. ${ONLINE ? 'Visibles par l\'élève' : 'Parents prévenus automatiquement'} à 8 h, 14 h et 17 h (ce qui a été saisi avant).`}
       action={notInformed.length > 0 && <Button onClick={() => update(notInformed.map((r) => r.id), { notified: true }, `${notInformed.length} famille${notInformed.length > 1 ? 's' : ''} prévenue${notInformed.length > 1 ? 's' : ''}${ONLINE ? ' (visible par l\'élève maintenant)' : ' (e-mail + application)'}.`, notifyLog)}><Icon name="bell" />{ONLINE ? 'Rendre visible maintenant' : 'Prévenir maintenant'} ({notInformed.length})</Button>}>
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map(([k, l, n]) => (
@@ -145,11 +150,16 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
             className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${filter === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} <span className={`ml-1 rounded-full px-1.5 ${filter === k ? 'bg-white/20' : k !== 'ALL' && n ? 'bg-amber-100 text-amber-900' : 'bg-slate-100'}`}>{n}</span></button>
         ))}
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* téléphone : type, période, tri et recherche derrière un bouton, la liste commence plus haut */}
+      <button type="button" aria-expanded={moreFilters} onClick={() => setMoreFilters(!moreFilters)} className="mb-3 rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800 sm:hidden">
+        Filtres{(kind !== 'ALL' || period !== 'ALL' || find.trim() || sort !== 'RECENT') ? ' (actifs)' : ''} {moreFilters ? '▴' : '▾'} <span className="font-normal text-slate-500">· {shownAll.length} ligne{shownAll.length > 1 ? 's' : ''}</span>
+      </button>
+      <div className={`mb-3 flex-wrap items-center gap-2 ${moreFilters ? 'flex' : 'hidden sm:flex'}`}>
         {[['ALL', 'Absences et retards'], ['ABSENCE', 'Absences'], ['RETARD', 'Retards']].map(([k, l]) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(50); }} className={`rounded-md px-2.5 py-1 text-xs font-medium ${kind === k ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{l}</button>
         ))}
-        <label className="ml-auto flex items-center gap-1 text-xs text-slate-600">Trier
+        <PeriodSelect value={period} onChange={(v) => { setPeriod(v); setLimit(50); }} className="ml-auto" />
+        <label className="flex items-center gap-1 text-xs text-slate-600">Trier
           <select value={sort} onChange={(e) => { setSort(e.target.value); setLimit(50); }} className="rounded-md border border-slate-300 px-2 py-1 text-sm">
             <option value="RECENT">Date (plus récentes)</option><option value="OLD">Date (plus anciennes)</option><option value="NAME">Élève (A → Z)</option>
             <option value="CLASS">Classe</option><option value="TYPE">Type (absences, puis retards)</option><option value="NJ">Non justifiées d'abord</option>
@@ -237,15 +247,18 @@ function MeasuresTab({ log, setLog, role, toast }) {
   const [draft, setDraft, clearDraft] = useDraft('punition', blank);
   const colles = loadPassport().colles;
   const retenue = draft.measureId === 'RETENUE';
+  const [period, setPeriod] = useState('ALL');
   const errors = [...validateMeasure({ ...draft, authorRole }), ...(retenue && draft.student ? colleErrors({ kind: 'COLLE', hours: draft.hours ?? 1, when: draft.when, student: draft.student, colles }) : [])];
   return (
     <>
     {authorRole !== 'PROFESSEUR' && <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">Colles à donner et historique des colles : onglet « Passeport de vie scolaire ».</p>}
+    {/* téléphone et tablette : le formulaire est sous la liste ; ce bouton y mène directement */}
+    <div className="mb-3 xl:hidden"><Button onClick={() => document.getElementById('nouvelle-mesure')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>＋ Nouvelle mesure</Button></div>
     <div className="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
-      <Card title="Punitions et sanctions" subtitle="Chaque mesure a un motif ; le parent confirme en avoir pris connaissance">
+      <Card title="Punitions et sanctions" subtitle="Chaque mesure a un motif ; le parent confirme en avoir pris connaissance" action={<PeriodSelect value={period} onChange={setPeriod} />}>
         <ul className="divide-y divide-slate-100">
           {/* professeur : seulement ses mesures, et celles que la Direction a choisi de partager */}
-          {[...log].filter((m) => authorRole !== 'PROFESSEUR' || authors.includes(m.author) || m.sharedWithTeachers).sort((a, b) => b.date.localeCompare(a.date)).map((m) => (
+          {[...log].filter((m) => authorRole !== 'PROFESSEUR' || authors.includes(m.author) || m.sharedWithTeachers).filter((m) => inPeriod(m.date, period)).sort((a, b) => b.date.localeCompare(a.date)).map((m) => (
             <li key={m.id} className={`flex flex-wrap items-start justify-between gap-3 py-3 ${m.cancelled ? 'opacity-60' : ''}`}>
               <div className="min-w-0">
                 <p className={`text-sm font-medium text-slate-900 ${m.cancelled ? 'line-through' : ''}`}>{sn(m.student)} <span className="font-normal text-slate-500">· {classOf(m.student)} · {formatDateFr(m.date).replace(/ \d{4}$/, '')}</span></p>
@@ -277,6 +290,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
           ))}
         </ul>
       </Card>
+      <div id="nouvelle-mesure" className="scroll-mt-24">
       <Card title="Nouvelle mesure" subtitle={authorRole === 'DIRECTION' ? 'Direction : punitions et sanctions' : 'Punitions ; les sanctions relèvent de la Direction'}>
         <div className="space-y-2 text-sm">
           <ClassStudentPicker value={draft.student} onChange={(student) => setDraft({ ...draft, student })} />
@@ -339,6 +353,7 @@ function MeasuresTab({ log, setLog, role, toast }) {
           {draft.editId && <Button variant="ghost" className="w-full" onClick={clearDraft}>Abandonner la correction</Button>}
         </div>
       </Card>
+      </div>
     </div>
     </>
   );

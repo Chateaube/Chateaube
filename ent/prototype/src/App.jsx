@@ -102,6 +102,7 @@ import { useOnline } from './online.js';
 
 import { DEFAULT_SETTINGS } from './data/settings.js';
 import { setSaturdayColles } from './rules/discipline.js';
+import { setJustifyCalendar } from './rules/attendance.js';
 import { DIRECTION_ACCOUNTS } from './data/demo.js';
 import TimetableHub from './components/TimetableHub.jsx';
 import { me, loadMe, forgetMe, ROLES } from './identity.js';
@@ -322,7 +323,7 @@ function withTamataveOrder(s) {
 export default function App() {
   const realData0 = hasRealData();
   const [settings, setSettingsState] = useState(loadSettings);
-  setSaturdayColles(Boolean(settings.discipline?.saturdayColles)); // colles du samedi : réglage de la Direction
+  setJustifyCalendar(settings); setSaturdayColles(Boolean(settings.discipline?.saturdayColles)); // colles du samedi : réglage de la Direction
   const setSettings = (next) => {
     setSettingsState(next);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* navigation privée */ }
@@ -651,17 +652,19 @@ export default function App() {
             </div>
           )}
           {staffProfile && menuNote && (
-            <div role="status" className="print:hidden mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-navy-50 px-4 py-3 text-sm text-navy-900">
+            <div role="status" className="print:hidden mb-4 hidden flex-wrap items-center gap-2 rounded-2xl bg-navy-50 px-4 py-3 text-sm text-navy-900 sm:flex">
               <span className="min-w-0 flex-1"><strong>Nouveau menu, plus court :</strong> les écrans sont regroupés par rubrique, avec des onglets en haut de l'écran. Rien n'a disparu : tapez l'ancien nom dans <strong>Rechercher</strong> (Ctrl K) pour le retrouver.</span>
               <button type="button" onClick={() => { try { localStorage.setItem('ent-menu-court-vu', '1'); } catch { /* indisponible */ } rememberPref('ent-menu-court-vu'); setMenuNote(false); }} className="shrink-0 rounded-lg px-3 py-1 text-xs font-semibold ring-1 ring-navy-200">J'ai compris</button>
             </div>
           )}
           {currentHub && (
-            <div role="tablist" aria-label={currentHub.label} className="print:hidden mb-5 flex flex-wrap gap-2 border-b border-slate-200 pb-4">
+            // téléphone : une seule ligne qui défile (le contenu commence plus haut) ; ordinateur : sur plusieurs lignes
+            <div role="tablist" aria-label={currentHub.label} className="print:hidden -mx-4 mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 px-4 pb-3 [scrollbar-width:none] sm:mx-0 sm:mb-5 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-4">
               {currentHub.tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={t.id === shownId} data-nav={`rubrique-${t.id}`}
+                  ref={t.id === shownId ? (el) => { const row = el?.parentElement; if (row && row.scrollWidth > row.clientWidth && (el.offsetLeft < row.scrollLeft || el.offsetLeft + el.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = el.offsetLeft - 16; } : undefined}
                   onClick={() => { rememberTab(currentHub.hub, t.id); goTo(t.id); }}
-                  className={`whitespace-nowrap rounded-full px-4 py-1.5 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${t.id === shownId ? 'bg-navy-500 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-navy-50 hover:text-navy-900'}`}>
+                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${t.id === shownId ? 'bg-navy-500 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-navy-50 hover:text-navy-900'}`}>
                   {t.label}{counts[t.id] > 0 && <span className="ml-2 rounded-full bg-amber-400 px-1.5 text-[11px] font-semibold text-slate-900">{counts[t.id]}</span>}
                 </button>
               ))}

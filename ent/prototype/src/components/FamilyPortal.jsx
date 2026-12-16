@@ -1,4 +1,6 @@
 import OrientationSheet, { loadSheets } from './OrientationSheet.jsx';
+import PeriodSelect from './PeriodSelect.jsx';
+import { inPeriod } from '../rules/terms.js';
 import { currentStep, sheetKind } from '../rules/orientationSheet.js';
 import FamilyContact from './FamilyContact.jsx';
 import Embedded from './Embedded.jsx';
@@ -89,7 +91,7 @@ const profileOf = (child) => [...loadProfiles(), ...STUDENT_PROFILES].find((p) =
 function Section({ title, children, action }) {
   return (
     <section className="rounded-2xl bg-white p-4 shadow-soft">
-      {(title || action) && <div className="mb-2 flex items-center justify-between gap-2">{title && <h2 className="font-display text-[15px] font-semibold text-slate-900">{title}</h2>}{action}</div>}
+      {(title || action) && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">{title && <h2 className="font-display text-[15px] font-semibold text-slate-900">{title}</h2>}{action}</div>}
       {children}
     </section>
   );
@@ -115,7 +117,7 @@ function BookDueSoon({ child }) {
 const phoneItems = () => PARENT.children.flatMap((c) => [
   ...careAlerts(c).map((v) => ({ id: `care-${v.id}`, level: 'URGENT', kind: 'SOIN', child: c.name, text: `${c.name} est passé·e au secrétariat (${v.reason.toLowerCase()})` })),
   ...loadAttendance().filter((a) => a.student === fullName(c) && a.notified !== false && justificationState(a, NOW).status === 'A_JUSTIFIER')
-    .map((a) => ({ id: `abs-${a.id}`, level: 'IMPORTANT', kind: 'ABSENCE', child: c.name, text: `${a.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${c.name} à justifier sous 24 h` })),
+    .map((a) => ({ id: `abs-${a.id}`, level: 'IMPORTANT', kind: 'ABSENCE', child: c.name, text: `${a.kind === 'ABSENCE' ? 'Absence' : 'Retard'} de ${c.name} à justifier avant le prochain jour de classe, même heure` })),
   ...MEASURES_LOG.filter((m) => m.student === fullName(c) && !m.parentAck).map((m) => ({ id: `mes-${m.id}`, level: 'IMPORTANT', kind: 'MESURE', child: c.name, text: `${c.name} : ${MEASURE[m.measure].label.toLowerCase()} à lire` })),
 ]);
 
@@ -420,6 +422,7 @@ function SchoolTab({ child, isParent, acks, setAcks, settings, audience, pending
 function SchoolLife({ child, isParent, acks, setAcks, settings }) {
   const name = fullName(child);
   const [attendance, setAttendance] = useState(loadAttendance);
+  const [period, setPeriod] = useState('ALL');
   const pp = passport(name, { attendance, ...loadPassport() }, { isNew: isNewStudent(name), today: new Date().toISOString().slice(0, 10) });
   const items = [
     ...attendance.filter((a) => a.student === name).map((a) => ({ key: a.id, date: a.date, tone: a.kind === 'ABSENCE' ? 'red' : 'amber', title: a.kind === 'ABSENCE' ? 'Absence' : 'Retard', body: `${a.slot}${a.justified ? ` · justifié : ${a.reason}` : ''}`, absence: a, ack: a.parentAck })),
@@ -428,15 +431,15 @@ function SchoolLife({ child, isParent, acks, setAcks, settings }) {
     ...loadObjects().filter((p) => p.student === name || p.owner === name).map((p) => (p.action === 'AVERTISSEMENT'
       ? { key: p.id, date: p.at.slice(0, 10), tone: 'amber', title: `Avertissement : ${objectOf(p).toLowerCase()}`, body: `${p.reason} · donné par ${p.confiscatedBy}`, ack: null }
       : { key: p.id, date: p.at.slice(0, 10), tone: 'slate', title: `${objectOf(p)} confisqué${p.duration ? ` (${PHONE_DURATIONS.find((d) => d.id === p.duration).label})` : ''}`, body: `${p.owner === name && p.student !== name ? `Objet de ${child.name}, pris avec ${p.student}. ` : ''}${p.reason} · ${p.duration ? `restitution ${shortDate(phoneReturnAt(p.at, p.duration, settings).slice(0, 10)).toLowerCase()}` : 'durée décidée par la Direction, vous serez prévenus'}`, ack: null })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  ].filter((it) => inPeriod(it.date, period)).sort((a, b) => b.date.localeCompare(a.date));
   return (
-    <Section title={`Suivi de ${child.name} (vie scolaire)`}>
+    <Section title={`Suivi de ${child.name} (vie scolaire)`} action={<PeriodSelect value={period} onChange={setPeriod} />}>
       <div className="mb-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-semibold text-navy-900">{pp.lates}</p><p className="text-[11px] text-slate-500">retard{pp.lates > 1 ? 's' : ''}</p></div>
         <div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-semibold text-navy-900">{pp.forgets}</p><p className="text-[11px] text-slate-500">oubli{pp.forgets > 1 ? 's' : ''}</p></div>
         <div className="rounded-xl bg-amber-50 p-2"><p className="text-lg font-semibold text-amber-800">{pp.collesDue} h</p><p className="text-[11px] text-amber-800">de colle à faire</p></div>
       </div>
-      {items.length === 0 ? <p className="text-sm text-slate-500">Aucune absence, aucun retard ni aucune mesure ce trimestre.</p> : (
+      {items.length === 0 ? <p className="text-sm text-slate-500">Aucune absence, aucun retard ni aucune mesure sur cette période.</p> : (
         <ul className="space-y-3">
           {items.map((it) => {
             const ack = acks[it.key] ?? it.ack;

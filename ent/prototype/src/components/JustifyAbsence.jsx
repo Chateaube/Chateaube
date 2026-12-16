@@ -22,7 +22,7 @@ export function JustifyAbsence({ absence, now, by, onDone, open: startOpen = fal
   const proofNeeded = streak >= PROOF_FROM_DAYS;
   if (st.status === 'JUSTIFIEE') return <p className="mt-1 text-xs font-medium text-emerald-700">✓ Justifiée{absence.request?.acceptedAt ? ' (acceptée par la vie scolaire)' : ''}</p>;
   if (st.status === 'EN_ATTENTE') return <p className="mt-1 text-xs text-navy-800">Justification envoyée le {fmt(absence.request.at)} ({absence.request.reason.toLowerCase()}) — la vie scolaire la regarde.</p>;
-  if (st.status === 'NON_JUSTIFIEE') return <p className="mt-1 text-xs text-red-800">{absence.request?.refused ? `Justification refusée : ${absence.request.refused.why}. ` : ''}Non justifiée (délai de 24 h dépassé le {fmt(st.deadline)}).</p>;
+  if (st.status === 'NON_JUSTIFIEE') return <p className="mt-1 text-xs text-red-800">{absence.request?.refused ? `Justification refusée : ${absence.request.refused.why}. ` : ''}Non justifiée (délai dépassé le {fmt(st.deadline)}).</p>;
   const send = () => {
     const req = { reason: draft.reason, note: draft.note.trim(), photo: draft.photo?.dataUrl ?? null, at: now, by };
     const e = familyRequestErrors(absence, req, now, { streak });

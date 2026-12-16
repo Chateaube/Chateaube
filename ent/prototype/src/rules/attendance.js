@@ -1,3 +1,5 @@
+import { addSchoolDays } from './discipline.js';
+
 // Appel : état d'une séance selon l'heure, et bilan des présences.
 
 const min = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -44,18 +46,21 @@ export const nextToDo = (sessions, now, records) =>
   sessions.find((s) => sessionState(s, now, records[s.id]) === 'EN_COURS') ?? sessions.find((s) => sessionState(s, now, records[s.id]) === 'OUBLIE');
 
 /* ---------- Justification d'une absence ou d'un retard ----------
- * Règle de l'établissement : 24 heures au plus après le début de l'absence (heure du créneau ; 7h00 pour
- * une journée entière). Passé ce délai, l'absence est NON JUSTIFIÉE automatiquement, même si la famille
- * apporte un motif ensuite. */
+ * Règle de l'établissement : 24 heures en jours de classe après le début de l'absence (heure du créneau ;
+ * 7h00 pour une journée entière), soit la même heure le jour de classe suivant : week-ends, jours fériés et
+ * vacances ne comptent pas. Passé ce délai, l'absence est NON JUSTIFIÉE automatiquement. */
 export const JUSTIFY_HOURS = 24;
-const plusHours = (local, h) => new Date(new Date(`${local}:00Z`).getTime() + h * 3_600_000).toISOString().slice(0, 16);
+// calendrier de l'école (vacances, fériés) : fourni par l'application au chargement des réglages
+let schoolCalendar = { calendar: [] };
+export function setJustifyCalendar(settings) { schoolCalendar = { calendar: settings?.calendar ?? [] }; }
 
 /** Début de l'absence ('AAAA-MM-JJTHH:MM') : première heure lue dans le créneau (« 07h00–09h00 »), sinon 7h00. */
 export function absenceStart(a) {
   const m = /(\d{1,2})\s*h\s*(\d{2})?/.exec(a.slot ?? '');
   return `${a.date}T${m ? `${m[1].padStart(2, '0')}:${m[2] ?? '00'}` : '07:00'}`;
 }
-export const justifyDeadline = (a) => plusHours(absenceStart(a), JUSTIFY_HOURS);
+/** Même heure, le jour de classe suivant (week-ends, fériés et vacances sautés). */
+export const justifyDeadline = (a, settings = schoolCalendar) => `${addSchoolDays(a.date, 1, settings)}T${absenceStart(a).slice(11)}`;
 
 /** JUSTIFIEE, A_JUSTIFIER (avec les heures restantes) ou NON_JUSTIFIEE (délai dépassé). */
 export function justification(a, now) {
@@ -100,7 +105,7 @@ export function familyRequestErrors(a, req, now, { streak = 1 } = {}) {
   const e = [];
   if (a.justified) e.push('Déjà justifiée.');
   if (a.request && !a.request.refused) e.push('Une justification est déjà envoyée : la vie scolaire la regarde.');
-  if (now >= justifyDeadline(a)) e.push('Le délai de 24 h est dépassé : l\'absence reste non justifiée. Vous pouvez écrire à la vie scolaire.');
+  if (now >= justifyDeadline(a)) e.push('Le délai de 24 h (jours de classe) est dépassé : l\'absence reste non justifiée. Vous pouvez écrire à la vie scolaire.');
   if (!JUSTIFY_REASONS.includes(req.reason)) e.push('Choisissez un motif.');
   if (req.reason === 'Autre' && !(req.note ?? '').trim()) e.push('Précisez le motif.');
   if (streak >= PROOF_FROM_DAYS && !req.photo) e.push(`Absence de ${streak} jours d'affilée : joignez la photo du justificatif (certificat médical pour une maladie).`);
@@ -119,7 +124,9 @@ export function timeLeftLabel(a, now) {
   const ms = new Date(`${justifyDeadline(a)}:00Z`) - new Date(`${now}:00Z`);
   if (ms <= 0) return 'délai dépassé';
   const minutes = Math.floor(ms / 60000);
-  return minutes < 60 ? `il reste ${minutes} min` : `il reste ${Math.floor(minutes / 60)} h`;
+  if (minutes < 60) return `il reste ${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  return h < 48 ? `il reste ${h} h` : `il reste ${Math.floor(h / 24)} jours`;
 }
 
 // Passeport de vie scolaire : 12 coupons d'absence par an. Une fois épuisés, la vie scolaire délivre un

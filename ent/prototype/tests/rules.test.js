@@ -1948,7 +1948,7 @@ test('justification par la famille : motif, délai de 24 h, en attente de la vie
   assert.equal(timeLeftLabel(a, '2026-10-14T12:30'), 'il reste 30 min');
   assert.deepEqual(familyRequestErrors(a, { reason: 'Maladie' }, '2026-10-13T18:30'), []);
   assert.equal(familyRequestErrors(a, { reason: 'Autre', note: ' ' }, '2026-10-13T18:30').length, 1);
-  assert.match(familyRequestErrors(a, { reason: 'Maladie' }, '2026-10-14T13:00')[0], /délai de 24 h est dépassé/);
+  assert.match(familyRequestErrors(a, { reason: 'Maladie' }, '2026-10-14T13:00')[0], /délai de 24 h \(jours de classe\) est dépassé/);
   const sent = { ...a, request: { reason: 'Maladie', at: '2026-10-13T18:31' } };
   assert.equal(justificationState(sent, '2026-10-15T09:00').status, 'EN_ATTENTE'); // déposée à temps : jamais « non justifiée » en attendant
   assert.equal(justificationState({ ...sent, request: { ...sent.request, refused: { why: 'pas de certificat' } } }, '2026-10-15T09:00').status, 'NON_JUSTIFIEE');
@@ -3330,4 +3330,12 @@ test('dernière connexion : date et heure', async () => {
   const { lastSeen } = await import('../src/rules/logins.js');
   assert.equal(lastSeen(null), 'jamais connecté·e');
   assert.match(lastSeen('2026-12-15T05:42:00Z'), /^dernière connexion le \d{2}\/12\/2026 à \d{2}h42$/);
+});
+
+test('justification : 24 h en jours de classe (week-ends et vacances sautés)', async () => {
+  const { justifyDeadline } = await import('../src/rules/attendance.js');
+  const settings = { calendar: [{ start: '2026-12-19', end: '2027-01-03', label: 'Vacances', kind: 'VACANCES' }] };
+  assert.equal(justifyDeadline({ date: '2026-12-08', slot: '09h00–10h00' }, settings), '2026-12-09T09:00'); // mardi → mercredi
+  assert.equal(justifyDeadline({ date: '2026-12-11', slot: '14h00–15h00' }, settings), '2026-12-14T14:00'); // vendredi → lundi
+  assert.equal(justifyDeadline({ date: '2026-12-18' }, settings), '2027-01-04T07:00'); // veille des vacances → rentrée
 });

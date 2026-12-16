@@ -43,3 +43,22 @@ export function carnetForTerm(carnet, termId) {
   const t = carnet.byTerm?.[termId] ?? {};
   return { ...carnet, evaluations, comments: t.comments ?? {}, myComps: t.myComps ?? {}, validated: t.validated ?? {}, flags: t.flags ?? {} };
 }
+
+/* ---------- Filtre par période (listes : absences, punitions…) ----------
+ * 'ALL' : toute l'année ; 'T1' / 'T2' / 'T3' : trimestre (du début à l'arrêt des notes) ; 'M2026-10' : un mois. */
+const MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export function periodOptions() {
+  const months = [];
+  for (let d = new Date(`${TERMS[0].start}T12:00:00Z`); d.toISOString().slice(0, 10) <= TERMS[TERMS.length - 1].stop; d.setUTCMonth(d.getUTCMonth() + 1)) {
+    months.push([`M${d.toISOString().slice(0, 7)}`, `${MONTHS_FR[d.getUTCMonth()]} ${d.getUTCFullYear()}`]);
+  }
+  return [['ALL', 'Toute l\'année'], ...TERMS.map((t) => [t.id, t.label]), ...months];
+}
+/** La date (AAAA-MM-JJ) est-elle dans la période ? Une date inconnue n'apparaît que dans « Toute l'année ». */
+export function inPeriod(iso, period) {
+  if (!period || period === 'ALL') return true;
+  const d = String(iso ?? '').slice(0, 10);
+  if (!d) return false;
+  if (period.startsWith('M')) return d.slice(0, 7) === period.slice(1);
+  return termOfDate(d) === period;
+}

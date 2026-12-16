@@ -6,6 +6,7 @@ import { ONLINE, rememberPref } from '../online/client.js';
 import { numKey } from '../rules/studentList.js';
 import { currentStudents } from '../importStore.js';
 import GradebookGuide from './GradebookGuide.jsx';
+import { useNarrow } from '../useNarrow.js';
 import { readStored, writeStored } from '../persist.js';
 import { onSync, syncState } from '../online/docs.js';
 import { queueLiveNotes } from '../online/autoNotes.js';
@@ -303,6 +304,12 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
   const editEv = (ev) => setDraft({ ...blank, ...ev, comment: ev.comment ?? '', themesText: (ev.themes ?? []).join(', '), competencies: ev.competencies ?? [] });
   // site d'essai : comme dans Pronote, le devoir le plus récent en premier (à côté des noms)
   const cols = NOUVEAU ? [...evaluations].sort((a, b) => String(b.date).localeCompare(String(a.date))) : evaluations;
+  // téléphone : un seul devoir à la fois (choisi dans la ligne au-dessus du tableau), les noms et les notes lisibles
+  const narrow = useNarrow();
+  const [pickedEv, setPickedEv] = useState(null);
+  const oneByOne = narrow && !app && cols.length > 1;
+  const shownEv = oneByOne ? (cols.find((e) => e.id === pickedEv) ?? cols[0]) : null;
+  const shownCols = shownEv ? [shownEv] : cols;
   // à partir du 2e trimestre : chaque devoir se valide ; validé, ses notes ne bougent plus (la Direction seule le rouvre)
   const lockable = NOUVEAU && termDef.id && termDef.id !== TERMS[0].id;
   const frozen = (ev) => teacherView && Boolean(ev.lockedAt);
@@ -353,14 +360,32 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
         {evaluations.length === 0 && !app ? (
           <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Aucune note pour ce trimestre. Ajoutez une première évaluation (DS, oral, exposé…).</p>
         ) : (
+          <>
+          {oneByOne && (
+            <div className="-mx-5 mb-2 px-5">
+              <p className="mb-1 text-xs text-slate-600">Devoir affiché ({cols.length} au total) :</p>
+              <div role="tablist" aria-label="Devoir affiché" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {cols.map((ev) => {
+                  const missing = service.students.filter((st) => !String(grades[st]?.[ev.id] ?? '').trim()).length;
+                  return (
+                    <button key={ev.id} type="button" role="tab" aria-selected={ev.id === shownEv.id} onClick={() => setPickedEv(ev.id)}
+                      className={`shrink-0 rounded-xl px-3 py-1.5 text-left text-xs ${ev.id === shownEv.id ? 'bg-navy-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                      <span className="block font-semibold">{ev.type} · {fmtDate(ev.date)}</span>
+                      <span className={`block ${ev.id === shownEv.id ? 'text-white/80' : missing ? 'text-amber-700' : 'text-slate-500'}`}>{missing ? `${missing} à saisir` : 'complet'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="-mx-5 overflow-x-auto">
-            <table data-grid className={`${!NOUVEAU || app ? 'w-full' : 'w-auto'} text-sm`} style={{ minWidth: NOUVEAU ? 370 + evaluations.length * 96 + (app ? 400 : 0) : 260 + evaluations.length * 130 }}>
+            <table data-grid className={`${!NOUVEAU || app ? 'w-full' : 'w-auto'} text-sm`} style={{ minWidth: oneByOne ? undefined : NOUVEAU ? 370 + evaluations.length * 96 + (app ? 400 : 0) : 260 + evaluations.length * 130 }}>
               <thead>
                 <tr className="border-y border-slate-100 bg-slate-50 text-left align-bottom text-xs text-slate-500">
-                  <th className="sticky left-0 z-20 bg-slate-50 px-3 py-2 font-medium shadow-[2px_0_0_#e2e8f0]" style={NOUVEAU ? { width: 230 } : undefined}>{NOUVEAU ? `${service.students.length} élèves` : 'Élève'}</th>
+                  <th className="sticky left-0 z-20 bg-slate-50 px-3 py-2 font-medium shadow-[2px_0_0_#e2e8f0]" style={NOUVEAU ? { width: oneByOne ? 150 : 230 } : undefined}>{NOUVEAU ? `${service.students.length} élèves` : 'Élève'}</th>
                   {NOUVEAU && <th className="bg-slate-100 px-2 py-2 text-right font-medium" style={{ width: 64 }}>Moy.</th>}
-                  {NOUVEAU && <th className="bg-slate-100 px-2 py-2 text-center font-medium" style={{ width: 56 }} title="Notes comptées / devoirs">Notes</th>}
-                  {cols.map((ev) => NOUVEAU ? (
+                  {NOUVEAU && !oneByOne && <th className="bg-slate-100 px-2 py-2 text-center font-medium" style={{ width: 56 }} title="Notes comptées / devoirs">Notes</th>}
+                  {shownCols.map((ev) => NOUVEAU ? (
                     <th key={ev.id} className="border-l border-slate-200 px-1 py-2 text-center font-normal" style={{ width: 112, maxWidth: 112 }}>
                       <button type="button" disabled={validated || ev.fromMockExam || frozen(ev)} onClick={() => editEv(ev)} title={`${ev.title}${ev.fromMockExam || frozen(ev) ? '' : ' — cliquer pour modifier ou supprimer'}`}
                         className="w-full rounded px-1 py-0.5 hover:bg-white disabled:hover:bg-transparent">
@@ -410,8 +435,8 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                         {!NOUVEAU && n < min && <p className="text-[11px] font-normal text-amber-700">{n} note{n > 1 ? 's' : ''} retenue{n > 1 ? 's' : ''}</p>}
                       </td>
                       {NOUVEAU && <td className="bg-slate-50 px-2 py-2.5 text-right font-semibold tabular-nums text-navy-900">{fmtAvg(avgs[i])}</td>}
-                      {NOUVEAU && <td className={`bg-slate-50 px-2 py-2.5 text-center tabular-nums ${n < min ? 'text-amber-700' : 'text-slate-600'}`} title={n < min ? `Minimum : ${min} notes` : undefined}>{n}/{evaluations.length}</td>}
-                      {cols.map((ev) => (
+                      {NOUVEAU && !oneByOne && <td className={`bg-slate-50 px-2 py-2.5 text-center tabular-nums ${n < min ? 'text-amber-700' : 'text-slate-600'}`} title={n < min ? `Minimum : ${min} notes` : undefined}>{n}/{evaluations.length}</td>}
+                      {shownCols.map((ev) => (
                         <td key={ev.id} className={NOUVEAU ? 'border-l border-slate-100 px-1 py-2' : 'px-2 py-2'} style={NOUVEAU ? { width: 112, maxWidth: 112 } : undefined}>
                           {validated || frozen(ev) ? <span className="tabular-nums">{grades[s]?.[ev.id] || '—'}</span>
                             : <GradeCell value={grades[s]?.[ev.id] ?? ''} max={ev.scale} allowDisp={isEps(service)} onChange={(v) => setCell(s, ev.id, v)} />}
@@ -454,8 +479,8 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                 <tr className="bg-slate-50 text-xs text-slate-600">
                   <td className="sticky left-0 z-20 bg-slate-50 px-3 py-2 font-medium shadow-[2px_0_0_#e2e8f0]">Classe</td>
                   {NOUVEAU && <td className="bg-slate-100 px-2 py-2 text-right font-semibold tabular-nums">{fmtAvg(stats.avg)}</td>}
-                  {NOUVEAU && <td className="bg-slate-100" />}
-                  {cols.map((ev) => {
+                  {NOUVEAU && !oneByOne && <td className="bg-slate-100" />}
+                  {shownCols.map((ev) => {
                     const st = classStats(service.students.map((s) => studentAverage([ev], grades[s], BONUS_ENABLED ? bonus[s] : undefined)));
                     return <td key={ev.id} className="px-2 py-2 tabular-nums">moy. {fmtAvg(st.avg)}<br />{fmtAvg(st.min)} – {fmtAvg(st.max)}</td>;
                   })}
@@ -465,6 +490,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
               </tfoot>
             </table>
           </div>
+          </>
         )}
         <div className="mt-4 rounded-xl border border-navy-100 bg-navy-50/60 p-3 text-sm text-slate-800">
           <p className="mb-1.5 font-semibold text-navy-900">Codes à la place d'une note</p>
