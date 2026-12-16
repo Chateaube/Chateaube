@@ -128,11 +128,13 @@ function MyLife({ life: all }) {
   const short = (x) => shortSubject({ subject: x });
   const day = (iso) => { if (!iso) return 'date non notée'; const d = new Date(`${String(iso).slice(0, 10)}T12:00:00`); return `${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${frDate(iso).slice(0, 5)}`; };
   const pill = (ok, yes, no) => <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{ok ? yes : no}</span>;
-  const block = (title, list, render, none = 'Aucun.') => (
+  // rubrique affichée seulement si elle contient quelque chose (pas de « Objets confisqués (0) »)
+  const block = (title, list, render) => (list.length ? (
     <Box title={`${title} (${list.length})`}>
-      {list.length ? <ul className="space-y-1.5 text-sm">{list.map((x, i) => <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">{render(x)}</li>)}</ul> : <p className="text-sm text-slate-500">{none}</p>}
+      <ul className="space-y-1.5 text-sm">{list.map((x, i) => <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">{render(x)}</li>)}</ul>
     </Box>
-  );
+  ) : null);
+  const empty = ['absences', 'retards', 'colles', 'mesures', 'oublis', 'objets'].every((k) => !(life[k] ?? []).length);
   const absLine = (a, late) => { const l = lifeLine(a.slot, { late, short }); return (
     <span className="flex items-start justify-between gap-2"><span><span className="font-medium">{day(a.date)}</span>{l.when ? ` · ${l.when}` : ''}{l.courses.length > 0 && <span className="block text-xs text-slate-500">{l.courses.join(', ')}</span>}</span>
       {late ? pill(a.justified, 'justifié', 'non justifié') : pill(a.justified, 'justifiée', 'non justifiée')}</span>); };
@@ -147,18 +149,18 @@ function MyLife({ life: all }) {
           <button key={id} type="button" aria-pressed={term === id} onClick={() => setTerm(id)} className={`rounded-full px-3 py-1 text-sm font-medium ${term === id ? 'bg-navy-900 text-white' : 'bg-white text-navy-800 ring-1 ring-slate-200'}`}>{label}</button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {empty ? <Box title="Ma vie scolaire"><p className="text-sm text-slate-600">Rien de noté pour cette période.</p></Box> : <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[[count(life.absences.length, 'absence', 'absences'), nj ? `dont ${nj} non justifiée${nj > 1 ? 's' : ''}` : 'toutes justifiées', nj > 0],
           [count(life.retards.length, 'retard', 'retards'), '', false],
           [count(life.mesures.length, 'punition', 'punitions'), '', life.mesures.length > 0],
-          [count(todo, 'colle à faire', 'colles à faire'), '', todo > 0]].map(([a, b, warn]) => (
+          [count(todo, 'colle à faire', 'colles à faire'), '', todo > 0]].filter(([a]) => !a.startsWith('0 ')).map(([a, b, warn]) => (
           <p key={a} className={`rounded-xl p-2 text-center text-sm ${warn ? 'bg-amber-50 text-amber-900' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}><strong className="block">{a}</strong>{b && <span className="text-xs">{b}</span>}</p>
         ))}
-      </div>
-      {block('Absences', life.absences ?? [], (a) => absLine(a, false), 'Aucune.')}
+      </div>}
+      {block('Absences', life.absences ?? [], (a) => absLine(a, false))}
       {block('Retards', life.retards ?? [], (a) => absLine(a, true))}
       {block('Colles et TIG', life.colles ?? [], (c) => <span className="flex items-start justify-between gap-2"><span>{c.tig ? 'TIG' : `Colle de ${c.hours} h`} · {frDate(c.when)}{String(c.when).length > 10 ? ` à ${String(c.when).slice(11, 16).replace(':', 'h')}` : ''}<span className="block text-xs text-slate-500">{c.reason}</span></span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${COLLE[c.status]?.[1] ?? ''}`}>{COLLE[c.status]?.[0] ?? c.status}</span></span>, 'Aucune.')}
-      {block('Punitions et sanctions', life.mesures ?? [], (m) => <><span className={m.sanction ? 'font-semibold text-red-800' : 'font-medium'}>{m.label}</span> · {frDate(m.date)}<span className="block text-xs text-slate-500">{m.reason}</span></>, 'Aucune.')}
+      {block('Punitions et sanctions', life.mesures ?? [], (m) => <><span className={m.sanction ? 'font-semibold text-red-800' : 'font-medium'}>{m.label}</span> · {frDate(m.date)}<span className="block text-xs text-slate-500">{m.reason}</span></>)}
       {block('Oublis', life.oublis ?? [], (f) => <>{f.kind} · {frDate(f.date)}{f.note ? <span className="block text-xs text-slate-500">{f.note}</span> : null}</>)}
       {block('Objets confisqués', life.objets ?? [], (o) => <>{o.warning ? 'Avertissement' : o.object} · {frDate(o.at)} · {o.returned ? 'rendu' : 'à la vie scolaire'}<span className="block text-xs text-slate-500">{o.reason}</span></>)}
     </>

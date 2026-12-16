@@ -1347,7 +1347,7 @@ import { AMBIANCES, PALETTES, MOTIFS, NOT_SECULAR, activeAmbiance, ambianceError
 test('ambiances : dates (hémisphère sud), Nouvel An lunaire, chevauchements, réglages', () => {
   assert.equal(activeAmbiance('2026-10-18').id, 'OCTOBRE_ROSE');
   assert.equal(activeAmbiance('2026-10-28').id, 'OCTOBRE_ROSE'); // plus d'Halloween
-  assert.equal(activeAmbiance('2026-12-24'), null); // plus de Noël
+  assert.equal(activeAmbiance('2026-12-24').id, 'FIN_ANNEE'); // pas de Noël : fêtes de fin d'année, laïques
   assert.equal(activeAmbiance('2027-01-03').id, 'NOUVEL_AN'); // décembre → janvier
   assert.equal(activeAmbiance('2026-09-25').id, 'PRINTEMPS'); // printemps austral
   assert.equal(activeAmbiance('2027-03-28').id, 'MEMOIRE_1947'); // la plus courte l'emporte sur l'automne
