@@ -33,7 +33,9 @@ export function releveTotals(rows) {
   const head = rows.findIndex((r) => clean(r?.[2]) === 'Élève');
   const lines = (head < 0 ? [] : rows.slice(head + 1)).filter((r) => clean(r?.[2]) && clean(r?.[4])).map((r) => {
     const from = day(r[0]); const to = day(r[1]) ?? from;
-    return { who: clean(r[2]), type: clean(r[4]), part: clean(r[5]), source: clean(r[7]) || TICKET, remark: clean(r[9]),
+    // type écrit librement (« retard », « Retard 15 min », « Absence journée ») : on garde le mot de tête
+    const t = clean(r[4]); const type = /^retard/i.test(t) ? 'Retard' : /^absen/i.test(t) ? 'Absence' : t;
+    return { who: clean(r[2]), type, part: clean(r[5]), source: clean(r[7]) || TICKET, remark: clean(r[9]),
       from, to, count: clean(r[11]), halves: clean(r[12]), notJustified: clean(r[6]) === 'Non' };
   });
   const totals = {};
@@ -41,7 +43,9 @@ export function releveTotals(rows) {
   lines.forEach((l) => {
     // compte pour le bulletin : la case du classeur (calculée ou tranchée) ; sinon le ticket fait foi, et une ligne du
     // cahier de textes ne compte que si aucun ticket ne couvre ce jour-là
-    let counts = l.count === 'Oui' ? true : l.count === 'Non' ? false : null;
+    // un retard compte toujours (la colonne « Compte pour le bulletin » vaut pour les absences en demi-journées),
+    // sauf doublon : ligne du cahier de textes quand un ticket couvre déjà ce retard ce jour-là
+    let counts = l.type === 'Retard' ? null : l.count === 'Oui' ? true : l.count === 'Non' ? false : null;
     if (counts === null) {
       counts = l.source !== CAHIER || l.from == null ? l.source !== CAHIER
         : !lines.some((o) => o !== l && o.who === l.who && o.type === l.type && o.source === TICKET && o.from != null && o.from <= l.to && (o.to ?? o.from) >= l.from);

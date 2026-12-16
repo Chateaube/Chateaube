@@ -3366,3 +3366,14 @@ test('bulletin : la correction de la Direction reste prise malgré un espace de 
   assert.equal(finalText('Autre texte.', { original: 'Bon trimestre.', text: 'Corrigé.' }), 'Corrigé.'); // la relecture prime toujours
   assert.deepEqual(finalComps(['Courir ', 'Nager'], { original: ['Courir', 'Nager'], text: ['Courir vite'] }), ['Courir vite']);
 });
+
+test('relevé du 1er trimestre : chaque retard compte, même marqué « Non » dans la colonne du bulletin', async () => {
+  const { releveTotals } = await import('../src/rules/absenceReleve.js');
+  const head = ['Date', 'Jusqu\'au', 'Élève', 'Classe', 'Type', 'Demi-journée', 'Justifiée', 'Source', '', 'Remarque', '', 'Compte', 'Demi-journées'];
+  const row = (date, type, source, count) => [date, '', 'TEST Élève', '2nde', type, '', '', source, '', '', '', count, ''];
+  const { totals } = releveTotals([head,
+    row('01/10/2026', 'Retard', 'Ticket BVS', 'Non'), row('02/10/2026', 'retard 15 min', 'Ticket BVS', ''),
+    row('03/10/2026', 'Retard', 'Cahier de textes', ''), row('03/10/2026', 'Retard', 'Ticket BVS', 'Oui'), // même jour : un seul retard
+    row('05/10/2026', 'Absence', 'Ticket BVS', 'Non')]);
+  assert.deepEqual(totals['TEST Élève'], { justified: 0, unjustified: 0, late: 3 });
+});
