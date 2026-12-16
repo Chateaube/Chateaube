@@ -18,7 +18,8 @@ import { loadAnnouncements } from '../announcementsStore.js';
 import { receives } from '../rules/announcements.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, termOfDate, carnetForTerm, termById } from '../rules/terms.js';
-import { gradebookTodo } from '../rules/teacherTodo.js';
+import { termTodo, fullListFrom } from '../rules/teacherTodo.js';
+const frDay = (iso) => iso.split('-').reverse().join('/');
 import { loadCarnet, myServices, saveCarnet } from '../gradebookStore.js';
 import { sameSubject } from '../rules/timetableImport.js';
 import { minEvaluationsFor } from '../rules/grading.js';
@@ -131,12 +132,21 @@ export default function TeacherPortal({ go, settings, as = null }) {
 
       <Card title="À faire">
         <ul className="space-y-2">
-          {ONLINE && <li className="text-sm text-slate-700">Notes, appréciations et compétences du {TERM.label} : à saisir dans <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('grades')}>Notes et appréciations</button> — {NOUVEAU ? <>arrêt des notes le <strong>{TERMS[0].stopText}</strong>, saisie ouverte jusqu'au <strong>{TERMS[0].closeText}</strong></> : <>arrêt des notes le <strong>{frStop(TERM.stop)}</strong></>}. Besoin d'aide ? <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('teacher-guide')}>Mode d'emploi</button>.</li>}
+          {ONLINE && <li className="text-sm text-slate-700">Notes, appréciations et compétences du {TERM.label} : à saisir dans <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('grades')}>Notes et appréciations</button> — {NOUVEAU ? <>arrêt des notes le <strong>{TERM.stopText}</strong>, saisie ouverte jusqu'au <strong>{TERM.closeText}</strong></> : <>arrêt des notes le <strong>{frStop(TERM.stop)}</strong></>}. Besoin d'aide ? <button type="button" className="font-medium text-navy-700 underline" onClick={() => go('teacher-guide')}>Mode d'emploi</button>.</li>}
           {NOUVEAU && ONLINE && (() => {
-            // trimestre à finir : le 1er tant que sa saisie est ouverte, sinon celui du jour
-            const t = termById(todayIso() <= TERMS[0].closeAt.slice(0, 10) ? TERMS[0].id : termOfDate(todayIso()));
-            const rows = gradebookTodo(myServices(), carnetForTerm(loadCarnet(), t.id), (sv) => minEvaluationsFor(sv, settings.grading.minEvaluations, t.id));
+            // trimestre en cours : liste complète seulement le dernier mois ; avant, les classes sans devoir ce mois-ci
+            const t = termById(TERM.id);
+            const { phase, month, rows } = termTodo(myServices(), carnetForTerm(loadCarnet(), t.id), (sv) => minEvaluationsFor(sv, settings.grading.minEvaluations, t.id), { term: t, today: todayIso() });
             const open = (r) => { setIntent('grades', { cls: r.cls, subject: r.subject }); go('grades'); };
+            if (phase === 'MOIS') {
+              if (!rows.length) return <li className="text-sm text-emerald-800">✓ {t.label} : rien à signaler pour l'instant. Le point complet (notes minimum, appréciations, compétences) arrive à partir du {frDay(fullListFrom(t))}.</li>;
+              return rows.map((r) => (
+                <li key={r.id} className="flex items-start gap-3">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-navy-500" />
+                  <button type="button" onClick={() => open(r)} className="text-left text-sm text-slate-800 hover:underline"><strong>{r.cls} · {sl(r.subject, r.cls)}</strong> : aucun devoir en {month} pour l'instant, pensez à en prévoir un (DS, interrogation…).</button>
+                </li>
+              ));
+            }
             if (!rows.length) return <li className="text-sm text-emerald-800">✓ {t.label} : rien ne manque dans vos classes (ou tout est validé).</li>;
             return rows.map((r) => (
               <li key={r.id} className="flex items-start gap-3">

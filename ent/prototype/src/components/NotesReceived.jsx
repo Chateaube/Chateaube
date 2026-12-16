@@ -21,7 +21,7 @@ import { termCarnets } from '../termView.js';
 import { NOUVEAU } from '../essai.js';
 import { TERMS, carnetForTerm } from '../rules/terms.js';
 import { TERM } from '../termState.js';
-import { gradebookTodo } from '../rules/teacherTodo.js';
+import { termTodo, fullListFrom } from '../rules/teacherTodo.js';
 import { minEvaluationsFor } from '../rules/grading.js';
 import TeacherPortal from './TeacherPortal.jsx';
 
@@ -288,25 +288,32 @@ export default function NotesReceived({ settings, go }) {
 function MissingWork({ rows, settings, open }) {
   const t = TERM;
   const minFor = (sv) => minEvaluationsFor(sv, settings?.grading?.minEvaluations, t.id);
-  const list = rows.filter((r) => r.services.length).map((r) => ({ r, todo: gradebookTodo(r.services, carnetForTerm(r.carnet, t.id), minFor) }));
+  const today = new Date().toISOString().slice(0, 10);
+  // liste complète seulement le dernier mois du trimestre ; avant, les classes sans devoir ce mois-ci (à partir du 20)
+  const phased = rows.filter((r) => r.services.length).map((r) => ({ r, ...termTodo(r.services, carnetForTerm(r.carnet, t.id), minFor, { term: t, today }) }));
+  const phase = phased[0]?.phase ?? 'FIN'; const month = phased[0]?.month;
+  const list = phased.map(({ r, rows: todo }) => ({ r, todo }));
   const late = list.filter((x) => x.todo.length);
   const done = list.length - late.length;
   const [small, setSmall] = useState(() => { try { return localStorage.getItem('ent-ce-qui-manque-reduit') === '1'; } catch { return false; } });
   const toggle = () => { const v = !small; setSmall(v); try { localStorage.setItem('ent-ce-qui-manque-reduit', v ? '1' : '0'); } catch { /* rien */ } };
-  const line = (x) => [x.missingEvals && `${x.missingEvals} devoir${x.missingEvals > 1 ? 's' : ''} manquant${x.missingEvals > 1 ? 's' : ''} (${x.evals}/${x.min})`,
+  if (phase === 'AVANT') return null; // trimestre pas encore commencé
+  const line = (x) => (x.noEvalThisMonth ? `aucun devoir en ${month} pour l'instant` : [x.missingEvals && `${x.missingEvals} devoir${x.missingEvals > 1 ? 's' : ''} manquant${x.missingEvals > 1 ? 's' : ''} (${x.evals}/${x.min})`,
     x.toWrite && `${x.toWrite} appréciation${x.toWrite > 1 ? 's' : ''} à écrire`, x.toValidate && `${x.toValidate} appréciation${x.toValidate > 1 ? 's' : ''} à valider`,
-    x.noComps && 'compétences non renseignées'].filter(Boolean).join(' · ');
+    x.noComps && 'compétences non renseignées'].filter(Boolean).join(' · '));
   return (
-    <Card title={`Ce qui manque — ${t.label}`} subtitle={`${late.length} professeur${late.length > 1 ? 's' : ''} incomplet${late.length > 1 ? 's' : ''} · ${done} à jour (tout saisi ou validé). Cliquez « Actualiser » plus bas pour les dernières saisies.`}
+    <Card title={phase === 'MOIS' ? `Devoirs du mois — ${t.label}` : `Ce qui manque — ${t.label}`} subtitle={phase === 'MOIS'
+      ? `À partir du 20 de chaque mois : les classes sans aucun devoir ce mois-ci. Le point complet (notes minimum, appréciations, compétences) arrive à partir du ${fullListFrom(t).split('-').reverse().join('/')}.`
+      : `${late.length} professeur${late.length > 1 ? 's' : ''} incomplet${late.length > 1 ? 's' : ''} · ${done} à jour (tout saisi ou validé). Cliquez « Actualiser » plus bas pour les dernières saisies.`}
       action={<Button variant="secondary" className="!py-1 text-xs" onClick={toggle} aria-expanded={!small}>{small ? 'Afficher le détail' : 'Réduire'}</Button>}>
-      {small ? null : late.length === 0 ? <p className="text-sm text-emerald-800">✓ Tous les professeurs sont à jour.</p> : (
+      {small ? null : late.length === 0 ? <p className="text-sm text-emerald-800">{phase === 'MOIS' ? `✓ Rien à signaler pour l'instant${Number(new Date().getDate()) < 20 ? ' (vérification à partir du 20 du mois)' : ` : chaque classe a déjà un devoir en ${month}`}.` : '✓ Tous les professeurs sont à jour.'}</p> : (
         <ul className="divide-y divide-slate-100">
           {late.map(({ r, todo }) => (
             <li key={r.id} className="py-2 text-sm">
               <p className="flex flex-wrap items-center justify-between gap-2"><strong className="text-slate-900">{r.name}</strong>
                 <Button variant="secondary" className="!py-0.5 text-xs" onClick={() => open(r)}>Ouvrir son carnet</Button></p>
               <ul className="mt-1 space-y-0.5">
-                {todo.map((x) => <li key={x.id} className="text-slate-700"><span className="font-medium">{x.cls} · {sl(x.subject, x.cls)}</span> : <span className="text-amber-800">{line(x)}</span></li>)}
+                {todo.map((x) => <li key={x.id} className="text-slate-700"><span className="font-medium">{x.cls} · {sl(x.subject, x.cls)}</span> : <span className={x.noEvalThisMonth ? 'text-navy-800' : 'text-amber-800'}>{line(x)}</span></li>)}
               </ul>
             </li>
           ))}

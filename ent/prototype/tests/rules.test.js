@@ -3414,3 +3414,21 @@ test('trimestre en cours : bascule 4 jours après le début du conseil ; clés d
   assert.equal(termDocKey('corrections', 'T1'), 'corrections');
   assert.equal(termDocKey('corrections', 'T2'), 'corrections:T2');
 });
+
+test('à faire du trimestre : un devoir par mois, liste complète le dernier mois seulement', async () => {
+  const { termTodo, fullListFrom } = await import('../src/rules/teacherTodo.js');
+  const term = { start: '2026-11-28', stop: '2027-03-19' };
+  const sv = [{ id: '3e|Maths', cls: '3e', subject: 'Mathématiques', students: ['TEST Un'] }];
+  const none = { evaluations: { '3e|Maths': [] } };
+  const min = () => 4;
+  assert.equal(fullListFrom(term), '2027-02-17');
+  assert.equal(termTodo(sv, none, min, { term, today: '2026-11-20' }).phase, 'AVANT');
+  assert.deepEqual(termTodo(sv, none, min, { term, today: '2026-11-29' }).rows, []); // mois de rentrée tardive
+  assert.deepEqual(termTodo(sv, none, min, { term, today: '2026-12-16' }).rows, []); // avant le 20
+  const dec = termTodo(sv, none, min, { term, today: '2026-12-21' });
+  assert.equal(dec.month, 'décembre'); assert.equal(dec.rows.length, 1); assert.ok(dec.rows[0].noEvalThisMonth);
+  const withDs = { evaluations: { '3e|Maths': [{ id: 'e', date: '2026-12-10', scale: 20, coef: 1 }] } };
+  assert.deepEqual(termTodo(sv, withDs, min, { term, today: '2026-12-21' }).rows, []);
+  const end = termTodo(sv, withDs, min, { term, today: '2027-02-20' });
+  assert.equal(end.phase, 'FIN'); assert.equal(end.rows[0].missingEvals, 3);
+});
