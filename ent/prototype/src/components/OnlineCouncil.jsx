@@ -3,7 +3,6 @@ import MentionPicker, { MentionCell } from './MentionPicker.jsx';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Stat, StudentSelect } from './ui.jsx';
-import { RulePanel } from './gradeUi.jsx';
 import { fetchDoc, fetchDocs, saveDoc, onSync } from '../online/docs.js';
 import { activeSite } from '../site.js';
 import { buildCouncil, councilKey, rosterClasses, shortLabel, nameOf } from '../rules/onlineCouncil.js';
@@ -11,7 +10,7 @@ import { COUNCIL_DECISIONS, fmtAvg, councilSuggestion } from '../rules/grading.j
 import { COUNCIL_FLAGS, TERM } from '../data/grades.js';
 import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack, gaSheetRows, gaCorrections } from '../rules/generalAppreciation.js';
 import { readXlsx, sheetRows } from '../xlsxRead.js';
-import { checkAppreciation, autoFix } from '../rules/appreciation.js';
+import { autoFix } from '../rules/appreciation.js';
 import { buildXlsx } from '../xlsx.js';
 import { saveFile } from '../download.js';
 import { printOnly } from '../print.js';
@@ -90,7 +89,6 @@ export default function OnlineCouncil({ settings, role, go }) {
   const row = rows.find((r) => r.name === name);
   const entry = name ? gaOf(name) : {};
   const appText = entry.text ?? '';
-  const appCheck = checkAppreciation(appText, { decision: true, tutoiement: settings?.grading?.allowTutoiement !== false });
 
   const exportXlsx = () => saveFile(`conseil-${cls.replace(/\s+/g, '-')}-${TERM.id}.xlsx`, buildXlsx([{ name: `Conseil ${cls}`, rows: [
     [`Conseil de classe — ${cls} — ${TERM.label}`],
@@ -226,7 +224,7 @@ export default function OnlineCouncil({ settings, role, go }) {
       </Card>
 
       {row && (
-        <div className="grid gap-5 xl:grid-cols-[1fr_320px] xl:items-start print:hidden">
+        <div className="grid gap-5 print:hidden">
           <Card title="Avis du conseil : décision et appréciation générale"
             subtitle={isDirection ? `Tapées par vous, le secrétariat ou la CPE · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Direction, puis envoyez-les-lui pour validation'}>
             {isDirection && toValidate.length > 0 && (
@@ -245,6 +243,7 @@ export default function OnlineCouncil({ settings, role, go }) {
               <Button variant="secondary" disabled={!appText.trim() || autoFix(appText) === appText.trim()} onClick={() => act(() => setGa(name, saveText(entry, autoFix(appText), role)))}>Corriger la forme</Button>
               {!isDirection && <Button disabled={!appText.trim() || entry.status === 'A_VALIDER'} onClick={() => act(() => setGa(name, submit(entry, role)))}>{entry.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
               {isDirection && <Button disabled={!appText.trim() || entry.status === 'VALIDEE'} onClick={() => act(() => setGa(name, validate(entry, 'DIRECTION', appText)))}>{entry.status === 'VALIDEE' ? 'Validée' : 'Valider'}</Button>}
+              {isDirection && entry.status !== 'VALIDEE' && rows.findIndex((r) => r.name === name) < rows.length - 1 && <Button disabled={!appText.trim()} onClick={() => act(() => { setGa(name, validate(entry, 'DIRECTION', appText)); setCurrent(rows[rows.findIndex((r) => r.name === name) + 1]?.name); })}>Valider et élève suivant ›</Button>}
               {isDirection && entry.status === 'A_VALIDER' && (
                 <span className="flex flex-wrap gap-2">
                   <input value={gaNote} onChange={(e) => setGaNote(e.target.value)} placeholder="Remarque pour le secrétariat" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
@@ -256,7 +255,6 @@ export default function OnlineCouncil({ settings, role, go }) {
             </div>
             <p className="mt-2 text-xs text-slate-500">Enregistré sur le serveur à chaque frappe. Seules les appréciations validées par la Direction vont sur le bulletin.</p>
           </Card>
-          <Card title="Contrôleur de rédaction"><RulePanel result={appCheck} /></Card>
         </div>
       )}
 

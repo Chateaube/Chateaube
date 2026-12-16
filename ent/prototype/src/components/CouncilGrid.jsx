@@ -11,12 +11,11 @@ import { GA_STATUS, saveText, saveDecision, submit, validate, sendBack } from '.
 
 import { loadGA, saveGA } from '../appreciationStore.js';
 import { Badge, Button, Card, Icon, Stat, StudentSelect } from './ui.jsx';
-import { RulePanel } from './gradeUi.jsx';
 import { TERM, EVALUATIONS, GRADES, CLASS_SUBJECTS, OTHER_AVERAGES, OTHER_FLAGS, COUNCIL_FLAGS, ABSENCES } from '../data/grades.js';
 
 import { CLASS_LIST } from '../data/people.js';
 import { studentAverage, generalAverage, classStats, councilSuggestion, COUNCIL_DECISIONS, fmtAvg, councilCsv } from '../rules/grading.js';
-import { decisionText, checkAppreciation, autoFix } from '../rules/appreciation.js';
+import { decisionText, autoFix } from '../rules/appreciation.js';
 import { usePersistent } from '../persist.js';
 import { studentLabel as sn } from '../studentNames.js';
 
@@ -82,7 +81,6 @@ export default function CouncilGrid({ settings, role, go }) {
   const pendingSubjects = CLASS_SUBJECTS.filter((s) => ENTRY_STATUS[s.id]);
   const decided = rows.filter((r) => decisions[r.name] !== undefined).length;
   const appText = appreciations[current] ?? '';
-  const appCheck = checkAppreciation(appText, { decision: true, tutoiement: settings?.grading?.allowTutoiement !== false });
   const written = CLASS_LIST.filter((n) => ga[n]?.status === 'VALIDEE').length;
   const toValidate = CLASS_LIST.filter((n) => ga[n]?.status === 'A_VALIDER');
   const flagText = (r) => r.flags.map((f) => `${f.subject} : ${FLAG[f.flag].label}`).join(' / ');
@@ -237,7 +235,7 @@ export default function CouncilGrid({ settings, role, go }) {
           <p className="text-sm text-slate-600">{written} / {rows.length} validées par la Direction.</p>
         </Card>
       )}
-      {canWriteGeneral && <div className="grid gap-5 xl:grid-cols-[1fr_320px] xl:items-start print:hidden">
+      {canWriteGeneral && <div className="grid gap-5 print:hidden">
         <Card title="Avis du conseil : décision et appréciation générale"
           subtitle={isDirection ? `Tapées par vous ou par le secrétariat · ${written} / ${rows.length} validées${toValidate.length ? ` · ${toValidate.length} à valider` : ''}` : 'Tapez d\'après les notes de la Directrice, puis envoyez-les-lui pour validation'}>
           {isDirection && toValidate.length > 0 && (
@@ -264,6 +262,7 @@ export default function CouncilGrid({ settings, role, go }) {
             <Button variant="secondary" disabled={!appText.trim() || autoFix(appText) === appText.trim()} onClick={() => setGa({ ...ga, [current]: saveText(ga[current], autoFix(appText), role) })}>Corriger la forme</Button>
             {!isDirection && <Button disabled={!appText.trim() || ga[current]?.status === 'A_VALIDER'} onClick={() => act(() => setGa({ ...ga, [current]: submit(ga[current], 'BUREAU') }))}>{ga[current]?.status === 'A_VALIDER' ? 'Envoyée à la Direction' : 'Envoyer à la Direction'}</Button>}
             {isDirection && <Button disabled={!appText.trim() || ga[current]?.status === 'VALIDEE'} onClick={() => act(() => setGa({ ...ga, [current]: validate(ga[current], 'DIRECTION', appText) }))}>{ga[current]?.status === 'VALIDEE' ? 'Validée' : 'Valider'}</Button>}
+            {isDirection && ga[current]?.status !== 'VALIDEE' && CLASS_LIST.indexOf(current) < CLASS_LIST.length - 1 && <Button disabled={!appText.trim()} onClick={() => act(() => { setGa({ ...ga, [current]: validate(ga[current], 'DIRECTION', appText) }); setCurrent(CLASS_LIST[CLASS_LIST.indexOf(current) + 1]); })}>Valider et élève suivant ›</Button>}
             {isDirection && ga[current]?.status === 'A_VALIDER' && (
               <span className="flex gap-2">
                 <input value={gaNote} onChange={(e) => setGaNote(e.target.value)} placeholder="Remarque pour le secrétariat" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
@@ -275,7 +274,6 @@ export default function CouncilGrid({ settings, role, go }) {
           </div>
           <p className="mt-2 text-xs text-slate-500">Seules les appréciations validées par la Direction vont sur le bulletin.</p>
         </Card>
-        <Card title="Contrôleur de rédaction"><RulePanel result={appCheck} /></Card>
       </div>}
 
       <Card title="Avant d'imprimer la grille" className="print:hidden">
