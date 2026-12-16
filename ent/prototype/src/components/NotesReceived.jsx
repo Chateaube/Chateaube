@@ -228,7 +228,7 @@ export default function NotesReceived({ settings, go }) {
         </Card>
       )}
 
-      {sharedOk.length > 0 && (
+      {sharedOk.length > 0 && TERM.id === 'T1' && ( // choix gardé toute l'année : seulement au 1er trimestre
         <Card title="Classes à deux professeurs : qui écrit l'appréciation ?" subtitle="Une seule appréciation sur le bulletin : le premier qui l'écrit, ou le professeur choisi ici">
           <ul className="space-y-2 text-sm">{sharedOk.map((g) => {
             const w = writerOf(roster, g.key);
