@@ -137,6 +137,9 @@ export function InfoCard({ items }) {
 
 /** Finances en un coup d'œil (Direction) : mêmes calculs que Caisse › Trésorerie, sans les salaires. */
 export function FinanceCard({ go, settings }) {
+  // chiffres cachés à l'ouverture (écran visible par d'autres) : l'œil les montre jusqu'à la fermeture de l'onglet
+  const [shown, setShown] = useState(() => { try { return sessionStorage.getItem('ent-finances-visibles') === '1'; } catch { return false; } });
+  const toggleShown = () => { const v = !shown; setShown(v); try { if (v) sessionStorage.setItem('ent-finances-visibles', '1'); else sessionStorage.removeItem('ent-finances-visibles'); } catch { /* stockage indisponible */ } };
   const real = realData() && settings;
   const tx = toTransactions({
     cash: [...CASH_HISTORY, ...counted(loadMovements())],
@@ -151,11 +154,11 @@ export function FinanceCard({ go, settings }) {
   const tile = (label, value, tone) => (
     <button type="button" onClick={open} className="rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-navy-300 hover:shadow-sm">
       <span className="block text-xs font-medium text-slate-600">{label}</span>
-      <span className={`mt-1 block font-display text-lg font-semibold tabular-nums ${tone}`}>{formatAr(value)}</span>
+      <span className={`mt-1 block font-display text-lg font-semibold tabular-nums ${shown ? tone : 'text-slate-400'}`}>{shown ? formatAr(value) : '•••••• Ar'}</span>
     </button>
   );
   return (
-    <Card title="Finances" subtitle="Ce mois-ci et la trésorerie de l'année" action={<Button variant="secondary" className="!py-1 text-xs" onClick={open}>Trésorerie ›</Button>}>
+    <Card title="Finances" subtitle="Ce mois-ci et la trésorerie de l'année" action={<span className="flex gap-1.5"><Button variant="secondary" className="!py-1 text-xs" onClick={toggleShown} aria-pressed={shown} aria-label={shown ? 'Cacher les montants' : 'Afficher les montants'} title={shown ? 'Cacher les montants' : 'Afficher les montants'}>{shown ? '🙈 Cacher' : '👁 Afficher'}</Button><Button variant="secondary" className="!py-1 text-xs" onClick={open}>Trésorerie ›</Button></span>}>
       <div className="grid grid-cols-2 gap-2">
         {tile('Encaissé ce mois', m.in, 'text-emerald-700')}
         {tile('Dépensé ce mois', m.out, 'text-slate-900')}
