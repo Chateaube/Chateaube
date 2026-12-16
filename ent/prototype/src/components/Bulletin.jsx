@@ -18,7 +18,9 @@ export function BulletinSheet({ b }) {
           professeurs 8,5 pt ; compétences 8,5 pt ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 9,5 pt gras.
           Le nom de l'établissement est dans le logo. */}
       <div className="flex items-start justify-between gap-6">
-        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[88px] w-auto shrink-0" />
+        {/* logo en couleur à l'écran (version numérique), en noir et blanc à l'impression */}
+        <img src={brand().logo} alt={`Lycée Chateaubriand ${brand().city} — ${brand().address}`} className="h-[88px] w-auto shrink-0 print:hidden" />
+        <img src={brand().logoBw} alt="" aria-hidden="true" className="hidden h-[88px] w-auto shrink-0 print:block" />
         <div className="text-right text-[10pt]">
           <p>Bulletin du {b.term}</p>
           <p>Année Scolaire {b.year}</p>
