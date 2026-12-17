@@ -22,7 +22,7 @@ import { logActivity, ACTOR } from '../activityStore.js';
 import { formatDateFr } from '../rules/calendar.js';
 import PassportTab, { loadPassport, savePassport, ColleSessionsCard } from './PassportTab.jsx';
 import { useDraft } from '../draftStore.js';
-import { usePersistent, readStored } from '../persist.js';
+import { usePersistent } from '../persist.js';
 import { RELEVE_KEY } from '../rules/absenceCarry.js';
 import { loadTimetable } from '../timetableStore.js';
 import { coursesAt } from '../rules/studentLife.js';
@@ -100,12 +100,27 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
   const late = pRows.filter((r) => st(r).status === 'NON_JUSTIFIEE');
   const requests = pRows.filter((r) => st(r).status === 'EN_ATTENTE');
   // relevé papier du 1er trimestre (importé dans « Reprise du 1er trimestre ») : ses lignes rejoignent le tableau, en lecture seule
-  const releve = readStored(RELEVE_KEY) ?? { students: {} };
+  const [releveRaw, setReleve] = usePersistent(RELEVE_KEY, { students: {} });
+  const releve = releveRaw ?? { students: {} };
+  // ligne du relevé papier saisie par erreur : retirée du relevé (tableau, fiche élève, colles) ; le motif reste dans le journal
+  const removePaper = async (r, all) => {
+    const n = (releve.students?.[r.student] ?? []).length;
+    const why = await askText(all ? `Supprimer tout le relevé papier de ${sn(r.student)} (${n} ligne${n > 1 ? 's' : ''}) ? Motif :` : `Supprimer cette ligne du relevé papier de ${sn(r.student)} (${r.date ? formatDateFr(r.date).replace(/ \d{4}$/, '') : 'date non notée'}) ? Motif :`);
+    if (!why?.trim()) return;
+    setReleve((prev) => {
+      const students = { ...(prev?.students ?? {}) };
+      if (all) delete students[r.student]; else students[r.student] = (students[r.student] ?? []).filter((_, i) => i !== r.idx);
+      if (students[r.student] && !students[r.student].length) delete students[r.student];
+      return { ...(prev ?? {}), students };
+    });
+    logActivity({ who: actor, role, kind: 'JUSTIF', student: r.student, text: all ? `Relevé papier du 1er trimestre supprimé (${n} ligne${n > 1 ? 's' : ''}) : ${why.trim()}` : `Ligne du relevé papier du ${r.date || '—'} supprimée : ${why.trim()}` });
+    toast(all ? `Relevé papier de ${sn(r.student)} supprimé.` : `Ligne supprimée pour ${sn(r.student)}.`);
+  };
   const timetable = loadTimetable() ?? [];
   const paper = Object.entries(releve.students ?? {}).flatMap(([student, list]) => (list ?? []).map((e, i) => {
     const cls = e.cls ?? classOf(student);
     const slot = [e.to ? `jusqu'au ${e.to.split('-').reverse().slice(0, 2).join('/')}` : '', e.eval ? `devoir${typeof e.eval === 'string' ? ` « ${e.eval} »` : ''}` : '', e.part, ...(e.hours ?? []).map(([x, y]) => `${x}–${y}`), coursesAt(timetable, cls, e.date, e).join(', ')].filter(Boolean).join(' · ');
-    return { id: `rel-${student}-${i}`, paper: true, student, cls, kind: e.late ? 'RETARD' : 'ABSENCE', eval: Boolean(e.eval), date: e.date || '', slot, justified: Boolean(e.justified) };
+    return { id: `rel-${student}-${i}`, idx: i, paper: true, student, cls, kind: e.late ? 'RETARD' : 'ABSENCE', eval: Boolean(e.eval), date: e.date || '', slot, justified: Boolean(e.justified) };
   })).filter((r) => inPeriod(r.date, period)).sort((x, y) => y.date.localeCompare(x.date) || x.student.localeCompare(y.student, 'fr'));
   const paperLate = paper.filter((r) => !r.justified);
   const FILTERS = [['REQUESTS', 'Justifications des familles', requests.length], ['ALL', 'Tout', pRows.length + paper.length], [`PARENTS`, ONLINE ? `Visibles par l'élève à ${noticeLabel(nextNotice())}` : `Envoi aux parents à ${noticeLabel(nextNotice())}`, notInformed.length], ['JUSTIFY', 'À justifier', toJustify.length], ['LATE', 'Non justifiées', late.length + paperLate.length]];
@@ -194,7 +209,10 @@ function AttendanceTab({ rows, setRows, toast, role, initialFilter }) {
                 <td className="px-2 text-slate-600">{r.date ? formatDateFr(r.date).replace(/ \d{4}$/, '') : 'date non notée'}<br /><span className="text-xs">{r.slot}</span></td>
                 <td className="px-2">{r.justified ? <Badge tone="green">Justifié</Badge> : <Badge tone="red">Non justifié</Badge>}</td>
                 <td className="px-2 text-xs text-slate-500">—</td>
-                <td className="px-4" />
+                <td className="px-4 text-right text-xs">
+                  <button type="button" onClick={() => removePaper(r, false)} className="block w-full text-right text-red-700 underline decoration-dotted">Supprimer</button>
+                  {(releve.students?.[r.student] ?? []).length > 1 && <button type="button" onClick={() => removePaper(r, true)} className="mt-1 block w-full text-right text-slate-600 underline decoration-dotted">Tout l'élève ({(releve.students?.[r.student] ?? []).length})</button>}
+                </td>
               </tr>
             ) : (
               <tr key={r.id} className="border-b border-slate-100">
