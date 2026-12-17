@@ -5,6 +5,8 @@
 // Contrôles : jour, horaire lisible, classe ; chevauchements d'un professeur ou d'une classe (sauf
 // semaines A et B différentes). Rien n'est rejeté sans être signalé, ligne par ligne.
 
+import { activeSite } from '../site.js';
+
 const norm = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const DAYS = { lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
 export const DAY_NAMES = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -43,13 +45,14 @@ const ONLY_SPE = new Set(['Physique-Chimie', 'SVT', 'SES']);
 const DROIT_ECO = /^(de|(droit|eco(nomie)?)([\s&/,.+-]+(et\s+)?(droit|eco(nomie)?))*)$/;
 const foldS = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const isGenCycle = (cls) => /g[ée]n[ée]rale/i.test(String(cls ?? '')) && /^(1re|1ère|premi|terminale|tle)/i.test(String(cls ?? ''));
-export const subjectForClass = (subject, cls) => {
+export const subjectForClass = (subject, cls, site = activeSite()) => {
   const raw = String(subject ?? '');
   const spe = /^sp[ée]cialit[ée]\s+/i.test(raw);
   const rest = spe ? raw.replace(/^sp[ée]cialit[ée]\s+/i, '') : raw;
   const base = CANON[foldS(rest)] ?? rest;
-  // Terminale STMG : droit et économie forment UNE matière (enregistrée « Économie » ; bulletin : « Droit et économie »)
-  if (/^(terminale|tle)/i.test(String(cls ?? '')) && /stmg/i.test(String(cls ?? '')) && DROIT_ECO.test(foldS(rest))) return 'Économie';
+  // Terminale STMG : droit et économie forment UNE matière (enregistrée « Économie » ; bulletin : « Droit et économie »).
+  // Tana : deux matières, comme en 1re STMG.
+  if (site !== 'TANA' && /^(terminale|tle)/i.test(String(cls ?? '')) && /stmg/i.test(String(cls ?? '')) && DROIT_ECO.test(foldS(rest))) return 'Économie';
   if (!cls) return spe ? `Spécialité ${base}` : base;
   const gen = isGenCycle(cls) || (/g[ée]n[ée]rale/i.test(String(cls)) && spe);
   if (gen && (spe || ONLY_SPE.has(base))) return `Spécialité ${base}`;

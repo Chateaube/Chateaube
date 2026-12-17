@@ -3,6 +3,7 @@
 // notes sous « 5e|Spécialité Physique-Chimie ». À la lecture, elles sont reprises sous « 5e|Physique-Chimie »
 // (la matière de la liste des classes), sans rien écraser.
 import { subjectForClass } from './timetableImport.js';
+import { activeSite } from '../site.js';
 
 const KEY = /^([^|]+)\|([^:|]+)(:.*)?$/;
 const isEmpty = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
@@ -43,8 +44,55 @@ export function normalizeFiches(fiches = {}) {
   return changed ? out : fiches;
 }
 
-export function fixSpecialtyKeys(carnet) {
+/**
+ * Tana : droit et économie sont deux matières, aussi en Terminale STMG. Une version précédente rangeait à la lecture
+ * les devoirs de « Droit » sous « Économie » (partie Droit) : ils retournent sous « Droit », avec leurs notes ;
+ * un devoir déjà présent sous « Droit » (même date, même intitulé) n'est pas recopié, rien n'est écrasé.
+ */
+export function splitTanaDroit(carnet) {
+  const evs = carnet?.evaluations; if (!evs) return carnet;
+  let out = null;
+  Object.keys(evs).forEach((k) => {
+    const m = /^(.*stmg.*)\|[ÉE]conomie$/i.exec(k); if (!m || !/^(terminale|tle)/i.test(m[1])) return;
+    const moved = (evs[k] ?? []).filter((e) => e?.part === 'DROIT'); if (!moved.length) return;
+    out ??= { ...carnet, evaluations: { ...evs }, grades: { ...(carnet.grades ?? {}) } };
+    const dk = `${m[1]}|Droit`;
+    const dEvs = [...(out.evaluations[dk] ?? [])];
+    const same = (a, b) => a.date === b.date && String(a.title ?? '').trim().toLowerCase() === String(b.title ?? '').trim().toLowerCase();
+    const target = {}; // id du devoir sous Économie → id sous Droit
+    moved.forEach((e) => {
+      const ex = dEvs.find((d) => same(d, e));
+      if (ex) target[e.id] = ex.id;
+      else { const { part, ...rest } = e; dEvs.push(rest); target[e.id] = e.id; }
+    });
+    out.evaluations[k] = out.evaluations[k].filter((e) => e?.part !== 'DROIT');
+    out.evaluations[dk] = dEvs;
+    const eg = { ...(out.grades[k] ?? {}) }; const dg = { ...(out.grades[dk] ?? {}) };
+    Object.entries(eg).forEach(([who, byEv]) => {
+      if (!byEv || typeof byEv !== 'object') return;
+      const keep = {}; let d = dg[who] ? { ...dg[who] } : null;
+      Object.entries(byEv).forEach(([id, v]) => {
+        if (!(id in target)) { keep[id] = v; return; }
+        d ??= {};
+        if (d[target[id]] == null || d[target[id]] === '') d[target[id]] = v;
+      });
+      eg[who] = keep; if (d) dg[who] = d;
+    });
+    out.grades[k] = eg; out.grades[dk] = dg;
+    // compétences : celles de Droit, recopiées sous Économie à la lecture, en sont retirées
+    const dc = out.myComps?.[dk]; const ec = out.myComps?.[k];
+    if (Array.isArray(dc) && Array.isArray(ec) && dc.length) {
+      const set = new Set(dc.map((c) => JSON.stringify(c)));
+      const rest = ec.filter((c) => !set.has(JSON.stringify(c)));
+      if (rest.length && rest.length !== ec.length) out.myComps = { ...out.myComps, [k]: rest };
+    }
+  });
+  return out ?? carnet;
+}
+
+export function fixSpecialtyKeys(carnet, site = activeSite()) {
   if (!carnet || typeof carnet !== 'object') return carnet;
+  if (site === 'TANA') carnet = splitTanaDroit(carnet);
   let changed = false;
   const out = { ...carnet };
   Object.entries(carnet).forEach(([field, map]) => {
@@ -52,7 +100,7 @@ export function fixSpecialtyKeys(carnet) {
     let next = null;
     Object.keys(map).forEach((k) => {
       const m = KEY.exec(k); if (!m) return;
-      const sub = subjectForClass(m[2], m[1]); if (sub === m[2]) return;
+      const sub = subjectForClass(m[2], m[1], site); if (sub === m[2]) return;
       const nk = `${m[1]}|${sub}${m[3] ?? ''}`;
       next ??= { ...map };
       // les deux existent (saisies sous les deux noms) : réunies, rien n'est écrasé
