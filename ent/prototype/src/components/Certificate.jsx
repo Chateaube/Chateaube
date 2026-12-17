@@ -26,36 +26,51 @@ const SITES = [brand(), ...Object.values(BRANDS).filter((b) => b !== brand())].m
 
 // Avec signatureUrl : document signé numériquement par la Direction ; stampUrl : tampon numérique
 // (envoi par e-mail) ; sur papier, le secrétariat tamponne à la main. Le code permet de vérifier le document.
-export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0], signatureUrl, stampUrl, code, date = TODAY }) {
+/** Texte du certificat : le même pour la page imprimée et pour le PDF envoyé par e-mail. */
+export function certificateText({ profile: p, signatory = signatoriesHere()[0], date = TODAY, code }) {
   const y = schoolYearOf(TODAY);
+  return {
+    sites: SITES,
+    tagline: ['Une scolarité basée sur', 'les programmes français depuis 1994'],
+    dateLine: `${brand().city}, le ${frDate(date)}`,
+    title: 'CERTIFICAT DE SCOLARITÉ',
+    intro: `Je soussignée, ${signatory.intro}, certifie que :`,
+    name: `${p.lastName}\u00a0\u00a0\u00a0${p.firstName}`,
+    birth: `${accord(p.sex, 'Né', 'Née')} le ${frDate(p.birthDate) || '…'}${p.birthPlace ? `, à ${p.birthPlace}` : ''}`,
+    body: `est régulièrement ${accord(p.sex, 'inscrit', 'inscrite')} au sein de notre établissement en classe de ${classLongName(p.cls)} pour l'année scolaire ${y} – ${y + 1} et est ${accord(p.sex, 'assidu', 'assidue')} aux cours.`,
+    closing: 'Pour servir et faire valoir ce que de droit.',
+    signTitle: signatory.title, signName: signatory.name || '',
+    codeLine: code ? `Signé numériquement le ${frDate(date)} · code de vérification ${code} · authenticité vérifiable auprès de l'établissement` : '',
+  };
+}
+
+export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0], signatureUrl, stampUrl, code, date = TODAY }) {
+  const t = certificateText({ profile: p, signatory, date, code });
   return (
     <div className="certificate grid h-[148mm] w-full max-w-[210mm] grid-cols-[34%_1fr] gap-6 bg-white px-[10mm] py-[8mm] text-[11.5px] leading-snug text-black"
       style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex flex-col">
         <img src={logo} alt="Lycée Chateaubriand" className="w-[52mm]" />
-        <p className="mt-8 text-[9.5px]">Une scolarité basée sur<br />les programmes français depuis 1994</p>
-        {SITES.map(([n, a, t, m]) => (
-          <p key={a} className="mt-6 text-[9.5px] leading-tight text-navy-700">{n}<br />{a}<br />{t}<br />{m}</p>
+        <p className="mt-8 text-[9.5px]">{t.tagline[0]}<br />{t.tagline[1]}</p>
+        {t.sites.map(([n, a, tel, m]) => (
+          <p key={a} className="mt-6 text-[9.5px] leading-tight text-navy-700">{n}<br />{a}<br />{tel}<br />{m}</p>
         ))}
       </div>
       <div className="flex flex-col">
-        <p className="text-right">{brand().city}, le {frDate(date)}</p>
-        <h2 className="mt-12 text-center text-[15px] font-bold tracking-wide">CERTIFICAT DE SCOLARITÉ</h2>
-        <p className="mt-6 text-justify">Je soussignée, {signatory.intro}, certifie que :</p>
-        <p className="mt-4 text-center font-bold">{p.lastName}&nbsp;&nbsp;&nbsp;{p.firstName}</p>
-        <p className="text-center font-bold">{accord(p.sex, 'Né', 'Née')} le {frDate(p.birthDate) || '…'}{p.birthPlace ? `, à ${p.birthPlace}` : ''}</p>
-        <p className="mt-4 text-justify">
-          est régulièrement {accord(p.sex, 'inscrit', 'inscrite')} au sein de notre établissement en classe de {classLongName(p.cls)} pour
-          l'année scolaire {y} – {y + 1} et est {accord(p.sex, 'assidu', 'assidue')} aux cours.
-        </p>
-        <p className="mt-3">Pour servir et faire valoir ce que de droit.</p>
+        <p className="text-right">{t.dateLine}</p>
+        <h2 className="mt-12 text-center text-[15px] font-bold tracking-wide">{t.title}</h2>
+        <p className="mt-6 text-justify">{t.intro}</p>
+        <p className="mt-4 text-center font-bold">{t.name}</p>
+        <p className="text-center font-bold">{t.birth}</p>
+        <p className="mt-4 text-justify">{t.body}</p>
+        <p className="mt-3">{t.closing}</p>
         <div className="relative mt-auto self-end pr-6 text-left">
           {stampUrl && <img src={stampUrl} alt="Tampon" className="absolute -left-[30mm] -top-[6mm] h-[30mm] w-[30mm] object-contain opacity-90" style={{ mixBlendMode: 'multiply' }} />}
-          <p>{signatory.title}</p>
+          <p>{t.signTitle}</p>
           {signatureUrl && <img src={signatureUrl} alt="Signature" className="h-[15mm] max-w-[45mm] object-contain" style={{ mixBlendMode: 'multiply' }} />}
-          <p><strong>{signatory.name || ' '}</strong></p>
+          <p><strong>{t.signName || ' '}</strong></p>
         </div>
-        {code && <p className="mt-2 text-[8px] leading-tight text-slate-600">Signé numériquement le {frDate(date)} · code de vérification {code} · authenticité vérifiable auprès de l'établissement</p>}
+        {code && <p className="mt-2 text-[8px] leading-tight text-slate-600">{t.codeLine}</p>}
       </div>
     </div>
   );

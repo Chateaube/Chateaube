@@ -162,3 +162,16 @@ Le serveur refuse désormais, pour les rubriques partagées : une liste remplac�
 4. « Extension in Public » (citext, btree_gist) reste affiché, volontairement : ces deux extensions définissent le type
    des adresses e-mail et des contraintes de réservation ; les déplacer toucherait des tables en service, pour un
    risque très faible (seule la Direction peut créer des objets dans la base). Alerte à ignorer.
+
+## Certificats envoyés par e-mail (Brevo, gratuit : 300 e-mails par jour)
+L'ENT fabrique le PDF signé et tamponné ; la fonction `comptes` l'envoie avec Brevo. À régler une fois, par la Direction :
+1. brevo.com → créer un compte gratuit avec l'adresse de l'école.
+2. Brevo › **Expéditeurs, domaines et IP dédiées** › **Domaines** › *Ajouter un domaine* : `chateaubriand.pro`.
+   Brevo affiche 3 ou 4 lignes DNS (code Brevo, DKIM, DMARC) : les ajouter dans les réglages DNS du domaine,
+   **sans toucher** aux lignes existantes du site (A / CNAME de GitHub Pages). Puis *Authentifier* dans Brevo.
+3. Brevo › **Expéditeurs** › ajouter `certificats@chateaubriand.pro` (nom : Lycée Chateaubriand).
+4. Brevo › **SMTP et API** › **Clés API** › *Générer* : copier la clé (elle ne se montre qu'une fois).
+5. Supabase › **Edge Functions** › **Secrets** : `BREVO_API_KEY` = la clé ; `MAIL_FROM` = `certificats@chateaubriand.pro` ;
+   `MAIL_REPLY_TO` = l'adresse de l'école qui reçoit les réponses. Ne jamais transmettre la clé à personne.
+6. Supabase › **Edge Functions** › `comptes` : coller le nouveau code de `functions/comptes/index.ts` › *Deploy*.
+Ensuite : Documents à signer › certificat signé « par e-mail » › **Envoyer par e-mail**.

@@ -7,10 +7,11 @@ import { loadProfiles, profileKey } from '../profilesStore.js';
 import { DOCUMENT_KINDS, DELIVERY, verificationCode, decisionErrors, validEmail } from '../rules/signatures.js';
 import { imageToDataUrl } from '../image.js';
 import { printOnly } from '../print.js';
-import { ONLINE } from '../online/client.js';
+import { ONLINE, supabase, FN_COMPTES } from '../online/client.js';
 import { loadCertRequests, takeCertRequest, updateCertRequest, OPEN } from '../online/certRequests.js';
 import { meLabel } from '../identity.js';
 import { askText } from './Dialogs.jsx';
+import { certificatePdf, toBase64 } from '../pdf/certificatePdf.js';
 
 // Documents à signer : le secrétariat ou la vie scolaire demande, la Direction reçoit la demande
 // (même absente, sur son téléphone) et signe numériquement, puis le document revient au secrétariat :
@@ -168,6 +169,20 @@ export default function SignaturesModule({ role, account }) {
       refresh();
     }, 50);
   };
+  // envoi automatique : le PDF signé et tamponné est fabriqué ici, puis la fonction du serveur l'envoie (Brevo)
+  const [sending, setSending] = useState(null);
+  const sendMail = async (r) => {
+    setSending(r.id); setError('');
+    try {
+      const pdf = await certificatePdf({ profile: r.profile, signatory: signatoryOf(r.signatory), date: r.signedAt.slice(0, 10), code: r.code, signatureUrl: r.signatureUrl, stampUrl: data.stamp });
+      const { data: res, error: e } = await supabase.functions.invoke(FN_COMPTES, { body: { action: 'certificat', to: r.email, student: `${r.profile.lastName} ${r.profile.firstName}`, code: r.code, pdf: toBase64(pdf) } });
+      let msg = res?.error; if (e && !msg) { try { msg = (await e.context?.json())?.error; } catch { /* rien */ } }
+      if (e || res?.error) { setError(msg ?? 'Envoi impossible pour l\'instant.'); return; }
+      updateSignatureRequest(r.id, { mailedAt: new Date().toISOString() }); refresh();
+      // demande faite en ligne par l'élève : il voit « Envoyé par e-mail »
+      if (r.demandeKey) { const d = (await loadCertRequests()).find((x) => x.key === r.demandeKey); if (d && OPEN.includes(d.status)) await updateCertRequest(d, { status: 'ENVOYEE', sentAt: new Date().toISOString() }); }
+    } catch (err) { setError(err?.message === 'police introuvable' ? 'Le PDF n\'a pas pu être préparé (police). Rechargez la page.' : 'Le PDF n\'a pas pu être préparé.'); } finally { setSending(null); }
+  };
   const mailto = (r) => `mailto:${r.email}?subject=${encodeURIComponent(`Certificat de scolarité — ${profileKey(r.profile)}`)}&body=${encodeURIComponent(`Bonjour,\n\nVeuillez trouver ci-joint le certificat de scolarité de ${r.profile.firstName} ${r.profile.lastName}, signé et tamponné.\nCode de vérification : ${r.code}\n\nLe secrétariat — Lycée Chateaubriand`)}`;
   const printing = data.printing && data.requests.find((r) => r.id === data.printing.id);
 
@@ -223,13 +238,14 @@ export default function SignaturesModule({ role, account }) {
               <span className="min-w-0">
                 <span className="font-medium text-slate-900">{DOCUMENT_KINDS[r.kind]} — {profileKey(r.profile)}</span> <Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Badge>
                 <span className="block text-xs text-slate-500">Demandé le {fmt(r.requestedAt)} par {WHO[r.requestedBy] ?? r.requestedBy} · {signatoryOf(r.signatory).title.replace(',', '')} · {DELIVERY[r.delivery]}{r.email ? ` (${r.email})` : ''}
-                  {r.code ? ` · code ${r.code}` : ''}{r.printedAt ? ` · imprimé le ${fmt(r.printedAt)}` : ''}{r.sentAt ? ` · PDF préparé le ${fmt(r.sentAt)}` : ''}</span>
+                  {r.code ? ` · code ${r.code}` : ''}{r.mailedAt ? ` · envoyé par e-mail le ${fmt(r.mailedAt)}` : ''}{r.printedAt ? ` · imprimé le ${fmt(r.printedAt)}` : ''}{r.sentAt ? ` · PDF préparé le ${fmt(r.sentAt)}` : ''}</span>
                 {r.status === 'REFUSEE' && <span className="block text-xs text-red-700">Motif : {r.refusal}</span>}
               </span>
               {r.status === 'SIGNEE' && (
                 <span className="flex flex-wrap gap-2">
                   <Button variant="secondary" className="!py-1 text-xs" onClick={() => print(r, false)}>Imprimer (à tamponner)</Button>
-                  {r.delivery === 'EMAIL' && <Button className="!py-1 text-xs" onClick={() => print(r, true)}>1. PDF avec tampon</Button>}
+                  {r.delivery === 'EMAIL' && ONLINE && <Button className="!py-1 text-xs" disabled={sending === r.id} onClick={() => sendMail(r)}>{sending === r.id ? 'Envoi…' : r.mailedAt ? 'Renvoyer par e-mail' : 'Envoyer par e-mail'}</Button>}
+                  {r.delivery === 'EMAIL' && <Button className="!py-1 text-xs" onClick={() => print(r, true)}>{ONLINE ? 'PDF à la main' : '1. PDF avec tampon'}</Button>}
                   {r.delivery === 'EMAIL' && <a href={mailto(r)} className="rounded-lg bg-navy-500 px-3 py-1 text-xs font-medium text-white">2. Écrire l'e-mail</a>}
                 </span>
               )}
@@ -270,7 +286,7 @@ export function OnlineCertRequests({ role, onSigned }) {
     if (!p) { setMsg(`Fiche introuvable pour ${r.lastName} ${r.firstName} (${r.cls}) : faites la demande à la main ci-dessous.`); return; }
     const missing = [!p.birthDate && 'date de naissance', !p.sex && 'sexe', !p.birthPlace && 'lieu de naissance'].filter(Boolean);
     if (missing.length) { setMsg(`À compléter d'abord dans la fiche de l'élève : ${missing.join(', ')}.`); return; }
-    const s = addSignatureRequest({ kind: 'CERTIFICAT_SCOLARITE', profile: p, signatory: signatoriesHere()[0].id, copies: 1, delivery: r.delivery, email: r.email ?? '', reason: [r.reason, 'demande en ligne de l\'élève'].filter(Boolean).join(' · '), requestedBy: role });
+    const s = addSignatureRequest({ kind: 'CERTIFICAT_SCOLARITE', profile: p, signatory: signatoriesHere()[0].id, copies: 1, delivery: r.delivery, email: r.email ?? '', reason: [r.reason, 'demande en ligne de l\'élève'].filter(Boolean).join(' · '), requestedBy: role, demandeKey: r.key });
     act(r, { signatureId: s.id }, 'Envoyé à la Direction pour signature.');
     onSigned?.();
   };

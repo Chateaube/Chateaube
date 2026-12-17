@@ -36,6 +36,31 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return reply({ error: 'Connexion requise.' }, 401);
     const { data: me } = await admin.from('app_user').select('id, user_role(role)').eq('auth_uid', user.id).eq('is_active', true).maybeSingle();
+    // Certificat de scolarité signé, envoyé par e-mail (Direction et secrétariat) avec Brevo. La clé Brevo et
+    // l'adresse d'envoi sont dans les secrets de Supabase (BREVO_API_KEY, MAIL_FROM, MAIL_REPLY_TO), jamais
+    // dans l'application. Seul un PDF part, avec un texte fixe : rien d'autre ne peut être envoyé par ici.
+    if (body.action === 'certificat') {
+      if (!me?.user_role?.some((r: { role: string }) => r.role === 'DIRECTION' || r.role === 'BUREAU')) return reply({ error: 'Réservé à la Direction et au secrétariat.' }, 403);
+      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM'); const replyTo = Deno.env.get('MAIL_REPLY_TO');
+      if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
+      const to = String(body.to ?? '').trim().toLowerCase();
+      if (!/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(to) || to.length > 120) return reply({ error: 'Adresse e-mail invalide.' }, 400);
+      const pdf = String(body.pdf ?? '');
+      if (!pdf.startsWith('JVBERi0') || pdf.length > 3_000_000 || !/^[A-Za-z0-9+/=]+$/.test(pdf)) return reply({ error: 'Fichier PDF invalide.' }, 400);
+      const student = String(body.student ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const code = String(body.code ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20);
+      const file = `certificat-scolarite-${fold(student) || 'eleve'}.pdf`;
+      const html = `<p>Bonjour,</p><p>Veuillez trouver ci-joint le certificat de scolarité de <strong>${student}</strong>, signé numériquement par la Direction.</p>`
+        + (code ? `<p>Code de vérification : <strong>${code}</strong> (l'établissement peut confirmer l'authenticité du document avec ce code).</p>` : '')
+        + `<p>${replyTo ? 'Pour toute question, répondez simplement à ce message.' : 'Pour toute question, contactez le secrétariat.'}</p><p>Lycée Chateaubriand</p>`;
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST', headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: [{ email: to }], ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+          subject: `Certificat de scolarité — ${student}`, htmlContent: html, attachment: [{ content: pdf, name: file }] }),
+      });
+      if (!r.ok) return reply({ error: r.status === 401 ? 'Clé Brevo refusée : vérifiez BREVO_API_KEY.' : 'Brevo n\'a pas accepté l\'envoi (adresse d\'envoi ou domaine pas encore validés ?).' }, 502);
+      return reply({ ok: true });
+    }
     if (!me?.user_role?.some((r: { role: string }) => r.role === 'DIRECTION')) return reply({ error: 'Réservé à la Direction.' }, 403);
 
     if (body.action === 'create') {
