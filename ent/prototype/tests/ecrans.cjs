@@ -7,6 +7,7 @@
 const { chromium } = require('playwright');
 const SB = 'https://kznhazemmybzjlwbqfrc.supabase.co'; const server = new Map(); let clock = 0;
 server.set('partage:gestion:ent-s-depenses', { key: 'partage:gestion:ent-s-depenses', kind: 'PARTAGE', value: [{ id: 'tmv1', label: 'DEPENSE TAMATAVE', amount: 1000, date: '2026-11-10', status: 'PAYE', category: 'Autre' }], at: 't0' });
+server.set('demande:e1:1', { key: 'demande:e1:1', kind: 'DEMANDE', value: { type: 'CERTIFICAT', status: 'NOUVELLE', createdAt: '2026-12-15T08:00:00Z', lastName: 'ESSAI', firstName: 'Camille', cls: '1re Générale', delivery: 'EMAIL', email: 'essai@exemple.com', reason: '' }, at: 't0' });
 async function ctxFor(b, who) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const now = Math.floor(Date.now() / 1000);

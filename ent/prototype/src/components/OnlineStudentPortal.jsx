@@ -21,6 +21,7 @@ import { today, nowTime } from '../clock.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { liveNotesView } from '../online/autoNotes.js';
 import { inBulletinOrder } from '../rules/studentNotes.js';
+import CertificateRequest from './CertificateRequest.jsx';
 
 // Portail des élèves, version en ligne  : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
@@ -30,6 +31,7 @@ const MORE = [
   ['viesco', 'Ma vie scolaire', 'alert', true],
   ['school', 'Vie de l\'école', 'sparkles', true],
   ['schooldocs', 'Règlement et chartes', 'check', true],
+  ['certificat', 'Certificat de scolarité', 'doc', true],
   ['messages', 'Messages', 'bell', false],
   ['documents', 'Documents et autorisations', 'doc', false],
   ['library', 'Bibliothèque', 'book', false],
@@ -389,6 +391,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {view === 'orientation' && <Orientation me={me} school={school} preview={Boolean(preview)} />}
           {view === 'viesco' && <MyLife life={me.vie} />}
           {view === 'schooldocs' && <FamilyDocuments audience="ELEVE" />}
+          {view === 'certificat' && <CertificateRequest me={me} preview={Boolean(preview)} />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
         </Gate>
       </main>

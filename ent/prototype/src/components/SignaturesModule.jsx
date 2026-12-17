@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import SignaturePad from './SignaturePad.jsx';
 import { CertificateSheet, SIGNATORIES, signatoriesHere } from './Certificate.jsx';
@@ -7,6 +7,10 @@ import { loadProfiles, profileKey } from '../profilesStore.js';
 import { DOCUMENT_KINDS, DELIVERY, verificationCode, decisionErrors, validEmail } from '../rules/signatures.js';
 import { imageToDataUrl } from '../image.js';
 import { printOnly } from '../print.js';
+import { ONLINE } from '../online/client.js';
+import { loadCertRequests, takeCertRequest, updateCertRequest, OPEN } from '../online/certRequests.js';
+import { meLabel } from '../identity.js';
+import { askText } from './Dialogs.jsx';
 
 // Documents à signer : le secrétariat ou la vie scolaire demande, la Direction reçoit la demande
 // (même absente, sur son téléphone) et signe numériquement, puis le document revient au secrétariat :
@@ -176,6 +180,8 @@ export default function SignaturesModule({ role, account }) {
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
+      {['DIRECTION', 'BUREAU'].includes(role) && <OnlineCertRequests role={role} onSigned={refresh} />}
+
       {!isDirection && <NewRequest role={role} onDone={refresh} />}
 
       {isDirection && (
@@ -239,4 +245,63 @@ export default function SignaturesModule({ role, account }) {
       <div className="hidden"><div className="sig-print">{printing && <div className="bg-white"><Sheet r={printing} data={data} withStamp={data.printing.withStamp} /></div>}</div></div>
     </div>
   );
+}
+
+/* ---------- Demandes faites en ligne par les élèves (Direction et secrétariat) ---------- */
+// Le premier qui clique « Je m'en occupe » prend la demande ; elle part ensuite à la signature comme les autres.
+export function OnlineCertRequests({ role, onSigned }) {
+  const [list, setList] = useState(null);
+  const [msg, setMsg] = useState('');
+  const by = meLabel(role === 'DIRECTION' ? 'DIRECTION' : 'BUREAU');
+  const refresh = () => loadCertRequests().then(setList);
+  useEffect(() => { if (ONLINE) { refresh(); const t = setInterval(refresh, 120000); return () => clearInterval(t); } return undefined; }, []);
+  if (!ONLINE || !list) return null;
+  const shown = list.filter((r) => OPEN.includes(r.status) || r.status === 'PRETE');
+  const fresh = shown.filter((r) => r.status === 'NOUVELLE').length;
+  const act = async (r, patch, done) => {
+    const ok = await updateCertRequest(r, patch);
+    setMsg(ok ? done ?? '' : 'Quelqu\'un vient de modifier cette demande : voici la version à jour.');
+    refresh();
+  };
+  const take = async (r) => { const ok = await takeCertRequest(r, by); setMsg(ok ? '' : 'Un collègue s\'en occupe déjà.'); refresh(); };
+  const toSignature = (r) => {
+    const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    const p = loadProfiles().find((x) => fold(profileKey(x)) === fold(`${r.lastName} ${r.firstName}`));
+    if (!p) { setMsg(`Fiche introuvable pour ${r.lastName} ${r.firstName} (${r.cls}) : faites la demande à la main ci-dessous.`); return; }
+    const missing = [!p.birthDate && 'date de naissance', !p.sex && 'sexe', !p.birthPlace && 'lieu de naissance'].filter(Boolean);
+    if (missing.length) { setMsg(`À compléter d'abord dans la fiche de l'élève : ${missing.join(', ')}.`); return; }
+    const s = addSignatureRequest({ kind: 'CERTIFICAT_SCOLARITE', profile: p, signatory: signatoriesHere()[0].id, copies: 1, delivery: r.delivery, email: r.email ?? '', reason: [r.reason, 'demande en ligne de l\'élève'].filter(Boolean).join(' · '), requestedBy: role });
+    act(r, { signatureId: s.id }, 'Envoyé à la Direction pour signature.');
+    onSigned?.();
+  };
+  return (
+    <Card title={`Demandes des élèves en ligne${fresh ? ` (${fresh} nouvelle${fresh > 1 ? 's' : ''})` : ''}`}
+      subtitle="Certificats de scolarité demandés depuis le portail des élèves. Le premier qui s'en occupe la prend.">
+      {msg && <p className="mb-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{msg}</p>}
+      {!shown.length ? <p className="text-sm text-slate-500">Aucune demande en cours.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {shown.map((r) => (
+            <li key={r.key} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-[220px] flex-1">
+                <strong>{r.lastName} {r.firstName}</strong> ({r.cls}) · {r.delivery === 'EMAIL' ? `par e-mail (${r.email})` : 'à retirer au secrétariat'}
+                <span className="block text-xs text-slate-500">Demandé le {fmt(r.createdAt)}{r.reason ? ` · ${r.reason}` : ''}{r.takenBy ? ` · pris par ${r.takenBy}` : ''}{r.signatureId ? ' · envoyé à la signature' : ''}</span>
+              </span>
+              {r.status === 'NOUVELLE' && <Button className="!py-1 text-xs" onClick={() => take(r)}>Je m'en occupe</Button>}
+              {r.status === 'EN_COURS' && !r.signatureId && <Button className="!py-1 text-xs" onClick={() => toSignature(r)}>Faire signer</Button>}
+              {r.status === 'EN_COURS' && r.delivery === 'PAPIER' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'PRETE', readyAt: new Date().toISOString() })}>Prêt au secrétariat</Button>}
+              {r.status === 'EN_COURS' && r.delivery === 'EMAIL' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'ENVOYEE', sentAt: new Date().toISOString() })}>Envoyé par e-mail</Button>}
+              {r.status === 'PRETE' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'REMISE', handedAt: new Date().toISOString() })}>Remis à l'élève</Button>}
+              {OPEN.includes(r.status) && <button type="button" className="text-xs text-red-700" onClick={async () => { const note = await askText('Motif (montré à l\'élève)'); if (note) act(r, { status: 'REFUSEE', note: note.slice(0, 200) }); }}>Refuser</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Direction et secrétariat en ligne : relit les demandes des élèves toutes les 3 minutes (pour la cloche). */
+export function CertRequestsWatch() {
+  useEffect(() => { if (!ONLINE) return undefined; const run = () => { loadCertRequests().catch(() => {}); }; run(); const t = setInterval(run, 180000); return () => clearInterval(t); }, []);
+  return null;
 }

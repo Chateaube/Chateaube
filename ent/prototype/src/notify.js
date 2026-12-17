@@ -16,6 +16,7 @@ import { loadEventProposals, loadCouncilFeedback } from './studentInitiativesSto
 import { loadVisits } from './careStore.js';
 import { loadInventory } from './careStore.js';
 import { pendingSignatures } from './signatureStore.js';
+import { cachedOpenRequests } from './online/certRequests.js';
 import { pendingCount } from './requestsStore.js';
 import { loadPosts } from './schoolLifeStore.js';
 import { loadAnnouncements } from './announcementsStore.js';
@@ -91,6 +92,11 @@ function ownNotifications(role, { account } = {}) {
     add(ideas, { id: 'ideas', to: 'resources', count: ideas, text: `${ideas} idée${ideas > 1 ? 's' : ''} de l'équipe sans réponse`, action: 'Répondre' });
     const req = pendingCount();
     add(req, { id: 'req', to: 'eleves', intent: { tab: 'online' }, count: req, text: `${req} démarche${req > 1 ? 's' : ''} en ligne des familles chez le secrétariat`, action: 'Voir' });
+  }
+  if (['DIRECTION', 'BUREAU'].includes(role)) {
+    // certificats demandés en ligne par les élèves : tout le bureau et la Direction sont prévenus, le premier s'en occupe
+    const certs = cachedOpenRequests().filter((r) => r.status === 'NOUVELLE').length;
+    add(certs, { id: 'certs-online', to: 'signatures', count: certs, text: `${certs} certificat${certs > 1 ? 's' : ''} de scolarité demandé${certs > 1 ? 's' : ''} en ligne par des élèves`, action: 'Voir' });
   }
   if (role === 'BUREAU') {
     const req = pendingCount();

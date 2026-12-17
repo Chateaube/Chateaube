@@ -72,7 +72,7 @@ import CareModule from './components/CareModule.jsx';
 import InventoryModule from './components/InventoryModule.jsx';
 import TimetableChanges from './components/TimetableChanges.jsx';
 import InternalResources from './components/InternalResources.jsx';
-import SignaturesModule from './components/SignaturesModule.jsx';
+import SignaturesModule, { CertRequestsWatch } from './components/SignaturesModule.jsx';
 import { PublicPreregistration } from './components/FamilyRequests.jsx';
 import SchoolLifeModule from './components/SchoolLifeModule.jsx';
 import MandatesAdmin from './components/MandatesAdmin.jsx';
@@ -554,7 +554,7 @@ export default function App() {
           )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <SavedBadge />{staffProfile && profile !== 'ENSEIGNANT' && <TermSwitch />}{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
+            <SavedBadge />{staffProfile && profile !== 'ENSEIGNANT' && <TermSwitch />}{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{ONLINE && ['DIRECTION', 'BUREAU'].includes(profile) && <CertRequestsWatch />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>

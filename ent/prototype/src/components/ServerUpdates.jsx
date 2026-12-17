@@ -17,6 +17,7 @@ const UPDATES = [
   ['190', '190_fiches_eleves_professeurs.sql', 'fiches des élèves : chaque professeur ne lit que ses classes'],
   ['200', '200_appreciation_generale_cpe.sql', 'la CPE saisit les appréciations générales avec vous (sans voir les notes)'],
   ['210', '210_vues_protegees.sql', 'vues protégées (alerte Security Definer View)'],
+  ['220', '220_demandes_certificats.sql', 'certificats de scolarité demandés en ligne par les élèves'],
 ];
 const missing = (e) => e && /PGRST202|Could not find the function|does not exist|404/i.test(`${e.code} ${e.message}`);
 // avant la mise à jour 15 : quelques fonctions témoins
