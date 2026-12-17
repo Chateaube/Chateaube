@@ -566,7 +566,7 @@ export default function AccountingModule({ settings, role, account }) {
       {tab === 'cash' && <CashTab movements={movements} setMovements={setMovements} role={role} account={account} />}
       {tab === 'expenses' && <ExpensesTab expenses={expenses} setExpenses={setExpenses} suppliers={suppliers} setSuppliers={setSuppliers} onCashOut={cashOut} today={TODAY} canBackdate={role === 'DIRECTION'} />}
       {tab === 'dunning' && <DunningAlerts settings={settings} />}
-      {tab === 'proforma' && <ProformaTab settings={settings} accounts={accounts} actor={actor} />}
+      {tab === 'proforma' && <ProformaTab settings={settings} accounts={accounts} actor={actor} role={role} />}
       {tab === 'offbooks' && (role === 'DIRECTION' || econome) && <OffBooksTab actor={actor} />}
       {tab === 'treasury' && (role === 'DIRECTION' || econome) && <div className="space-y-5"><TreasuryDashboard tx={tx} opening={realData() ? 0 : Object.values(CASH_YEAR_OPENING).reduce((a, b) => a + b, 0)} months={schoolMonthsTo(TODAY)} /><SeparateJournals settings={settings} /></div>}
     </div>

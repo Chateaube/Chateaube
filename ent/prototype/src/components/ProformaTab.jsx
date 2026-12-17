@@ -3,7 +3,8 @@ import { Button, Card } from './ui.jsx';
 import { feesFor, reductionFor } from './CollectPayment.jsx';
 import { studentDues } from '../rules/billing.js';
 import { formatAr, amountInWords } from '../rules/finance.js';
-import { proformaPeriods, proformaLines, nextProformaNumber, groupTuition } from '../rules/proforma.js';
+import { proformaPeriods, proformaLines, nextProformaNumber, groupTuition, signerTitle } from '../rules/proforma.js';
+import { isEconome } from '../identity.js';
 import { classLongName, frDate, schoolYearOf } from '../rules/documents.js';
 import { brand } from '../siteBrand.js';
 import { activeSite, SITE_CODES } from '../site.js';
@@ -18,7 +19,7 @@ const input = 'rounded-lg border border-slate-200 px-2 py-1 text-sm';
 const cell = 'border border-slate-400 px-2 py-1';
 const num = (n) => formatAr(n).replace(' Ar', '');
 
-export function ProformaSheet({ number, date, periodLabel, yearLabel, attention, students, account, lines, total }) {
+export function ProformaSheet({ number, date, periodLabel, yearLabel, attention, students, account, lines, total, signer = 'La Direction' }) {
   const b = brand();
   const list = students ?? [{ ...account, lines }]; // factures établies avant la fratrie : un seul élève
   return (
@@ -48,12 +49,12 @@ export function ProformaSheet({ number, date, periodLabel, yearLabel, attention,
       </table>
       <p className="mt-4">Arrêtée la présente facture pro forma à la somme de : <strong>{amountInWords(total)}</strong>.</p>
       <p className="mt-2 text-[10px] text-slate-700">Facture pro forma établie à la demande de la famille. Elle ne vaut ni reçu ni acquit : seuls les reçus de la caisse attestent un paiement.</p>
-      <div className="mt-10 flex justify-end"><div className="text-left"><p>Fait le {frDate(date)} à {b.city}</p><p className="mt-2 font-semibold">La Direction</p></div></div>
+      <div className="mt-10 flex justify-end"><div className="text-left"><p>Fait le {frDate(date)} à {b.city}</p><p className="mt-2 font-semibold">{signer}</p></div></div>
     </div>
   );
 }
 
-export default function ProformaTab({ settings, accounts, actor }) {
+export default function ProformaTab({ settings, accounts, actor, role }) {
   const TODAY = today();
   const year = schoolYearOf(TODAY);
   const [issued, setIssued] = usePersistent('ent-s-proformas', []);
@@ -172,7 +173,7 @@ export default function ProformaTab({ settings, accounts, actor }) {
               <Button onClick={() => printOnly('.proforma-print', 'size: A4 portrait; margin: 0;')}>Imprimer</Button>
               <Button variant="secondary" onClick={() => setPreview(null)}>Fermer</Button>
             </div>
-            <div className="proforma-print"><ProformaSheet {...preview} /></div>
+            <div className="proforma-print"><ProformaSheet {...preview} signer={signerTitle(role, isEconome())} /></div>
           </div>
         </div>
       )}

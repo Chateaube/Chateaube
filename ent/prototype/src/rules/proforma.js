@@ -66,3 +66,6 @@ export function groupTuition(lines = []) {
   const first = lines.indexOf(months[0]);
   return lines.flatMap((l, i) => (i === first ? [one] : l.month ? [] : [l]));
 }
+
+/** Intitulé sous « Fait le … » : celui de la personne qui imprime (Direction, Économe ou Secrétariat). */
+export const signerTitle = (role, econome = false) => (role === 'DIRECTION' ? 'La Direction' : econome ? 'L\'Économe' : 'Le Secrétariat');
