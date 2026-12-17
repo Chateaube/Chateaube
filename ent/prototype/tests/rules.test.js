@@ -3432,3 +3432,28 @@ test('à faire du trimestre : un devoir par mois, liste complète le dernier moi
   const end = termTodo(sv, withDs, min, { term, today: '2027-02-20' });
   assert.equal(end.phase, 'FIN'); assert.equal(end.rows[0].missingEvals, 3);
 });
+
+test('Tana : Droit et Économie restent deux matières en Terminale STMG, les devoirs de Droit rangés sous Économie y retournent', async () => {
+  const { fixSpecialtyKeys } = await import('../src/rules/carnetSpecialty.js');
+  const { subjectForClass } = await import('../src/rules/timetableImport.js');
+  assert.equal(subjectForClass('Droit', 'Terminale STMG', 'TANA'), 'Droit');
+  assert.equal(subjectForClass('Droit', 'Terminale STMG', 'TMV'), 'Économie');
+  const k = 'Terminale STMG|Droit'; const e = 'Terminale STMG|Économie';
+  const fresh = { evaluations: { [k]: [{ id: 'd1', date: '2026-12-04', title: '1' }] }, grades: { [k]: { X: { d1: 14 } } } };
+  assert.equal(fixSpecialtyKeys(fresh, 'TANA'), fresh);
+  assert.ok(fixSpecialtyKeys(fresh, 'TMV').evaluations[e]);
+  const mixed = {
+    evaluations: { [e]: [{ id: 'e1', date: '2026-12-04', title: '1' }, { id: 'd1', date: '2026-12-04', title: '1', part: 'DROIT' }, { id: 'd2', date: '2026-11-20', title: 'Contrôle', part: 'DROIT' }],
+      [k]: [{ id: 'n1', date: '2026-12-04', title: '1' }] },
+    grades: { [e]: { X: { e1: 11, d1: 14, d2: 9 } }, [k]: { X: { n1: 15 } } },
+    myComps: { [e]: [{ t: 'Analyser une situation économique' }, { t: 'Qualifier juridiquement une situation' }], [k]: [{ t: 'Qualifier juridiquement une situation' }] },
+  };
+  const c = fixSpecialtyKeys(mixed, 'TANA');
+  assert.deepEqual(c.evaluations[e].map((x) => x.id), ['e1']);
+  assert.deepEqual(c.evaluations[k].map((x) => x.id), ['n1', 'd2']);
+  assert.ok(!('part' in c.evaluations[k][1]));
+  assert.deepEqual(c.grades[e].X, { e1: 11 });
+  assert.deepEqual(c.grades[k].X, { n1: 15, d2: 9 });
+  assert.deepEqual(c.myComps[e], [{ t: 'Analyser une situation économique' }]);
+  assert.equal(fixSpecialtyKeys(c, 'TANA'), c);
+});
