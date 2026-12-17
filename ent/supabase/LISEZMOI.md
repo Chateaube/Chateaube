@@ -175,3 +175,9 @@ L'ENT fabrique le PDF signé et tamponné ; la fonction `comptes` l'envoie avec 
    `MAIL_REPLY_TO` = l'adresse de l'école qui reçoit les réponses. Ne jamais transmettre la clé à personne.
 6. Supabase › **Edge Functions** › `comptes` : coller le nouveau code de `functions/comptes/index.ts` › *Deploy*.
 Ensuite : Documents à signer › certificat signé « par e-mail » › **Envoyer par e-mail**.
+
+## E-mails aux parents : relances et absences / retards (même réglage Brevo)
+Installer `230_journal_mails.sql` (SQL Editor › Run) : il note chaque envoi pour ne jamais envoyer deux fois.
+- **Absences et retards** : envoyés tout seuls (3 derniers jours, une fois par absence) aux parents dont l'e-mail est dans la fiche élève.
+- **Relances** : Finances › Relances › bouton **Envoyer par e-mail** (une famille) ou pour toutes les familles. Une seule relance par famille et par jour.
+L'ENT n'envoie ni SMS ni WhatsApp.

@@ -12,6 +12,10 @@ import { printOnly } from '../print.js';
 import { relanceText } from '../rules/finance.js';
 import { brand } from '../siteBrand.js';
 import { studentLabel as sn } from '../studentNames.js';
+import { ONLINE } from '../online/client.js';
+import { sendParentMail } from '../online/parentMail.js';
+import { validEmail } from '../rules/signatures.js';
+import { askConfirm } from './Dialogs.jsx';
 
 // Finances (Caisse et comptabilité) : alertes de frais de scolarité (relances, avertissement, mise à pied)
 // et les deux journaux séparés (frais de scolarité / droits d'examen). Retirés de l'accueil de la Direction.
@@ -58,6 +62,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
         const g = (st?.guardians ?? [])[0];
         return { id: x.account.id, student: x.account.name, cls: x.account.cls, site: 'TMV', plan: x.plan, overdue: x.overdue, due: x.firstDue, months: x.lateItems, late: x.late, family: familyText(x.account),
           guardian: (g && ([g.firstName, g.lastName].filter(Boolean).join(' ') || g.name)) || 'la famille', phone: g?.phone ?? '',
+          emails: [...new Set((st?.guardians ?? []).map((x) => String(x?.email ?? '').trim().toLowerCase()).filter(validEmail))].slice(0, 2),
           // les deux responsables, pour la liste d'appel (avec ou sans téléphone)
           short: st ? `${st.lastName} ${String(st.usualName ?? '').trim() || String(st.firstName ?? '').trim().split(/\s+/)[0] || ''}`.trim() : x.account.name,
           contacts: (st?.guardians ?? []).slice(0, 2).map((x) => ({ name: [x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '', relation: x.relation ?? '', phone: String(x.phone ?? '').trim() })) };
@@ -80,6 +85,21 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
   const clsList = [...new Set(cases.map((c) => c.cls))].sort();
   const [printing, setPrinting] = useState([]);
   const mark = (c, how) => setNotified((n) => ({ ...n, [c.id]: { how, on: TODAY } }));
+  // relance par e-mail (Brevo) : texte écrit par le serveur, une seule par famille et par jour
+  const [mailing, setMailing] = useState(null);
+  const mailOne = async (c) => {
+    const r = await sendParentMail({ action: 'relance', id: c.id, to: c.emails, student: c.student, cls: c.cls, amount: c.overdue,
+      months: c.late?.length ? c.late.map(monthOnly) : c.months ?? [], stage: ['AVERTISSEMENT', 'A_VALIDER'].includes(c.stage) ? 'AVERTISSEMENT' : 'RELANCE' });
+    if (!r.error) mark(c, 'e-mail envoyé');
+    return r;
+  };
+  const mailCase = async (c) => { setMailing(c.id); const r = await mailOne(c); setMailing(null); setToast(r.error ?? (r.already ? 'Déjà envoyé aujourd\'hui à cette famille.' : `E-mail envoyé à ${c.emails.join(', ')}.`)); };
+  const mailAll = async (list) => {
+    if (!(await askConfirm(`Envoyer la relance par e-mail à ${list.length} famille${list.length > 1 ? 's' : ''} ?`))) return;
+    setMailing('ALL'); let ok = 0; let err = '';
+    for (const c of list) { const r = await mailOne(c); if (r.error) { err = r.error; if (/pas encore réglé|230|Clé Brevo/.test(r.error)) break; } else if (!r.already) ok += 1; }
+    setMailing(null); setToast(err ? `${ok} envoyé${ok > 1 ? 's' : ''}. ${err}` : `${ok} e-mail${ok > 1 ? 's' : ''} de relance envoyé${ok > 1 ? 's' : ''}.`);
+  };
   const act = (id, decision, message) => {
     if (decision) setDecisions((d) => ({ ...d, [id]: decision }));
     else setNotified((n) => ({ ...n, [id]: true }));
@@ -196,6 +216,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
                       ) : (
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <Button variant="secondary" className="!px-2 !py-1 text-xs" onClick={() => { setPrinting([c]); setTimeout(() => printOnly('.relance-print', 'size: A4 portrait;', `Relance — ${c.student}`), 50); mark(c, 'lettre imprimée'); }}>Imprimer la lettre</Button>
+                          {ONLINE && c.emails?.length > 0 && <Button className="!px-2 !py-1 text-xs" disabled={Boolean(mailing)} onClick={() => mailCase(c)}>{mailing === c.id ? 'Envoi…' : 'Envoyer par e-mail'}</Button>}
                           <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => { try { navigator.clipboard.writeText(relanceText(c, c.stage, settings)); } catch { /* copie impossible */ } mark(c, 'message copié'); setToast(`Message copié : collez-le dans votre messagerie${c.phone ? ` (${c.phone})` : ''}.`); }}>Copier le message</Button>
                         </div>
                       )}
@@ -208,7 +229,8 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
           {visibleCases.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" onClick={() => { const list = visibleCases.filter((c) => !['DANS_LES_DELAIS', 'DELAI'].includes(c.stage)); setPrinting(list); setTimeout(() => printOnly('.relance-print', 'size: A4 portrait;', 'Relances'), 50); list.forEach((c) => mark(c, 'lettre imprimée')); }}>Imprimer toutes les lettres de relance</Button>
-              <span className="text-xs text-slate-500">Une lettre par élève, à remettre à l'élève ou aux parents. L'ENT n'envoie ni SMS ni WhatsApp.</span>
+              {ONLINE && (() => { const list = visibleCases.filter((c) => c.emails?.length && !['DANS_LES_DELAIS', 'DELAI'].includes(c.stage)); return list.length > 0 && <Button disabled={Boolean(mailing)} onClick={() => mailAll(list)}>{mailing === 'ALL' ? 'Envoi…' : `Envoyer par e-mail (${list.length} famille${list.length > 1 ? 's' : ''} avec adresse)`}</Button>; })()}
+              <span className="text-xs text-slate-500">Une lettre par élève, à remettre à l'élève ou aux parents, ou un e-mail aux familles dont l'adresse est dans la fiche. L'ENT n'envoie ni SMS ni WhatsApp.</span>
             </div>
           )}
           <div className="relance-print hidden">

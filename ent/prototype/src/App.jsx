@@ -3,10 +3,12 @@ import SavedBadge from './components/SavedBadge.jsx';
 import IdleGuard from './components/IdleGuard.jsx';
 import RosterAutoSync from './components/RosterAutoSync.jsx';
 import { autoNotifyParents } from './attendanceStore.js';
+import { mailAbsences } from './online/parentMail.js';
 
 // parents prévenus automatiquement à 8 h, 14 h et 17 h (ce qui a été saisi avant chaque envoi)
 function ParentsAutoNotify() {
-  React.useEffect(() => { const run = () => { try { autoNotifyParents(); } catch { /* rien */ } }; run(); const t = setInterval(run, 5 * 60 * 1000); return () => clearInterval(t); }, []);
+  // en ligne : chaque absence ou retard signalé part aussi par e-mail aux parents (une seule fois, le serveur y veille)
+  React.useEffect(() => { const run = () => { try { mailAbsences(autoNotifyParents()).catch(() => {}); } catch { /* rien */ } }; run(); const t = setInterval(run, 5 * 60 * 1000); return () => clearInterval(t); }, []);
   return null;
 }
 import NotesReceived from './components/NotesReceived.jsx';

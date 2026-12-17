@@ -12,7 +12,7 @@ const ROLES = ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE', 'PROFESSEUR', 'ELEVE']; //
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 // code provisoire lisible : sans 0/O, 1/l/I
-const newCode = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const r = crypto.getRandomValues(new Uint32Array(8)); let c = ''; r.forEach((n) => { c += a[n % a.length]; }); return /\d/.test(c) && /[a-z]/.test(c) ? c : newCode(); };
+const newCode = (): string => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const r = crypto.getRandomValues(new Uint32Array(8)); let c = ''; r.forEach((n) => { c += a[n % a.length]; }); return /\d/.test(c) && /[a-z]/.test(c) ? c : newCode(); };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -59,6 +59,74 @@ Deno.serve(async (req) => {
           subject: `Certificat de scolarité — ${student}`, htmlContent: html, attachment: [{ content: pdf, name: file }] }),
       });
       if (!r.ok) return reply({ error: r.status === 401 ? 'Clé Brevo refusée : vérifiez BREVO_API_KEY.' : 'Brevo n\'a pas accepté l\'envoi (adresse d\'envoi ou domaine pas encore validés ?).' }, 502);
+      return reply({ ok: true });
+    }
+    // E-mails aux parents (relances d'impayés, absences et retards) : le texte est écrit ici, à partir de données
+    // vérifiées ; l'application ne peut pas envoyer autre chose. Journal ent_mail_log (mise à jour 230) : un même
+    // message ne part jamais deux fois.
+    if (body.action === 'relance' || body.action === 'absences') {
+      const roles = (me?.user_role ?? []).map((r: { role: string }) => r.role);
+      const allowed = body.action === 'relance' ? ['DIRECTION', 'BUREAU'] : ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'];
+      if (!roles.some((r: string) => allowed.includes(r))) return reply({ error: 'Non autorisé.' }, 403);
+      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM'); const replyTo = Deno.env.get('MAIL_REPLY_TO');
+      if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
+      const to = [...new Set<string>((Array.isArray(body.to) ? body.to : []).map((x: unknown) => String(x ?? '').trim().toLowerCase()))]
+        .filter((x) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(x) && x.length <= 120).slice(0, 2);
+      if (!to.length) return reply({ error: 'Aucune adresse e-mail valide.' }, 400);
+      const clean = (v: unknown, n = 80) => String(v ?? '').replace(/[^\p{L}\p{N} '’,.:()+\-–/]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
+      const student = clean(body.student); const cls = clean(body.cls, 40);
+      if (!student) return reply({ error: 'Élève manquant.' }, 400);
+      const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+      const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+      const longDate = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+      let subject = ''; let paras: string[] = []; let keys: string[] = []; let logged: string[] = [];
+      if (body.action === 'relance') {
+        const amount = Math.round(Number(body.amount));
+        if (!(amount > 0 && amount < 1e9)) return reply({ error: 'Montant invalide.' }, 400);
+        const months = (Array.isArray(body.months) ? body.months : []).map((m: unknown) => clean(m, 30)).filter(Boolean).slice(0, 12);
+        const day = new Date().toISOString().slice(0, 10);
+        keys = [`rel:${clean(body.id, 60)}:${day}`];
+        subject = `Frais de scolarité — ${student}`;
+        paras = ['Madame, Monsieur,',
+          `Sauf erreur de notre part, les frais de scolarité de <strong>${student}</strong>${cls ? ` (${cls})` : ''}${months.length ? ` (${months.join(', ')})` : ''} restent dus, pour un montant de <strong>${new Intl.NumberFormat('fr-FR').format(amount).replace(/\u202f/g, ' ')} Ar</strong>.`,
+          'Nous vous remercions de bien vouloir régulariser cette situation au secrétariat dans les meilleurs délais.',
+          ...(body.stage === 'AVERTISSEMENT' ? ['Sans règlement de votre part, nous serons contraints de suspendre l\'accueil de votre enfant, conformément au règlement financier de l\'établissement.'] : []),
+          'Si le paiement a déjà été effectué, merci de ne pas tenir compte de ce message.', 'Nous restons à votre disposition pour en parler.', 'Cordialement,', 'La Direction — Lycée Chateaubriand'];
+      } else {
+        const items = (Array.isArray(body.items) ? body.items : []).slice(0, 20).map((x: Record<string, unknown>) => ({
+          id: clean(x?.id, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.date)) ? String(x.date) : '', kind: x?.kind === 'RETARD' ? 'RETARD' : 'ABSENCE', slot: clean(x?.slot, 40), justified: x?.justified === true,
+        })).filter((x: { id: string; date: string }) => x.id && x.date);
+        if (!items.length) return reply({ error: 'Rien à envoyer.' }, 400);
+        keys = items.map((x: { id: string }) => `abs:${x.id}`);
+        // seulement ce qui n'est pas déjà parti
+        const { data: fresh, error: le } = await admin.from('ent_mail_log').upsert(keys.map((key) => ({ key })), { onConflict: 'key', ignoreDuplicates: true }).select('key');
+        if (le) return reply({ error: 'Journal des envois absent : installez la mise à jour 230.' }, 503);
+        const ok = new Set((fresh ?? []).map((r: { key: string }) => r.key));
+        const todo = items.filter((x: { id: string }) => ok.has(`abs:${x.id}`));
+        if (!todo.length) return reply({ ok: true, already: true });
+        logged = todo.map((x: { id: string }) => `abs:${x.id}`); keys = [];
+        subject = `Vie scolaire — ${student}`;
+        paras = ['Madame, Monsieur,', `Nous vous informons des absences et retards de <strong>${student}</strong>${cls ? ` (${cls})` : ''} :`,
+          `<ul>${todo.map((x: { kind: string; date: string; slot: string; justified: boolean }) => `<li>${x.kind === 'RETARD' ? 'Retard' : 'Absence'} le ${longDate(x.date)}${x.slot ? `, ${x.slot}` : ''}${x.justified ? (x.kind === 'RETARD' ? ' (justifié)' : ' (justifiée)') : ''}</li>`).join('')}</ul>`,
+          'Merci de justifier toute absence auprès de la vie scolaire.', 'Cordialement,', 'La vie scolaire — Lycée Chateaubriand'];
+      }
+      if (keys.length) {
+        const { data: fresh, error: le } = await admin.from('ent_mail_log').upsert(keys.map((key) => ({ key })), { onConflict: 'key', ignoreDuplicates: true }).select('key');
+        if (le) return reply({ error: 'Journal des envois absent : installez la mise à jour 230.' }, 503);
+        if (!(fresh ?? []).length) return reply({ ok: true, already: true });
+        logged = keys;
+      }
+      const html = paras.map((p) => (p.startsWith('<ul>') ? p : `<p>${p}</p>`)).join('')
+        + `<p style="color:#666;font-size:12px">${replyTo ? 'Vous pouvez répondre à ce message.' : 'Message envoyé automatiquement : pour toute question, contactez l\'établissement.'}</p>`;
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST', headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: to.map((email) => ({ email })), ...(replyTo ? { replyTo: { email: replyTo } } : {}), subject, htmlContent: html }),
+      });
+      if (!r.ok) {
+        // envoi refusé : on libère le journal pour pouvoir réessayer
+        await admin.from('ent_mail_log').delete().in('key', logged);
+        return reply({ error: r.status === 401 ? 'Clé Brevo refusée : vérifiez BREVO_API_KEY.' : 'Brevo n\'a pas accepté l\'envoi.' }, 502);
+      }
       return reply({ ok: true });
     }
     if (!me?.user_role?.some((r: { role: string }) => r.role === 'DIRECTION')) return reply({ error: 'Réservé à la Direction.' }, 403);
