@@ -15,6 +15,7 @@ import { me, meLabel } from '../identity.js';
 import { demoOr, realData } from '../demoData.js';
 import { familiesTold } from '../familyReach.js';
 import { studentLabel as sn } from '../studentNames.js';
+import { askConfirm } from './Dialogs.jsx';
 
 // Passeport de vie scolaire : oublis, retards, colles et TIG d'un élève.
 // Carnet de liaison oublié = 1 h de colle (nouvel élève : au 2e oubli) ; autres oublis : colle si le
@@ -90,6 +91,13 @@ export default function PassportTab({ role, toast }) {
     logActivity({ who: by, role, kind: 'COLLE', student, text: `${entry.kind === 'TIG' ? 'TIG' : `Colle de ${entry.hours} h`} : ${entry.reason}` });
     setGiving(null); setTig(null);
     toast(`${entry.kind === 'TIG' ? 'TIG' : `Colle de ${entry.hours} h`} pour ${sn(student)} ; ${familiesTold()}.`);
+  };
+  // colle notée par erreur (« Déjà faite » ou « Donner » de trop) : on la retire, elle revient dans « À donner »
+  const undo = async (c) => {
+    if (!(await askConfirm(`Retirer cette colle de ${sn(c.student)} ? Elle reviendra dans « À donner ».`))) return;
+    write({ ...data, colles: data.colles.filter((x) => x.id !== c.id) });
+    logActivity({ who: by, role, kind: 'COLLE', student: c.student, text: `Colle retirée (remise à donner) : ${c.reason ?? ''}` });
+    toast(`Colle de ${sn(c.student)} remise dans « À donner ».`);
   };
   const setStatus = (id, status) => update({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY } : c)) });
 
@@ -350,6 +358,7 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
             <select value={c.status} onChange={(e) => setStatus(c.id, e.target.value)} aria-label={`Statut — ${sn(c.student)}`} className={`${inputCls} !py-1 text-xs ${c.status === 'FAITE' ? 'text-emerald-700' : c.status === 'NON_FAITE' ? 'text-red-700' : 'text-amber-800'}`}>
               {Object.entries(COLLE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
+            {c.cause && <button type="button" onClick={() => undo(c)} className="text-xs text-slate-600 underline decoration-dotted">Remettre à donner</button>}
           </li>
         ))}
         {!rows.length && <li className="py-3 text-sm text-slate-600">{view === 'GIVE' ? 'Aucune colle à donner.' : 'Aucune colle enregistrée.'}</li>}
