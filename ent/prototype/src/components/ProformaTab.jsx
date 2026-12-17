@@ -11,6 +11,7 @@ import { activeSite, SITE_CODES } from '../site.js';
 import { usePersistent } from '../persist.js';
 import { printOnly } from '../print.js';
 import { today } from '../clock.js';
+import { askConfirm } from './Dialogs.jsx';
 
 // Facture pro forma : pour les familles qui demandent une prise en charge (entreprise, sponsor) à l'année,
 // au trimestre ou au mois, pour un ou plusieurs enfants (fratrie). Les lignes viennent des échéances de chaque
@@ -86,6 +87,8 @@ export default function ProformaTab({ settings, accounts, actor, role }) {
     setIssued((prev) => [...prev, doc]);
     setPreview(doc);
   };
+  // une facture jamais imprimée (seulement regardée) peut être supprimée ; une facture imprimée reste, pour la suite des numéros
+  const remove = async (d) => { if (await askConfirm(`Supprimer la facture pro forma ${d.number} ? Elle n'a jamais été imprimée.`)) setIssued((l) => l.filter((x) => x.number !== d.number || x.printedAt)); };
   const setX = (i, k, v) => setExtra((l) => l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const nameOf = (d) => (d.students ?? [d.account]).map((s) => `${s.name} (${s.cls})`).join(', ');
   return (
@@ -161,6 +164,8 @@ export default function ProformaTab({ settings, accounts, actor, role }) {
                 <span className="flex-1">{nameOf(d)}{d.periodLabel ? ` · ${d.periodLabel}` : ''}{d.attention ? ` · ${d.attention.split('\n')[0]}` : ''}</span>
                 <span className="tabular-nums">{formatAr(d.total)}</span>
                 <Button variant="secondary" className="!py-1 text-xs" onClick={() => setPreview(d)}>Voir / imprimer</Button>
+                {d.printedAt ? <span className="text-xs text-slate-500">imprimée le {frDate(d.printedAt.slice(0, 10))}</span>
+                  : <button type="button" className="text-xs text-red-700" onClick={() => remove(d)}>Supprimer</button>}
               </li>
             ))}
           </ul>
@@ -170,7 +175,7 @@ export default function ProformaTab({ settings, accounts, actor, role }) {
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 p-4" role="dialog" aria-label="Facture pro forma" onClick={() => setPreview(null)}>
           <div className="mx-auto max-w-[820px]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex justify-end gap-2 rounded-2xl bg-white p-3">
-              <Button onClick={() => printOnly('.proforma-print', 'size: A4 portrait; margin: 0;')}>Imprimer</Button>
+              <Button onClick={() => { const at = new Date().toISOString(); setIssued((l) => l.map((x) => (x.number === preview.number && !x.printedAt ? { ...x, printedAt: at } : x))); printOnly('.proforma-print', 'size: A4 portrait; margin: 0;'); }}>Imprimer</Button>
               <Button variant="secondary" onClick={() => setPreview(null)}>Fermer</Button>
             </div>
             <div className="proforma-print"><ProformaSheet {...preview} signer={signerTitle(role, isEconome())} /></div>
