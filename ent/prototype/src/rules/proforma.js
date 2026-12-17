@@ -36,7 +36,7 @@ export const proformaLabel = (it) => (it.month ? `Frais de scolarité — ${it.s
 export function proformaLines(items = [], period = 'ANNEE', extra = []) {
   const lines = [
     ...items.filter((it) => it.status !== 'EXONERE' && it.amount > 0 && inProformaPeriod(it, period))
-      .map((it) => ({ key: it.key, label: proformaLabel(it), unit: it.amount, qty: 1, total: it.amount, paid: it.status === 'PAYE' })),
+      .map((it) => ({ key: it.key, label: proformaLabel(it), unit: it.amount, qty: 1, total: it.amount, paid: it.status === 'PAYE', ...(it.month ? { month: it.month, short: it.short ?? it.label } : {}) })),
     ...extra.filter((x) => String(x.label ?? '').trim() && Number(x.unit) > 0 && Number(x.qty) > 0)
       .map((x, i) => ({ key: `extra-${i}`, label: String(x.label).trim(), unit: Number(x.unit), qty: Number(x.qty), total: Number(x.unit) * Number(x.qty) })),
   ];
@@ -48,4 +48,21 @@ export function nextProformaNumber(issued = [], site = 'TMV', year = 2026) {
   const prefix = `PF-${site}-${String(year).slice(2)}-`;
   const n = issued.map((x) => String(x.number ?? '')).filter((x) => x.startsWith(prefix)).map((x) => Number(x.slice(prefix.length)) || 0);
   return `${prefix}${String((n.length ? Math.max(...n) : 0) + 1).padStart(3, '0')}`;
+}
+
+/**
+ * Regroupe les mois de scolarité sur une seule ligne, à la place du premier mois :
+ * « Frais de scolarité (Janvier / Février / Mars 2027) ». Même montant chaque mois : montant mensuel × nombre de mois.
+ */
+export function groupTuition(lines = []) {
+  const months = lines.filter((l) => l.month);
+  if (months.length < 2) return lines;
+  const parts = months.map((l) => String(l.short ?? '').split(' '));
+  const sameYear = parts.every((x) => x.at(-1) === parts[0].at(-1));
+  const text = sameYear ? `${parts.map((x) => x.slice(0, -1).join(' ')).join(' / ')} ${parts[0].at(-1)}` : months.map((l) => l.short).join(' / ');
+  const total = months.reduce((s, l) => s + l.total, 0);
+  const same = months.every((l) => l.unit === months[0].unit);
+  const one = { key: 'ECO-GROUPE', label: `Frais de scolarité (${text})`, unit: same ? months[0].unit : total, qty: same ? months.length : 1, total };
+  const first = lines.indexOf(months[0]);
+  return lines.flatMap((l, i) => (i === first ? [one] : l.month ? [] : [l]));
 }

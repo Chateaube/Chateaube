@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { proformaLines, proformaPeriods, inProformaPeriod, nextProformaNumber } from '../src/rules/proforma.js';
+import { proformaLines, proformaPeriods, inProformaPeriod, nextProformaNumber, groupTuition } from '../src/rules/proforma.js';
 
 // échéances fictives d'un élève
 const items = [
@@ -30,4 +30,12 @@ test('pro forma : périodes et numéros', () => {
   assert.deepEqual(p.at(-1), ['M2027-06', 'juin 2027']);
   assert.equal(nextProformaNumber([], 'TMV', 2026), 'PF-TMV-26-001');
   assert.equal(nextProformaNumber([{ number: 'PF-TMV-26-004' }, { number: 'PF-TNR-26-009' }], 'TMV', 2026), 'PF-TMV-26-005');
+});
+
+test('pro forma : mois de scolarité regroupés sur une ligne', () => {
+  const { lines } = proformaLines(items, 'T2', [{ label: 'Tee-shirt', unit: 5, qty: 2 }]);
+  const g = groupTuition(lines);
+  assert.deepEqual(g.map((l) => [l.label, l.unit, l.qty, l.total]), [['Frais de scolarité (Décembre 2026 / Janvier 2027)', 50, 2, 100], ['Tee-shirt', 5, 2, 10]]);
+  const t3 = groupTuition(proformaLines([...items, { key: 'ECO-5', label: 'Frais de scolarité mai 2027', short: 'Mai 2027', amount: 60, month: 5, due: '2027-05-05' }], 'T3').lines);
+  assert.deepEqual(t3.map((l) => [l.label, l.unit, l.qty, l.total]), [['Frais de scolarité (Avril / Mai 2027)', 110, 1, 110]]);
 });
