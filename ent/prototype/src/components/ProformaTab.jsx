@@ -5,7 +5,7 @@ import { studentDues } from '../rules/billing.js';
 import { formatAr, amountInWords } from '../rules/finance.js';
 import { proformaPeriods, proformaLines, nextProformaNumber, groupTuition } from '../rules/proforma.js';
 import { classLongName, frDate, schoolYearOf } from '../rules/documents.js';
-import { brand, BRANDS } from '../siteBrand.js';
+import { brand } from '../siteBrand.js';
 import { activeSite, SITE_CODES } from '../site.js';
 import { usePersistent } from '../persist.js';
 import { printOnly } from '../print.js';
@@ -20,15 +20,12 @@ const num = (n) => formatAr(n).replace(' Ar', '');
 
 export function ProformaSheet({ number, date, periodLabel, yearLabel, attention, students, account, lines, total }) {
   const b = brand();
-  const others = Object.values(BRANDS).filter((x) => x !== b); // le logo porte déjà l'adresse du site
   const list = students ?? [{ ...account, lines }]; // factures établies avant la fratrie : un seul élève
   return (
     <div className="proforma-sheet mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white px-[14mm] py-[12mm] text-[11.5px] leading-snug text-black" style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex items-start justify-between gap-6">
+        {/* seul le site qui facture : son adresse est sur le logo */}
         <img src={b.logoBw} alt="Lycée Chateaubriand" className="w-[45mm]" />
-        <div className="text-right text-[9.5px] leading-tight">
-          {others.map((s) => <p key={s.address}>LYCÉE CHATEAUBRIAND — {s.city}<br />{s.address}<br />{s.phone} · {s.mail}</p>)}
-        </div>
       </div>
       <h2 className="mt-8 text-center text-[16px] font-bold tracking-wide">FACTURE PRO FORMA N° {number}</h2>
       {attention && (
@@ -65,7 +62,7 @@ export default function ProformaTab({ settings, accounts, actor }) {
   const [period, setPeriod] = useState('ANNEE');
   const [attention, setAttention] = useState('');
   const [grouped, setGrouped] = useState(true);
-  const [off, setOff] = useState([]);
+  const [on, setOn] = useState([]); // lignes cochées : aucune au départ, on coche ce que la famille demande
   const [extra, setExtra] = useState([]); // lignes libres, rattachées au premier élève
   const [preview, setPreview] = useState(null);
   const classes = [...new Set(accounts.map((a) => a.cls))];
@@ -76,7 +73,7 @@ export default function ProformaTab({ settings, accounts, actor }) {
   // lignes de chaque élève, clés préfixées par l'élève (pour décocher une ligne d'un seul enfant)
   const perStudent = chosen.map((a, i) => {
     const all = proformaLines(dues[i], period, i === 0 ? extra : []).lines.map((l) => ({ ...l, key: `${a.id}:${l.key}` }));
-    return { a, all, kept: all.filter((l) => !off.includes(l.key)) };
+    return { a, all, kept: all.filter((l) => l.key.includes(':extra-') || on.includes(l.key)) };
   });
   const students = perStudent.map(({ a, kept }) => ({ id: a.id, name: a.name, cls: a.cls, lines: grouped ? groupTuition(kept) : kept })).filter((s) => s.lines.length);
   const total = students.reduce((s, st) => s + st.lines.reduce((t, l) => t + l.total, 0), 0);
@@ -105,7 +102,7 @@ export default function ProformaTab({ settings, accounts, actor }) {
             </select>
           </label>
           <label className="flex flex-col gap-1">Période
-            <select aria-label="Période" className={input} value={period} onChange={(e) => { setPeriod(e.target.value); setOff([]); }}>
+            <select aria-label="Période" className={input} value={period} onChange={(e) => { setPeriod(e.target.value); setOn([]); }}>
               {periods.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </label>
@@ -120,12 +117,17 @@ export default function ProformaTab({ settings, accounts, actor }) {
               <div key={a.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="font-semibold">{a.name} ({a.cls})</span>
-                  <button className="text-xs text-red-700" onClick={() => setIds((l) => l.filter((x) => x !== a.id))}>Retirer</button>
+                  <span className="flex gap-3">
+                    {all.some((l) => !l.key.includes(':extra-')) && (all.every((l) => l.key.includes(':extra-') || on.includes(l.key))
+                      ? <button type="button" className="text-xs text-navy-700" onClick={() => setOn((o) => o.filter((k) => !k.startsWith(`${a.id}:`)))}>Tout décocher</button>
+                      : <button type="button" className="text-xs text-navy-700" onClick={() => setOn((o) => [...new Set([...o, ...all.filter((l) => !l.key.includes(':extra-')).map((l) => l.key)])])}>Tout cocher</button>)}
+                    <button type="button" className="text-xs text-red-700" onClick={() => setIds((l) => l.filter((x) => x !== a.id))}>Retirer</button>
+                  </span>
                 </div>
                 {all.length === 0 && <p className="text-slate-500">Aucun frais pour cette période.</p>}
                 {all.filter((l) => !l.key.includes(':extra-')).map((l) => (
                   <label key={l.key} className="flex items-center gap-2">
-                    <input type="checkbox" checked={!off.includes(l.key)} onChange={(e) => setOff((o) => (e.target.checked ? o.filter((k) => k !== l.key) : [...o, l.key]))} />
+                    <input type="checkbox" checked={on.includes(l.key)} onChange={(e) => setOn((o) => (e.target.checked ? [...o, l.key] : o.filter((k) => k !== l.key)))} />
                     <span className="flex-1">{l.label}{l.paid && <span className="ml-2 text-xs text-emerald-700">(déjà payé)</span>}</span>
                     <span className="tabular-nums">{formatAr(l.total)}</span>
                   </label>
