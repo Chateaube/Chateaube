@@ -56,8 +56,22 @@ export function orderSubjects(rows, order = []) {
   rows = rows.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map((x) => x.r);
   if (!order?.length) return rows;
   const rank = new Map(order.map((l, i) => [subjKey(l), i]));
-  return rows.map((r, i) => ({ r, i, k: rank.get(subjKey(r.label)) ?? order.length + i }))
+  const at = (l) => rank.get(subjKey(l)) ?? equivalentRank(l, order);
+  return rows.map((r, i) => ({ r, i, k: at(r.label) ?? order.length + i }))
     .sort((a, b) => a.k - b.k).map((x) => x.r);
+}
+const flat = (l) => subjKey(l).replace(/[^a-z]/g, '');
+/**
+ * Matière séparée à Tana, combinée à Tamatave : elle prend la place de la matière combinée de l'ordre
+ * (Droit puis Économie → « Droit et économie » ; Management → MSGN ; Mercatique → « Enseignement de mercatique »).
+ */
+const EQUIV = [['droit', ['droit'], 0.1], ['economie', ['economie', 'eco'], 0.2], ['management', ['management', 'msgn', 'sgn'], 0.1], ['mercatique', ['mercatique'], 0.1]];
+export function equivalentRank(label, order = []) {
+  const k = flat(label).replace(/^(specialite|spe)(?=.)/, '');
+  const e = EQUIV.find(([key]) => k === key);
+  if (!e) return undefined;
+  const i = order.findIndex((l) => { const f = flat(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
+  return i < 0 ? undefined : i + e[2];
 }
 /** Déplace une matière d'un cran (−1 : vers le haut, +1 : vers le bas) dans l'ordre. */
 export function moveSubject(order, label, dir) {

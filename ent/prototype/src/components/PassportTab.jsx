@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { ClassStudentPicker } from './VieScolaireModule.jsx';
 import { NEW_STUDENTS, classOf } from '../data/schoollife.js';
-import { latesForColles } from '../attendanceStore.js';
+import { latesForColles, loadAttendance, saveAttendance } from '../attendanceStore.js';
 import { passport, colleErrors, FORGET_KINDS, COLLE_STATUS, LATES_PER_COLLE, CARNET, carnetPerColle, nextColleSlot, upcomingColleSessions } from '../rules/discipline.js';
 import { colleSlotsLabel, pastColleWhen, colleStartHours } from '../rules/discipline.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -294,6 +294,21 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
     write({ ...data, colles: data.colles.map((x) => (x.id === c.id ? { ...x, when } : x)) }); toast(`Date de la colle de ${sn(c.student)} : ${day.split('-').reverse().join('/')}.`);
   };
   const setStatus = (id, status) => write({ ...data, colles: data.colles.map((c) => (c.id === id ? { ...c, status, statusAt: TODAY_ } : c)) });
+  // élève arrivé(e) en retard à la colle : un retard de plus (compté pour les colles), ajouté aux absences et retards
+  const lateAtColle = async (c) => {
+    const rowId = `colle-${c.id}`; const day = (c.when || c.date || TODAY_).slice(0, 10);
+    const rows = loadAttendance();
+    if (c.late) {
+      if (!(await askConfirm(`Retirer le retard à la colle de ${sn(c.student)} ?`))) return;
+      saveAttendance(rows.filter((r) => r.id !== rowId));
+    } else {
+      saveAttendance([...rows.filter((r) => r.id !== rowId), { id: rowId, student: c.student, kind: 'RETARD', date: day, slot: `${c.when ? c.when.slice(11, 16).replace(':', 'h') : ''} · colle`.replace(/^ · /, ''), source: 'COLLE', course: 'Colle', by, at: new Date().toISOString(), justified: false, notified: false, parentAck: null }]);
+    }
+    try { window.dispatchEvent(new CustomEvent('ent-attendance')); } catch { /* hors navigateur */ }
+    write({ ...data, colles: data.colles.map((x) => (x.id === c.id ? { ...x, late: !c.late } : x)) });
+    logActivity({ who: by, role, kind: 'ABSENCE', student: c.student, text: c.late ? `Retard à la colle du ${day} retiré` : `Arrivé(e) en retard à la colle du ${day}` });
+    toast(c.late ? `Retard à la colle retiré pour ${sn(c.student)}.` : `Retard à la colle noté pour ${sn(c.student)} : il compte pour les colles.`);
+  };
   const clsOf = (x) => classOf(x.student) ?? '';
   const SORTS = {
     CLASS: (a, b) => clsOf(a).localeCompare(clsOf(b), 'fr', { numeric: true }) || a.student.localeCompare(b.student, 'fr'),
@@ -358,6 +373,7 @@ export function CollesToGiveCard({ role, toast = () => {}, data: shared, onChang
             <select value={c.status} onChange={(e) => setStatus(c.id, e.target.value)} aria-label={`Statut — ${sn(c.student)}`} className={`${inputCls} !py-1 text-xs ${c.status === 'FAITE' ? 'text-emerald-700' : c.status === 'NON_FAITE' ? 'text-red-700' : 'text-amber-800'}`}>
               {Object.entries(COLLE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
+            {c.kind !== 'TIG' && c.status !== 'NON_FAITE' && <button type="button" onClick={() => lateAtColle(c)} aria-pressed={Boolean(c.late)} className={`rounded-full px-2 py-0.5 text-xs ${c.late ? 'bg-amber-100 font-semibold text-amber-900' : 'text-slate-600 underline decoration-dotted'}`}>{c.late ? 'Arrivé(e) en retard ✓' : 'Arrivé(e) en retard'}</button>}
             {c.cause && <button type="button" onClick={() => undo(c)} className="text-xs text-slate-600 underline decoration-dotted">Remettre à donner</button>}
           </li>
         ))}

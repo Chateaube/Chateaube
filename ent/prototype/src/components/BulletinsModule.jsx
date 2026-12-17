@@ -12,7 +12,7 @@ import { TLE_G_SUBJECTS, TLE_G_STUDENTS } from '../data/bulletins.js';
 import { COMPETENCY_HISTORY } from '../data/competencyHistory.js';
 import { studentAverage, generalAverage, classStats, COUNCIL_DECISIONS } from '../rules/grading.js';
 import { onBulletin } from '../rules/generalAppreciation.js';
-import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, moveSubject } from '../rules/bulletin.js';
+import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects } from '../rules/bulletin.js';
 import { loadImport, saveImport, currentStudents } from '../importStore.js';
 import { demoAppreciation, accord } from '../rules/documents.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -161,36 +161,7 @@ const DEMO_CLASSES = [['1re STMG', buildPremiereSTMG], ['Terminale Générale', 
 // avec les vraies données : seulement les classes réelles prêtes (jamais les classes d'exemple)
 const classesNow = () => (importedTleG().length ? [[IMPORTED, buildImported], ...demoOr(DEMO_CLASSES, [])] : demoOr(DEMO_CLASSES, []));
 
-/** Mise en page (Direction) : marges et ordre des matières, communs à tous les bulletins. */
-function LayoutPanel({ settings, onChange, labels }) {
-  const b = settings.bulletin ?? {};
-  const school = orderSubjects(labels.map((l) => ({ label: l })), []).map((r) => r.label); // ordre de l'école
-  const order = [...(b.subjectOrder ?? []).filter((l) => labels.includes(l)), ...school.filter((l) => !(b.subjectOrder ?? []).includes(l))];
-  const save = (patch) => onChange?.({ ...settings, bulletin: { ...b, ...patch } });
-  const keepOthers = (next) => [...next, ...(b.subjectOrder ?? []).filter((l) => !labels.includes(l))];
-  return (
-    <details className="rounded-2xl bg-white p-4 shadow-soft">
-      <summary className="cursor-pointer text-sm font-semibold text-navy-900">Mise en page du bulletin : marges et ordre des matières</summary>
-      <div className="mt-3 grid gap-5 lg:grid-cols-[220px_1fr]">
-        <label className="text-xs text-slate-600">Marges (haut, bas, gauche, droite)
-          <span className="mt-1 flex items-center gap-2"><input inputMode="decimal" value={String((b.marginMm ?? 13) / 10).replace('.', ',')} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); if (v >= 0.5 && v <= 3) save({ marginMm: Math.round(v * 10) }); }} aria-label="Marges en centimètres" className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm" /> cm</span>
-          <span className="mt-1 block text-[11px]">Les mêmes des quatre côtés. Le pied de page « CE BULLETIN DOIT ÊTRE CONSERVÉ… » s'imprime en bas de chaque page.</span>
-        </label>
-        <div>
-          <p className="mb-1 text-xs text-slate-600">Ordre des matières (le même pour toutes les classes ; une matière absente d'une classe est simplement sautée)</p>
-          <ol className="space-y-1">{order.map((l, i) => (
-            <li key={l} className="flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1 text-sm">
-              <span className="w-6 text-right text-xs tabular-nums text-slate-500">{i + 1}.</span><span className="flex-1">{l}</span>
-              <button type="button" disabled={i === 0} onClick={() => save({ subjectOrder: keepOthers(moveSubject(order, l, -1)) })} aria-label={`Monter ${l}`} className="h-7 w-7 rounded ring-1 ring-slate-300 disabled:opacity-40">↑</button>
-              <button type="button" disabled={i === order.length - 1} onClick={() => save({ subjectOrder: keepOthers(moveSubject(order, l, 1)) })} aria-label={`Descendre ${l}`} className="h-7 w-7 rounded ring-1 ring-slate-300 disabled:opacity-40">↓</button>
-            </li>
-          ))}</ol>
-          {(b.subjectOrder ?? []).length > 0 && <button type="button" onClick={() => save({ subjectOrder: [] })} className="mt-2 rounded-lg px-3 py-1.5 text-xs font-medium text-navy-700 ring-1 ring-navy-200">Revenir à l'ordre de l'école</button>}
-        </div>
-      </div>
-    </details>
-  );
-}
+// Mise en page fixée (marges et ordre des matières) : plus de réglage à l'écran, même chose à Tamatave et à Tana.
 
 function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa }) {
   const [mode, setMode] = useState('print'); // impression ou remise en main propre
@@ -300,7 +271,6 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         <p className="mt-2 text-xs text-slate-500">Appréciations des matières : celles écrites par chaque enseignant dans son carnet{realData() ? '' : ' (ici, textes de démonstration)'}. Moyenne de classe d'une spécialité : calculée sur les seuls élèves qui la suivent.</p>
       </Card>
       {cls === IMPORTED && <SpecialtiesPanel onChange={() => setVersion((v) => v + 1)} />}
-      {role === 'DIRECTION' && <LayoutPanel settings={settings} onChange={onChange} labels={[...new Set(bulletins.flatMap((b) => b.rows.map((r) => r.label)))]} />}
       <div className="overflow-x-auto rounded-2xl bg-slate-100 p-4"><div className="bulletin-one min-w-[760px]"><BulletinSheet b={enrich(current)} /></div></div>
       </>)}
       <div className="bulletins-all hidden">{bulletins.map((x) => (

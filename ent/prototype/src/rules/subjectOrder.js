@@ -16,10 +16,11 @@ const ORDER = [
   ['svt', 'sciencesdelavieetdelaterre'],
   // C. Sciences économiques, sociales et tertiaires (STMG : droit et économie, management, SGN / MSGN)
   ['ses', 'scienceseconomiquesetsociales'],
-  ['droit'],
+  ['droit', 'droiteteconomie'],
   ['economie', 'eco'],
   ['management', 'mgt'],
   ['sgn', 'sciencesdegestionetnumerique', 'scdegestionetnumerique', 'msgn', 'managementsciencesdegestionetnumerique'],
+  ['mercatique', 'enseignementdemercatique'],
   // D. Arts et éducation physique
   ['artsplastiques', 'ap', 'musique', 'educationmusicale', 'mus'],
   ['eps', 'educationphysiqueetsportive'],
