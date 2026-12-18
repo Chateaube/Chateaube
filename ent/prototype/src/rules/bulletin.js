@@ -36,7 +36,7 @@ export function classLine(cls, specialties = []) {
 
 /** Colonne « Spécialités » d'un import : « Maths, PC », « Maths / SVT », « Mathématiques et Physique-Chimie ». */
 export function parseSpecialties(raw) {
-  const t = String(raw ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const t = String(raw ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const found = [];
   for (const part of t.split(/[,;\/+]| et /).map((s) => s.trim()).filter(Boolean)) {
     const code = /^(spe\s*)?math/.test(part) ? 'MATHS' : /^(spe\s*)?(pc|physique)/.test(part) ? 'PC' : /^(spe\s*)?(svt|sciences de la vie)/.test(part) ? 'SVT' : null;
@@ -45,7 +45,16 @@ export function parseSpecialties(raw) {
   return found;
 }
 
-const subjKey = (l) => String(l ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const subjKey = (l) =>
+  String(l ?? '')
+    .replace(/\(.*?\)/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[:–—/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /**
  * Ordre des matières du bulletin, fixé par la Direction (Paramètres du bulletin) : liste de libellés.
  * Les matières absentes de la liste gardent leur ordre d'origine, après celles qui y sont.
@@ -61,6 +70,7 @@ export function orderSubjects(rows, order = []) {
     .sort((a, b) => a.k - b.k).map((x) => x.r);
 }
 const flat = (l) => subjKey(l).replace(/[^a-z]/g, '');
+
 /**
  * Matière séparée à Tana, combinée à Tamatave : elle prend la place de la matière combinée de l'ordre
  * (Droit puis Économie → « Droit et économie » ; Management → MSGN ; Mercatique → « Enseignement de mercatique »).
@@ -73,6 +83,7 @@ export function equivalentRank(label, order = []) {
   const i = order.findIndex((l) => { const f = flat(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
   return i < 0 ? undefined : i + e[2];
 }
+
 /** Déplace une matière d'un cran (−1 : vers le haut, +1 : vers le bas) dans l'ordre. */
 export function moveSubject(order, label, dir) {
   const i = order.indexOf(label); const j = i + dir;
