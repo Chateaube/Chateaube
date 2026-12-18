@@ -111,12 +111,14 @@ export async function publishCouncilSummaries(pre = null) {
   return n;
 }
 
-/** Ordre des matières du bulletin, recopié dans la fiche de l'école : les élèves voient leurs notes dans le même ordre. */
+/**
+ * Ordre des matières : celui de l'école (subjectOrder.js), appliqué par le code. On retire de la fiche « ecole » de
+ * Supabase l'ancien ordre recopié ici (il mettait l'EPS avant les spécialités et la Philosophie hors de tête).
+ */
 export async function syncSchoolOrder() {
-  const order = savedBulletinOrder(); if (!order.length) return false;
-  const doc = await fetchDoc('ecole'); if (!doc?.value) return false; // fiche de l'école pas encore envoyée
-  if (JSON.stringify(doc.value.subjectOrder ?? []) === JSON.stringify(order)) return false;
-  const { error } = await supabase.from('ent_doc').upsert({ key: 'ecole', kind: 'ECOLE', owner: null, value: { ...doc.value, subjectOrder: order } });
+  const doc = await fetchDoc('ecole'); if (!doc?.value || !doc.value.subjectOrder) return false;
+  const { subjectOrder, ...value } = doc.value; // eslint-disable-line no-unused-vars
+  const { error } = await supabase.from('ent_doc').upsert({ key: 'ecole', kind: 'ECOLE', owner: null, value });
   return !error;
 }
 

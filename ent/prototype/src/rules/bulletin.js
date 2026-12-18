@@ -55,25 +55,14 @@ const subjKey = (l) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/**
- * Ordre des matières du bulletin, fixé par la Direction (Paramètres du bulletin) : liste de libellés.
- * Les matières absentes de la liste gardent leur ordre d'origine, après celles qui y sont.
- */
+/** Ordre des matières du bulletin : toujours celui de l'école (voir subjectOrder.js). */
 export function orderSubjects(rows, order = []) {
-  // d'abord l'ordre de l'école (subjectOrder.js : A humanités, B sciences, C SES/STMG, D arts et EPS…)
+  // L'ordre de l'école (subjectOrder.js : Français / Philosophie en tête, sciences, spécialités, puis arts et EPS)
+  // est le seul ordre du bulletin. Un ancien ordre enregistré (réglage retiré de l'écran, copié sur l'appareil
+  // de la Direction et dans la fiche « ecole » de Supabase) ne le remplace plus : c'est lui qui mettait
+  // l'EPS avant les spécialités et la Philosophie hors de tête. Le paramètre `order` est gardé pour compatibilité.
   const rk = (r) => { const a = subjectRank(r.label); return a === 900 ? subjectRank(r.id ?? r.label) : a; };
-  rows = rows.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map((x) => x.r);
-  if (!order?.length) return rows;
-  const rank = new Map(order.map((l, i) => [subjKey(l), i]));
-  const at = (l) => rank.get(subjKey(l)) ?? equivalentRank(l, order);
-  return rows
-    .map((r, i) => {
-      const k = at(r.label);
-      const schoolOrder = order.length + rk(r) / 1000 + i * 1e-6;
-      return { r, i, k: k ?? schoolOrder };
-    })
-    .sort((a, b) => a.k - b.k)
-    .map((x) => x.r);
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map((x) => x.r);
 }
 
 /**
@@ -82,10 +71,10 @@ export function orderSubjects(rows, order = []) {
  */
 const EQUIV = [['droit', ['droit'], 0.1], ['economie', ['economie', 'eco'], 0.2], ['management', ['management', 'msgn', 'sgn'], 0.1], ['mercatique', ['mercatique'], 0.1]];
 export function equivalentRank(label, order = []) {
-  const k = flat(label).replace(/^(specialite|spe)(?=.)/, '');
+  const k = subjKey(label).replace(/^(specialite|spe)\s*/, '');
   const e = EQUIV.find(([key]) => k === key);
   if (!e) return undefined;
-  const i = order.findIndex((l) => { const f = flat(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
+  const i = order.findIndex((l) => { const f = subjKey(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
   return i < 0 ? undefined : i + e[2];
 }
 

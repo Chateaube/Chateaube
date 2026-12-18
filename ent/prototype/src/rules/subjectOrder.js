@@ -23,10 +23,10 @@ const ORDER = [
   // C. Sciences économiques, sociales et tertiaires (STMG : droit et économie, management, SGN / MSGN)
   ['ses', 'scienceseconomiquesetsociales'],
   ['droit', 'droiteteconomie'],
-  ['economie', 'eco'],
+  ['economie', 'eco', 'eteconomie'],
   ['management', 'mgt'],
   ['sgn', 'sciencesdegestionetnumerique', 'scdegestionetnumerique', 'msgn', 'managementsciencesdegestionetnumerique'],
-  ['mercatique', 'enseignementdemercatique'],
+  ['mercatique', 'enseignementdemercatique', 'enseignementspecifiquemercatique'],
   // D. Arts et éducation physique
   ['artsplastiques', 'ap', 'musique', 'educationmusicale', 'mus'],
   ['eps', 'educationphysiqueetsportive'],
@@ -36,7 +36,7 @@ const ORDER = [
 /** Rang d'une matière (libellé ou code) ; les matières inconnues passent après la liste. */
 export function subjectRank(labelOrId) {
   const k = fold(labelOrId).replace(/^(specialite|spe)(?=.)/, '');
-  // Français avant Philosophie (même ligne) : un léger écart
+  // Philosophie (Terminale) prend la place du Français : tout en tête ; Français juste avant si les deux sont présents
   const i = ORDER.findIndex((alts) => alts.includes(k));
   if (i >= 0) return i * 2 + (k === 'philosophie' ? 1 : 0);
   return 900;
