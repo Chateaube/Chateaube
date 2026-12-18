@@ -66,6 +66,17 @@ export function orderSubjects(rows, order = []) {
 }
 
 /**
+ * Ordre choisi par la Direction pour une classe (liste de libellés) : ces matières d'abord, dans cet ordre ;
+ * celles qui n'y figurent pas suivent dans l'ordre de l'école. Sans choix : ordre de l'école.
+ */
+export function orderWithCustom(rows, custom = []) {
+  const base = orderSubjects(rows);
+  if (!custom?.length) return base;
+  const pos = (r) => { const i = custom.indexOf(r.label); return i < 0 ? 1e6 : i; };
+  return base.map((r, i) => ({ r, i })).sort((a, b) => pos(a.r) - pos(b.r) || a.i - b.i).map((x) => x.r);
+}
+
+/**
  * Matière séparée à Tana, combinée à Tamatave : elle prend la place de la matière combinée de l'ordre
  * (Droit puis Économie → « Droit et économie » ; Management → MSGN ; Mercatique → « Enseignement de mercatique »).
  */

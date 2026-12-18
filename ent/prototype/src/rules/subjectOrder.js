@@ -14,7 +14,8 @@ const ORDER = [
   ['histoiregeographie', 'hg'],
   ['emc', 'enseignementmoraletcivique', 'educationmoraleetcivique'],
   ['anglais', 'lva', 'etlv'],
-  ['espagnol', 'mandarin', 'malgache', 'malagasy', 'lvb', 'lvc'],
+  ['espagnol', 'lvb'], // LV2
+  ['mandarin', 'malgache', 'malagasy', 'lvc'], // LV3
   // B. Sciences et technologies
   ['enseignementscientifique', 'snt', 'sciencesnumeriquesettechnologie', 'technologie'],
   ['mathematiques', 'maths'],
@@ -35,7 +36,8 @@ const ORDER = [
 
 /** Rang d'une matière (libellé ou code) ; les matières inconnues passent après la liste. */
 export function subjectRank(labelOrId) {
-  const k = fold(labelOrId).replace(/^(specialite|spe)(?=.)/, '');
+  // « LV1 Anglais », « Langue vivante B : espagnol » : on classe d'après la langue
+  const k = fold(labelOrId).replace(/^(specialite|spe)(?=.)/, '').replace(/^languevivante[abc](?=[a-z]{4,})/, '').replace(/^lv(?=[a-z]{4,})/, '');
   // Philosophie (Terminale) prend la place du Français : tout en tête ; Français juste avant si les deux sont présents
   const i = ORDER.findIndex((alts) => alts.includes(k));
   if (i >= 0) return i * 2 + (k === 'philosophie' ? 1 : 0);

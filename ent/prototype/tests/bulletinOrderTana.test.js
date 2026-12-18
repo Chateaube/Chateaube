@@ -61,3 +61,18 @@ test('Première STMG, Tana et Tamatave : quatre spécialités, Droit et Économi
   assert.equal(bulletinLabel('Anglais', '1re STMG', 'TMV'), 'Langue vivante A : anglais (dont ETLV)');
   assert.equal(bulletinLabel('Anglais', '1re STMG', 'TANA'), 'Langue vivante A : anglais');
 });
+
+test('langues vivantes : LV1 anglais, LV2 espagnol, LV3 malgache, quel que soit l\'ordre des professeurs', async () => {
+  const { orderSubjects } = await import('../src/rules/bulletin.js');
+  const rows = [{ label: 'Malgache' }, { label: 'Espagnol' }, { label: 'Anglais' }, { label: 'Mathématiques' }];
+  assert.deepEqual(orderSubjects(rows).map((r) => r.label), ['Anglais', 'Espagnol', 'Malgache', 'Mathématiques']);
+  const lv = [{ label: 'LV3 Malgache' }, { label: 'LV2 Espagnol' }, { label: 'LV1 Anglais' }];
+  assert.deepEqual(orderSubjects(lv).map((r) => r.label), ['LV1 Anglais', 'LV2 Espagnol', 'LV3 Malgache']);
+});
+
+test('ordre choisi par la Direction : ces matières d\'abord, les autres dans l\'ordre de l\'école', async () => {
+  const { orderWithCustom } = await import('../src/rules/bulletin.js');
+  const rows = [{ label: 'Anglais' }, { label: 'Espagnol' }, { label: 'Malgache' }, { label: 'Mathématiques' }];
+  assert.deepEqual(orderWithCustom(rows, ['Malgache', 'Anglais']).map((r) => r.label), ['Malgache', 'Anglais', 'Espagnol', 'Mathématiques']);
+  assert.deepEqual(orderWithCustom(rows, []).map((r) => r.label), ['Anglais', 'Espagnol', 'Malgache', 'Mathématiques']);
+});

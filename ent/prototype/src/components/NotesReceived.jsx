@@ -118,9 +118,10 @@ export default function NotesReceived({ settings, go }) {
   // Tana : les professeurs sont des fiches (sans compte de connexion) ; la liste vient des classes envoyées ou des carnets
   const onTana = activeSite() === 'TANA';
   if (onTana && data) {
-    const ids = new Set(teachers.map((t) => t.id));
+    teachers.length = 0; // comptes de Tamatave exclus : seuls les professeurs de Tana (classes envoyées ou carnets)
+    const ids = new Set();
     const names = data.roster?.names ?? {};
-    [...new Set([...Object.keys(data.roster?.services ?? {}), ...Object.keys(data.carnets ?? {})])].forEach((id) => {
+    [...new Set([...Object.keys(data.roster?.services ?? {}), ...Object.keys(data.carnets ?? {})])].filter((id) => id.startsWith('tana-')).forEach((id) => {
       if (ids.has(id)) return;
       const nm = String(names[id] ?? fiches[id]?.usual ?? id.replace(/^tana-/, '').replace(/-/g, ' ')).trim();
       teachers.push({ id, name: nm, line: nm });

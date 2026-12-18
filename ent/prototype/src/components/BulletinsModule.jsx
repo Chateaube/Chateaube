@@ -12,7 +12,7 @@ import { TLE_G_SUBJECTS, TLE_G_STUDENTS } from '../data/bulletins.js';
 import { COMPETENCY_HISTORY } from '../data/competencyHistory.js';
 import { studentAverage, generalAverage, classStats, COUNCIL_DECISIONS } from '../rules/grading.js';
 import { onBulletin } from '../rules/generalAppreciation.js';
-import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects } from '../rules/bulletin.js';
+import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, orderWithCustom } from '../rules/bulletin.js';
 import { loadImport, saveImport, currentStudents } from '../importStore.js';
 import { demoAppreciation, accord } from '../rules/documents.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -24,7 +24,7 @@ import { ONLINE } from '../online/client.js';
 import { fetchDocs, fetchDoc } from '../online/docs.js';
 import { councilKey } from '../rules/onlineCouncil.js';
 import { buildClassBulletins } from '../rules/onlineBulletins.js';
-import { readStored } from '../persist.js';
+import { readStored, writeStored } from '../persist.js';
 import { teacherLabel } from './NotesReceived.jsx';
 import { loadGA } from '../appreciationStore.js';
 import { loadEngagements, loadCatalogue, loadValidation } from '../engagementsStore.js';
@@ -169,6 +169,7 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const [CLASSES] = useState(() => classes ?? classesNow());
   const [cls, setCls] = useState(CLASSES[0][0]);
   const [version, setVersion] = useState(0); // spécialités modifiées
+  const [orders, setOrders] = useState(() => readStored('ent-s-ordre-bulletin') ?? {}); // ordre des matières choisi, par classe
   const showGeneral = false; // moyenne générale : jamais sur le bulletin (seulement sur la grille du conseil)
   // appréciation générale : une seule saisie, au conseil de classe ; le bulletin reprend celle validée
   const [ga] = useState(loadGA);
@@ -177,7 +178,7 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const generalOf = (name) => (gaEntry(name)?.status === 'VALIDEE' ? gaEntry(name).text ?? '' : '');
   // mention décidée au conseil (Félicitations, Encouragements, avertissement…) : jamais une simple proposition
   const mentionOf = (name) => COUNCIL_DECISIONS.find((d) => d.id && d.id === gaEntry(name)?.decision)?.label ?? '';
-  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderSubjects(b.rows, settings.bulletin?.subjectOrder) })), [cls, settings, version]);
+  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderWithCustom(b.rows, orders[cls]) })), [cls, settings, version, orders]);
   const margin = marginOf(settings);
   const [student, setStudent] = useState(bulletins[0].student);
   const current = bulletins.find((x) => x.student === student) ?? bulletins[0];
@@ -269,6 +270,26 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
           {tooLong.length > 0 && <Badge tone="red">{tooLong.length} bulletin{tooLong.length > 1 ? 's' : ''} encore trop long{tooLong.length > 1 ? 's' : ''} : raccourcir compétences ou appréciations</Badge>}
         </div>
         <p className="mt-2 text-xs text-slate-500">Appréciations des matières : celles écrites par chaque enseignant dans son carnet{realData() ? '' : ' (ici, textes de démonstration)'}. Moyenne de classe d'une spécialité : calculée sur les seuls élèves qui la suivent.</p>
+      </Card>
+      <Card title="Ordre des matières sur le bulletin" subtitle={`Classe ${cls} : monter ou descendre une matière. Valable pour tous les élèves de la classe ; l'ordre est gardé sur cet ordinateur.`} fold={false}>
+        {(() => {
+          const labels = withVdc(current).map((r) => r.label);
+          const save = (list) => { const next = { ...orders, [cls]: list }; if (!list) delete next[cls]; setOrders(next); writeStored('ent-s-ordre-bulletin', next); };
+          const move = (i, d) => { const l = [...labels]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; save(l); };
+          return (<>
+            <ol className="space-y-1 text-sm">
+              {labels.map((l, i) => (
+                <li key={l} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5">
+                  <span className="w-6 text-xs text-slate-500">{i + 1}</span><span className="flex-1">{l}</span>
+                  <Button variant="secondary" className="!px-2 !py-0.5 text-xs" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter ${l}`}>▲</Button>
+                  <Button variant="secondary" className="!px-2 !py-0.5 text-xs" disabled={i === labels.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre ${l}`}>▼</Button>
+                </li>
+              ))}
+            </ol>
+            {orders[cls] && <Button variant="secondary" className="mt-2 !py-1 text-xs" onClick={() => save(null)}>Remettre l'ordre de l'école</Button>}
+            <p className="mt-2 text-xs text-slate-500">La liste montre les matières du bulletin affiché ({current.student}). Une matière que cet élève ne suit pas n'y figure pas.</p>
+          </>);
+        })()}
       </Card>
       {cls === IMPORTED && <SpecialtiesPanel onChange={() => setVersion((v) => v + 1)} />}
       <div className="overflow-x-auto rounded-2xl bg-slate-100 p-4"><div className="bulletin-one min-w-[760px]"><BulletinSheet b={enrich(current)} /></div></div>
