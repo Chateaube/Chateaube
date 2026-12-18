@@ -1,4 +1,4 @@
-import { bulletinLabel } from './officialLabels.js';
+import { bulletinLabel, mergeMercatique } from './officialLabels.js';
 // Bulletins à partir des carnets en ligne des professeurs (Direction) : pour une classe, chaque élève a les
 // matières de ses professeurs (spécialités comprises), avec moyenne (bonus / malus des devoirs compris),
 // moyenne de la classe, appréciation, compétences du bulletin. L'Enseignement scientifique, partagé entre deux
@@ -64,6 +64,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   Object.keys(roster?.services ?? {}).forEach((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).forEach((s) => {
     (bySubject[s.subject] ??= []).push({ tid, teacher: teacherFirst(roster, tid), service: s, carnet: carnets[tid] ?? null });
   }));
+  mergeMercatique(bySubject, cls); // Tamatave, Tle STMG : MSGN et Mercatique dans un seul bloc
   // Parcours d'ouverture : appréciation dans l'ENT seulement, pas au bulletin
   const subjects = Object.keys(bySubject).filter((sub) => !/parcours d.?ouverture/i.test(sub));
   const rowFor = (subject, name) => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderSubjects } from '../src/rules/bulletin.js';
-import { bulletinLabel } from '../src/rules/officialLabels.js';
+import { bulletinLabel, mergeMercatique } from '../src/rules/officialLabels.js';
 
 const rows = (...labels) => labels.map((label) => ({ label }));
 // ancien ordre enregistré (réglage de la Direction) : EPS avant les spécialités, Philosophie après les autres
@@ -27,8 +27,11 @@ test('Autres classes : Français en tête, Philosophie jamais avant le Français
 test('intitulés du bulletin, Terminale STMG à Tamatave', () => {
   const c = 'Terminale STMG';
   assert.equal(bulletinLabel('Économie', c, 'TMV'), 'Spécialité Droit et Économie');
-  assert.equal(bulletinLabel('Management, sciences de gestion et numérique', c, 'TMV'), 'Spécialité Management, sciences de gestion et numérique');
-  assert.equal(bulletinLabel('Mercatique', c, 'TMV'), 'Enseignement spécifique Mercatique');
+  assert.equal(bulletinLabel('Management, sciences de gestion et numérique', c, 'TMV'), 'Spécialité Management, sciences de gestion et numérique : enseignement spécifique Mercatique');
+  const g = mergeMercatique({ 'Management, sciences de gestion et numérique': [{ tid: 'a' }], Mercatique: [{ tid: 'b' }], Anglais: [] }, c, 'TMV');
+  assert.deepEqual(Object.keys(g), ['Management, sciences de gestion et numérique', 'Anglais']);
+  assert.equal(g['Management, sciences de gestion et numérique'].length, 2);
+  assert.ok(Object.keys(mergeMercatique({ MSGN: [], Mercatique: [] }, c, 'TANA')).includes('Mercatique')); // Tana : deux lignes
   assert.equal(bulletinLabel('Anglais', c, 'TMV'), 'Langue vivante A : anglais (dont ETLV)'); // ETLV rattachée à l'anglais
 });
 
@@ -43,6 +46,18 @@ test('intitulés du bulletin, Terminale STMG à Tana : quatre lignes, ETLV avec 
 });
 
 test('autres classes : intitulés inchangés', () => {
-  assert.equal(bulletinLabel('Économie', '1re STMG', 'TANA'), 'Économie');
+  assert.equal(bulletinLabel('Économie', 'Terminale Générale', 'TANA'), 'Économie');
   assert.equal(bulletinLabel('Français', '3e', 'TMV'), 'Français');
+});
+
+test('Première STMG, Tana et Tamatave : quatre spécialités, Droit et Économie en deux lignes, ETLV avec le SGN à Tana', () => {
+  for (const site of ['TMV', 'TANA']) {
+    assert.equal(bulletinLabel('Droit', '1re STMG', site), 'Spécialité Droit');
+    assert.equal(bulletinLabel('Économie', '1re STMG', site), 'et Économie');
+    assert.equal(bulletinLabel('Management', '1re STMG', site), 'Spécialité Management');
+  }
+  assert.equal(bulletinLabel('Sciences de gestion et numérique', '1re STMG', 'TANA'), 'Spécialité Sciences de gestion et numérique (dont ETLV)');
+  assert.equal(bulletinLabel('Sciences de gestion et numérique', '1re STMG', 'TMV'), 'Spécialité Sciences de gestion et numérique');
+  assert.equal(bulletinLabel('Anglais', '1re STMG', 'TMV'), 'Langue vivante A : anglais (dont ETLV)');
+  assert.equal(bulletinLabel('Anglais', '1re STMG', 'TANA'), 'Langue vivante A : anglais');
 });

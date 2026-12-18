@@ -47,16 +47,38 @@ export function officialLabel(subject, cls, site = activeSite()) {
  */
 export function bulletinLabel(subject, cls, site = activeSite()) {
   const s = fold(subject);
+  const tana = site === 'TANA';
+  const etlv = tana ? ' (dont ETLV)' : ''; // à Tana, l'ETLV est rattachée à la spécialité ; à Tamatave, à l'anglais
   if (isTleStmg(cls)) {
-    const tana = site === 'TANA';
     if (!tana && /^(economie|droit et economie|eco[\s-]*droit)$/.test(s)) return 'Spécialité Droit et Économie';
     if (tana && s === 'droit') return 'Spécialité Droit';
     if (tana && s === 'economie') return 'et Économie';
-    if (/^(msgn|management|management, sciences de gestion et numerique)$/.test(s)) return `Spécialité Management, sciences de gestion et numérique${tana ? ' (dont ETLV)' : ''}`;
+    if (/^(msgn|management|management, sciences de gestion et numerique)$/.test(s)) {
+      // Tamatave : Mercatique fait partie du même bloc (voir mergeMercatique) ; Tana : deux lignes
+      return tana ? `Spécialité Management, sciences de gestion et numérique${etlv}` : 'Spécialité Management, sciences de gestion et numérique : enseignement spécifique Mercatique';
+    }
     if (/^(mercatique|enseignement (de|specifique) mercatique|spe(cialite)? mercatique)$/.test(s)) return 'Enseignement spécifique Mercatique';
+  }
+  // Première STMG, les deux écoles : quatre spécialités, Droit et Économie en deux lignes
+  if (/^1re.*stmg/i.test(String(cls ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || /^1re\s*stmg/i.test(String(cls ?? ''))) {
+    if (s === 'droit') return 'Spécialité Droit';
+    if (s === 'economie') return 'et Économie';
+    if (s === 'management') return 'Spécialité Management';
+    if (s === 'sgn' || s === 'sciences de gestion et numerique') return `Spécialité Sciences de gestion et numérique${etlv}`;
   }
   // autres matières et classes : intitulé habituel (anglais : « dont ETLV » à Tamatave seulement)
   return officialLabel(subject, cls, site);
+}
+
+/** Tamatave, Terminale STMG : Mercatique est dans le même bloc que le MSGN (une ligne, deux professeurs). */
+export function mergeMercatique(bySubject, cls, site = activeSite()) {
+  if (site === 'TANA' || !isTleStmg(cls)) return bySubject;
+  const mk = Object.keys(bySubject).find((k) => /mercatique/.test(fold(k)));
+  const mg = Object.keys(bySubject).find((k) => /^(msgn|management)/.test(fold(k)));
+  if (!mk || !mg || mk === mg) return bySubject;
+  bySubject[mg] = [...bySubject[mg], ...bySubject[mk]];
+  delete bySubject[mk];
+  return bySubject;
 }
 
 /** Parties à préciser sur chaque devoir, avec leur minimum par trimestre ; [] pour les autres matières. */
