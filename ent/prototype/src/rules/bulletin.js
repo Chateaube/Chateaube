@@ -66,10 +66,15 @@ export function orderSubjects(rows, order = []) {
   if (!order?.length) return rows;
   const rank = new Map(order.map((l, i) => [subjKey(l), i]));
   const at = (l) => rank.get(subjKey(l)) ?? equivalentRank(l, order);
-  return rows.map((r, i) => ({ r, i, k: at(r.label) ?? order.length + i }))
-    .sort((a, b) => a.k - b.k).map((x) => x.r);
+  return rows
+    .map((r, i) => {
+      const k = at(r.label);
+      const schoolOrder = order.length + rk(r) / 1000 + i * 1e-6;
+      return { r, i, k: k ?? schoolOrder };
+    })
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.r);
 }
-const flat = (l) => subjKey(l).replace(/[^a-z]/g, '');
 
 /**
  * Matière séparée à Tana, combinée à Tamatave : elle prend la place de la matière combinée de l'ordre
