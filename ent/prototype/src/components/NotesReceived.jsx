@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
-import { fetchDocs, fetchDoc } from '../online/docs.js';
+import { fetchDocs, fetchDoc, docRow } from '../online/docs.js';
+import { activeSite } from '../site.js';
 import { servicesFor, setCurrentRoster, isShareable, fetchRoster, ownerOf, writerOf } from '../online/roster.js';
 import { loadRemoteCarnet } from '../gradebookStore.js';
 import GradebookModule from './GradebookModule.jsx';
@@ -114,6 +115,18 @@ export default function NotesReceived({ settings, go }) {
   const staff = (data?.users ?? []).filter((u) => u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u), line: `${u.last_name} ${u.first_name}`.trim(), prof: (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') }));
   const teachers = (data?.users ?? []).filter((u) => u.is_active && isStaff(u) && ((u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') || fiches[u.id]?.services?.length))
     .map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), line: `${u.last_name} ${u.first_name}`.trim() }));
+  // Tana : les professeurs sont des fiches (sans compte de connexion) ; la liste vient des classes envoyées ou des carnets
+  const onTana = activeSite() === 'TANA';
+  if (onTana && data) {
+    const ids = new Set(teachers.map((t) => t.id));
+    const names = data.roster?.names ?? {};
+    [...new Set([...Object.keys(data.roster?.services ?? {}), ...Object.keys(data.carnets ?? {})])].forEach((id) => {
+      if (ids.has(id)) return;
+      const nm = String(names[id] ?? fiches[id]?.usual ?? id.replace(/^tana-/, '').replace(/-/g, ' ')).trim();
+      teachers.push({ id, name: nm, line: nm });
+    });
+    teachers.sort((a, b) => a.line.localeCompare(b.line, 'fr'));
+  }
   const students = currentStudents();
 
   const send = async (recompute = false) => {
@@ -125,7 +138,7 @@ export default function NotesReceived({ settings, go }) {
     const sendTo = { length: Object.keys(roster.services).length };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;
     setBusy(true); setMsg(''); setErr('');
-    const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: roster });
+    const { error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, roster));
     setBusy(false);
     if (error) { setErr(`Envoi impossible : ${error.message}. Avez-vous lancé le script 30_carnets.sql dans Supabase ?`); return; }
     setMsg(`Classes envoyées : les professeurs les verront à leur prochaine connexion (ou en rechargeant la page).${added.length ? ` Ajouté depuis votre import : ${added.join(' ; ')}.` : ''}${unmatched.length ? ` Dans l'emploi du temps mais sans compte trouvé (créez le compte, puis renvoyez) : ${unmatched.join(', ')}.` : ''}`);
@@ -145,7 +158,7 @@ export default function NotesReceived({ settings, go }) {
     if (!(await askConfirm(`${g.cls} · ${g.subject} : l'appréciation du bulletin sera écrite par ${t.name} seulement ? Les notes restent partagées (50/50).`))) return;
     setBusy(true); setErr('');
     const latest = (await fetchDoc('roster'))?.value ?? roster;
-    const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: { ...latest, writers: { ...(latest.writers ?? {}), [g.key]: t.id } } });
+    const { error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, { ...latest, writers: { ...(latest.writers ?? {}), [g.key]: t.id } }));
     setBusy(false);
     if (error) { setErr(`Enregistrement impossible : ${error.message}`); return; }
     setMsg(`${g.cls} · ${g.subject} : appréciation écrite par ${t.name}.`);
@@ -157,7 +170,7 @@ export default function NotesReceived({ settings, go }) {
     if (!(await askConfirm(`${g.cls} · ${g.subject} : confier la saisie des notes à ${t.name} ? La classe disparaîtra chez ${others}, et seul ${t.name} sera sur le bulletin.`))) return;
     setBusy(true); setErr('');
     const latest = (await fetchDoc('roster'))?.value ?? roster;
-    const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: { ...latest, owners: { ...(latest.owners ?? {}), [g.key]: t.id } } });
+    const { error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, { ...latest, owners: { ...(latest.owners ?? {}), [g.key]: t.id } }));
     setBusy(false);
     if (error) { setErr(`Enregistrement impossible : ${error.message}`); return; }
     setMsg(`${g.cls} · ${g.subject} : confiée à ${t.name}.`);
@@ -167,7 +180,7 @@ export default function NotesReceived({ settings, go }) {
   const setReopen = async (termId, list, text) => {
     setBusy(true); setErr('');
     const latest = (await fetchDoc('roster'))?.value ?? roster;
-    const { error } = await supabase.from('ent_doc').upsert({ key: 'roster', kind: 'ROSTER', owner: null, value: { ...latest, reopen: { ...(latest.reopen ?? {}), [termId]: list } } });
+    const { error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, { ...latest, reopen: { ...(latest.reopen ?? {}), [termId]: list } }));
     setBusy(false);
     if (error) { setErr(`Enregistrement impossible : ${error.message}`); return; }
     setMsg(`${text} Le professeur le voit en rechargeant la page.`);
@@ -202,13 +215,13 @@ export default function NotesReceived({ settings, go }) {
       {msg && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msg}</p>}
       {NOUVEAU && data && roster && <MissingWork rows={rows} settings={settings} open={actFor} />}
 
-      <PendingBox />
-      <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves + matières et classes de chaque professeur. Envoyé tout seul après chaque changement (élève, fiche d'agent, emploi du temps) ; un retrait d'élève ou de classe vous est d'abord demandé. Le bouton reste là pour forcer un envoi.">
+      {!onTana && <PendingBox />}
+      {onTana ? <Card title="Classes des professeurs de Tana" subtitle="Venues de l'import des fiches ; modifiables ici, directement dans chaque carnet"><p className="text-sm text-slate-700">{roster ? <>{roster.students.length} élèves · {Object.keys(roster.services ?? {}).length} professeurs. Cliquez « Saisir à sa place » pour ouvrir le carnet d'un professeur : notes, appréciations et compétences se modifient directement. Export complet et import des textes corrigés : rubrique Relecture.</> : 'Aucune classe enregistrée pour Tana.'}</p>{typeof go === 'function' && <Button variant="secondary" className="mt-3 !py-1 text-xs" onClick={() => go('relecture')}>Ouvrir la Relecture (export / import)</Button>}</Card> : <Card title="1. Classes envoyées aux professeurs" subtitle="Élèves + matières et classes de chaque professeur. Envoyé tout seul après chaque changement (élève, fiche d'agent, emploi du temps) ; un retrait d'élève ou de classe vous est d'abord demandé. Le bouton reste là pour forcer un envoi.">
         <p className="text-sm text-slate-700">{roster ? <>Dernier envoi : <strong>{when(roster.sentAt)}</strong> · {roster.students.length} élèves</> : <strong className="text-amber-800">Pas encore envoyé : les professeurs ne voient aucune classe.</strong>}</p>
         {roster?.warnings?.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-amber-800">{roster.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         <Button className="mt-3" disabled={busy || !data} onClick={() => send(false)}>{busy ? 'Envoi…' : roster ? 'Renvoyer les classes' : 'Envoyer les classes aux professeurs'}</Button>
         <Button variant="secondary" className="ml-2 mt-3" disabled={busy || !data} onClick={() => send(true)}>Recalculer toutes les fiches depuis l'import</Button>
-      </Card>
+      </Card>}
 
       {conflicts.length > 0 && (
         <Card title="Classes communes (deux professeurs, même matière)" subtitle="Chacun saisit ses évaluations ; une seule moyenne sur toutes les évaluations, et le minimum se compte à deux. Vous pouvez aussi confier la classe à un seul professeur.">

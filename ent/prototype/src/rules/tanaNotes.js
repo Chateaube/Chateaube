@@ -134,5 +134,13 @@ export function buildTanaFiches({ assignments = [], roster = null, fiches = {}, 
     out[id] = { ...empty, civility: m.civility ?? '', first: m.first, last: m.last, usual: m.usual || (m.first ? '' : m.last) /* un seul nom : prénom d'usage */, role: 'PROFESSEUR', title: 'Professeur', contract: 'Vacataire', services, site: 'TANA' };
     added += 1;
   });
+  // professeur de la liste des classes (donc sur les bulletins) absent de l'onglet « Personnel » : fiche créée quand même
+  fromRoster.forEach((r) => {
+    if (out[r.id]) return;
+    const civ = /^mme|^mlle/i.test(r.name) ? 'Madame' : 'Monsieur';
+    const usual = String(r.name).replace(/^(m\.|mme|mlle|mr)\s*/i, '').trim();
+    out[r.id] = { ...empty, civility: civ, first: usual, last: '', usual, role: 'PROFESSEUR', title: 'Professeur', contract: 'Vacataire', services: (roster.services?.[r.id] ?? []).map((x) => ({ subject: x.subject, classes: [...x.classes], hours: '' })), site: 'TANA' };
+    added += 1;
+  });
   return { fiches: out, added, matched, total: [...byName.keys()].filter((n) => !/\bexemple\b/i.test(n)).length };
 }

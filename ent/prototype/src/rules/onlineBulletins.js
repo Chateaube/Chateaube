@@ -76,7 +76,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
     const x = combineTeachers(parts);
     const raw = bySubject[subject].filter((p) => p.service.students.includes(name));
     if (raw.length > 1 && raw.some((p) => p.service.common)) x.average = commonAverage(raw, name);
-    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, appreciation: x.appreciation, competencies: x.competencies.slice(0, 6) };
+    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, appreciation: x.appreciation, competencies: x.competencies.slice(0, 12) };
   };
   // nom écrit autrement que dans la liste des professeurs (majuscule, accent) : leurs notes sont rangées sous leur écriture
   const sent = new Map((roster?.students ?? []).filter((x) => x.cls === cls).map((x) => [foldName(nameOf(x)), nameOf(x)]));

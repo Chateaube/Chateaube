@@ -28,7 +28,7 @@ const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
 // professeurs : rubriques ouvertes en ligne en plus du carnet (données partagées : online/shared.js, groupes classe / ecole)
 const TEACHER_READY = ['class-timetable', 'teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
 // rubriques de Tamatave seulement (professeurs, élèves et bulletins en ligne), cachées quand on travaille sur Tana
-const TANA_LATER = ['notes-recues', 'my-grades', 'cpe-appreciations', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
+const TANA_LATER = ['my-grades', 'cpe-appreciations', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
 const ONLINE_READY = ['grades', 'absents-devoirs', 'agenda']; // carnet de notes en ligne (le reste suit à la bascule de décembre)
 const COMING_TEXT = {
   grades: 'La saisie des notes en ligne ouvre très prochainement. En attendant, gardez vos notes comme d\'habitude : vous les recopierez ici évaluation par évaluation.',
