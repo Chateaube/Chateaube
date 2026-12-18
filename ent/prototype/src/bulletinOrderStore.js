@@ -8,10 +8,15 @@ export function tamataveOrder() {
 export function tamataveMargin() {
   try { return JSON.parse(readTamatave(KEY))?.bulletin?.marginMm ?? null; } catch { return null; }
 }
-/** Ordre du bulletin : celui de Tamatave, le même à Tana. */
+/** Ordre du bulletin : priorité aux réglages locaux de Tana, repli sur Tamatave si vide. */
 export function savedBulletinOrder() {
-  if (activeSite() === 'TANA' && tamataveOrder().length) return tamataveOrder();
   let own = [];
-  try { own = JSON.parse(localStorage.getItem(KEY))?.bulletin?.subjectOrder ?? []; } catch { /* rien */ }
-  return own.length || activeSite() !== 'TANA' ? own : tamataveOrder();
+  try {
+    own = JSON.parse(localStorage.getItem(KEY))?.bulletin?.subjectOrder ?? [];
+  } catch {
+    /* rien */
+  }
+  if (own.length) return own;
+  if (activeSite() === 'TANA') return tamataveOrder();
+  return [];
 }
