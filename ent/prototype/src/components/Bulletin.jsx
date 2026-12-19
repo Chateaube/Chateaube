@@ -1,6 +1,7 @@
 import React from 'react';
 import { fmtAvg } from '../rules/grading.js';
 import { brand } from '../siteBrand.js';
+import { activeSite } from '../site.js';
 
 // Bulletin trimestriel selon la matrice de l'établissement (fichier Excel « Exemple bulletin ») :
 // MATIÈRES / PROFESSEURS · COMPÉTENCES · MOYENNE (ÉLÈVE, CLASSE) · APPRÉCIATIONS,
@@ -15,7 +16,7 @@ export function BulletinSheet({ b }) {
     <div className="bulletin mx-auto w-full max-w-[1000px] break-after-page bg-white p-8 text-[9pt] leading-[1.2] text-black shadow-soft print:max-w-none print:p-0 print:shadow-none"
       style={{ fontFamily: "Calibri, Carlito, 'Segoe UI', sans-serif" }}>
       {/* Calibri : élève 11 pt gras ; trimestre, année, naissance, classe 10 pt ; matières 9 pt gras ; moyennes 9 pt gras ;
-          professeurs 8,5 pt ; compétences 8 pt ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 9,5 pt gras.
+          professeurs 8,5 pt ; compétences 8,5 pt (8 pt à Tana) ; appréciations 9 pt ; appréciation générale 9,5 pt ; mention 9,5 pt gras.
           Le nom de l'établissement est dans le logo. */}
       <div className="flex items-start justify-between gap-6">
         {/* logo en couleur à l'écran (version numérique), en noir et blanc à l'impression */}
@@ -44,7 +45,7 @@ export function BulletinSheet({ b }) {
           {b.rows.map((r, i) => (
             <tr key={r.label} className={`break-inside-avoid align-middle ${i === b.rows.length - 1 && !b.showGeneral ? 'break-after-avoid' : ''}`}>
               <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block text-[8.5pt] font-normal">{r.teacher.toUpperCase()}</span></td>
-              <td className="whitespace-pre-line break-words border border-black px-2 py-1 text-[8pt]">{r.competencies.join('\n') || ''}</td>
+              <td className={`whitespace-pre-line break-words border border-black px-2 py-1 ${activeSite() === 'TANA' ? 'text-[8pt]' : 'text-[8.5pt]'}`}>{r.competencies.join('\n') || ''}</td>
               <td className="student-col border border-black text-center font-bold tabular-nums">{r.avg == null && r.absent ? 'ABS' : two(r.avg)}</td>
               <td className="border border-black text-center font-bold tabular-nums">{two(r.classAvg)}</td>
               <td className="break-words border border-black px-2 py-1">{r.appreciation}</td>
