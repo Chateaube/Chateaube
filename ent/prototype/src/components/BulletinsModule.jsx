@@ -178,7 +178,10 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const generalOf = (name) => (gaEntry(name)?.status === 'VALIDEE' ? gaEntry(name).text ?? '' : '');
   // mention décidée au conseil (Félicitations, Encouragements, avertissement…) : jamais une simple proposition
   const mentionOf = (name) => COUNCIL_DECISIONS.find((d) => d.id && d.id === gaEntry(name)?.decision)?.label ?? '';
-  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderWithCustom(b.rows, orders[cls]) })), [cls, settings, version, orders]);
+  // nombre de compétences affichées par matière sur le bulletin (réglage par classe ; 4 au départ en Terminale Générale)
+  const [compMax, setCompMax] = useState(() => readStored('ent-s-comp-max') ?? {});
+  const maxOf = (c) => (compMax[c] === undefined ? (/^terminale g/i.test(c) ? 4 : 0) : compMax[c]); // 0 = toutes
+  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderWithCustom(b.rows, orders[cls]).map((r) => (maxOf(cls) && r.competencies ? { ...r, competencies: r.competencies.slice(0, maxOf(cls)) } : r)) })), [cls, settings, version, orders, compMax]);
   const margin = marginOf(settings);
   const [student, setStudent] = useState(bulletins[0].student);
   const current = bulletins.find((x) => x.student === student) ?? bulletins[0];
@@ -298,7 +301,13 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
             <p className="mt-2 text-xs text-slate-500">La liste montre les matières du bulletin affiché ({current.student}). Une matière que cet élève ne suit pas n'y figure pas.</p>
           </>);
         })()}
-      </Card>
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">Compétences affichées par matière sur le bulletin de cette classe :
+              <select value={maxOf(cls)} onChange={(e) => { const next = { ...compMax, [cls]: Number(e.target.value) }; setCompMax(next); writeStored('ent-s-comp-max', next); }} className="rounded-md border border-slate-300 px-2 py-1">
+                {[[0, 'toutes'], [3, '3'], [4, '4'], [5, '5'], [6, '6']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <span className="text-xs text-slate-500">(Relecture et carnets gardent tout)</span>
+            </label>
+          </Card>
       {cls === IMPORTED && <SpecialtiesPanel onChange={() => setVersion((v) => v + 1)} />}
       <div className="overflow-x-auto rounded-2xl bg-slate-100 p-4"><div className="bulletin-one min-w-[760px]"><BulletinSheet b={enrich(current)} /></div></div>
       </>)}

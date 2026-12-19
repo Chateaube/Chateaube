@@ -42,7 +42,7 @@ export function BulletinSheet({ b }) {
         </thead>
         <tbody>
           {b.rows.map((r) => (
-            <tr key={r.label} className="break-inside-avoid align-middle">
+            <tr key={r.label} className="break-inside-avoid break-after-avoid align-middle">
               <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block text-[8.5pt] font-normal">{r.teacher.toUpperCase()}</span></td>
               <td className="whitespace-pre-line break-words border border-black px-2 py-1 text-[8.5pt]">{r.competencies.join('\n') || ''}</td>
               <td className="student-col border border-black text-center font-bold tabular-nums">{r.avg == null && r.absent ? 'ABS' : two(r.avg)}</td>
@@ -58,21 +58,24 @@ export function BulletinSheet({ b }) {
               <td className="border border-black" />
             </tr>
           )}
+          {/* bloc final : une seule ligne insécable, collée à la dernière matière (jamais seul en page 2) */}
+          <tr className="break-inside-avoid"><td colSpan={5} className="border-0 p-0 text-left font-normal">
+      <div className="mt-3 flex items-start justify-between">
+              <div>
+                <p>Absences (1/2 j) : justifiées {b.justified ?? 0} · non justifiées {b.unjustified ?? 0} &nbsp;|&nbsp; Retards : {b.late}</p>
+                {b.engagements?.length > 0 && <p className="mt-0.5"><span className="font-bold">Engagement{b.engagements.length > 1 ? 's' : ''} :</span> {b.engagements.join(' · ')}</p>}
+                {b.attestations?.length > 0 && <p className="mt-0.5"><span className="font-bold">Attestation{b.attestations.length > 1 ? 's' : ''} de l'établissement :</span> {b.attestations.join(' · ')}</p>}
+              </div>
+              <p className="w-[30%] text-center font-bold">La Cheffe d'Établissement</p>
+            </div>
+            <div className="mt-3 w-[62%] border border-black p-2">
+              <p className="font-bold">Appréciation Générale :</p>
+              <p className="min-h-[36px] text-[9.5pt]">{b.generalAppreciation}</p>
+              {b.mention && <p className="mt-1 text-[9.5pt] font-bold">{b.mention}</p>}
+            </div>
+          </td></tr>
         </tbody>
       </table>
-      <div className="mt-3 flex items-start justify-between">
-        <div>
-          <p>Absences (1/2 j) : justifiées {b.justified ?? 0} · non justifiées {b.unjustified ?? 0} &nbsp;|&nbsp; Retards : {b.late}</p>
-          {b.engagements?.length > 0 && <p className="mt-0.5"><span className="font-bold">Engagement{b.engagements.length > 1 ? 's' : ''} :</span> {b.engagements.join(' · ')}</p>}
-          {b.attestations?.length > 0 && <p className="mt-0.5"><span className="font-bold">Attestation{b.attestations.length > 1 ? 's' : ''} de l'établissement :</span> {b.attestations.join(' · ')}</p>}
-        </div>
-        <p className="w-[30%] text-center font-bold">La Cheffe d'Établissement</p>
-      </div>
-      <div className="mt-3 w-[62%] border border-black p-2">
-        <p className="font-bold">Appréciation Générale :</p>
-        <p className="min-h-[36px] text-[9.5pt]">{b.generalAppreciation}</p>
-        {b.mention && <p className="mt-1 text-[9.5pt] font-bold">{b.mention}</p>}
-      </div>
       {/* à l'impression, cette mention est imprimée dans la marge du bas de chaque page (bulletinPage) : elle ne prend
           aucune place au bulletin. À l'écran, elle figure comme pied de page ; elle n'est pas comptée dans la mesure des pages. */}
       <p className="bulletin-mention mt-4 border-t border-dashed border-slate-200 pt-1 text-left text-[7px] text-slate-400 print:hidden">CE BULLETIN DOIT ÊTRE CONSERVÉ. AUCUN DUPLICATA NE SERA DÉLIVRÉ. <span className="italic">(pied de page, dans la marge)</span></p>
