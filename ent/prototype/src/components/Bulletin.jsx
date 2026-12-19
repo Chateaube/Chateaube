@@ -41,8 +41,8 @@ export function BulletinSheet({ b }) {
           <tr className="font-bold"><th className="student-col border border-black">ÉLÈVE</th><th className="border border-black">CLASSE</th></tr>
         </thead>
         <tbody>
-          {b.rows.map((r) => (
-            <tr key={r.label} className="break-inside-avoid break-after-avoid align-middle">
+          {b.rows.map((r, i) => (
+            <tr key={r.label} className={`break-inside-avoid align-middle ${i === b.rows.length - 1 && !b.showGeneral ? 'break-after-avoid' : ''}`}>
               <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block text-[8.5pt] font-normal">{r.teacher.toUpperCase()}</span></td>
               <td className="whitespace-pre-line break-words border border-black px-2 py-1 text-[8.5pt]">{r.competencies.join('\n') || ''}</td>
               <td className="student-col border border-black text-center font-bold tabular-nums">{r.avg == null && r.absent ? 'ABS' : two(r.avg)}</td>
@@ -51,7 +51,7 @@ export function BulletinSheet({ b }) {
             </tr>
           ))}
           {b.showGeneral && (
-            <tr className="font-bold">
+            <tr className="break-inside-avoid break-after-avoid font-bold">
               <td colSpan={2} className="border border-black px-2 py-1 text-right">MOYENNE GÉNÉRALE</td>
               <td className="student-col border border-black text-center tabular-nums">{fmtAvg(b.general)}</td>
               <td className="border border-black text-center tabular-nums">{fmtAvg(b.classGeneral)}</td>
