@@ -3,6 +3,7 @@
 // format de page propre au document.
 // Avec un titre : marges réduites au plus juste et, en bas de chaque page, le nom de l'école,
 // le titre du document et le numéro de page (« 1/2 »).
+import { siteName } from './site.js';
 export const SCHOOL = 'Lycée Chateaubriand';
 const quote = (t) => `"${String(t).replace(/["\\]/g, '\\$&')}"`;
 
@@ -14,6 +15,12 @@ export function footerCss(title) {
 }
 
 const inFrame = () => { try { return window.self !== window.top; } catch { return true; } };
+/** Nom du PDF enregistré (le navigateur reprend le titre de la page) : document, site et date, pour que Tana et Tamatave ne s'écrasent pas. */
+export function docFileName(base) {
+  const b = String(base || document.title.replace(/\s+—\s+ENT Chateaubriand$/, '') || 'Document').trim();
+  const site = siteName();
+  return `${b}${new RegExp(site, 'i').test(b) ? '' : ` — ${site}`} — ${new Date().toISOString().slice(0, 10)}`;
+}
 const slug = (t) => (t || 'document').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 /**
@@ -29,7 +36,7 @@ async function printViaFile(source, pageCss, title, footer = true, bind = '') {
     + `<style>${css}</style><style>body{background:#fff;margin:0}@page{${pageCss} ${title && footer ? footerCss(title) : ''}${bind}}</style></head>`
     + `<body><div id="print-root">${clean(source.innerHTML)}</div><script>window.addEventListener('load',function(){setTimeout(function(){window.print()},400)})<\/script></body></html>`;
   const { saveFile } = await import('./download.js');
-  return saveFile(`${slug(title)}.html`, html);
+  return saveFile(`${slug(docFileName(title))}.html`, html);
 }
 
 /** footer : false pour une page sans pied de page (emplois du temps). */
@@ -43,12 +50,12 @@ const ROTATE_CSS = `@media print {
 }`;
 
 /** rotateOnPhone : document d'une page en paysage (grilles du conseil), tourné sur iPhone. */
-export function printOnly(selector, pageCss, title, { footer = true, binding = false, rotateOnPhone = false } = {}) {
+export function printOnly(selector, pageCss, title, { footer = true, binding = false, rotateOnPhone = false, fileName } = {}) {
   // reliure : marge de gauche élargie (impression recto)
   const bind = binding ? ' margin-left: 20mm;' : '';
   const source = document.querySelector(selector);
   if (!source) return;
-  if (inFrame()) { printViaFile(source, `${pageCss}`, title, footer, bind); return; }
+  if (inFrame()) { printViaFile(source, `${pageCss}`, fileName ?? title, footer, bind); return; }
   // une impression précédente encore en place (iPhone) : on la retire
   document.querySelectorAll('#print-root, style[data-print]').forEach((x) => x.remove());
   const copy = document.createElement('div');
@@ -62,7 +69,9 @@ export function printOnly(selector, pageCss, title, { footer = true, binding = f
   // Sur iPhone, l'impression ne bloque pas la page et « afterprint » arrive avant que la feuille soit
   // préparée : on garde alors la copie (invisible à l'écran) quelques minutes.
   const start = Date.now();
-  const remove = () => { copy.remove(); style.remove(); };
+  const oldTitle = document.title;
+  document.title = docFileName(fileName ?? title); // nom proposé par « Enregistrer en PDF »
+  const remove = () => { copy.remove(); style.remove(); document.title = oldTitle; };
   const done = () => { window.removeEventListener('afterprint', done); if (Date.now() - start > 1500) remove(); else setTimeout(remove, 5 * 60 * 1000); };
   window.addEventListener('afterprint', done);
   window.print();

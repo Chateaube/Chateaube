@@ -218,8 +218,8 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         {/* Impression : la Direction seule. Le secrétariat prépare et prévient la Direction (tâche). */}
         {role === 'DIRECTION' ? (
           <span className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => printOnly('.bulletin-one', bulletinPage(margin))}>Imprimer ce bulletin</Button>
-            <Button onClick={() => printOnly('.bulletins-all', bulletinPage(margin))}>Imprimer toute la classe ({bulletins.length})</Button>
+            <Button variant="secondary" onClick={() => printOnly('.bulletin-one', bulletinPage(margin), undefined, { footer: false, fileName: `Bulletin ${TERM.label} — ${cls} — ${current?.student ?? ''}` })}>Imprimer ce bulletin</Button>
+            <Button onClick={() => printOnly('.bulletins-all', bulletinPage(margin), undefined, { footer: false, fileName: `Bulletins ${TERM.label} — ${cls} (${bulletins.length} élèves)` })}>Imprimer toute la classe ({bulletins.length})</Button>
           </span>
         ) : (
           <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">

@@ -76,3 +76,11 @@ test('ordre choisi par la Direction : ces matières d\'abord, les autres dans l\
   assert.deepEqual(orderWithCustom(rows, ['Malgache', 'Anglais']).map((r) => r.label), ['Malgache', 'Anglais', 'Espagnol', 'Mathématiques']);
   assert.deepEqual(orderWithCustom(rows, []).map((r) => r.label), ['Anglais', 'Espagnol', 'Malgache', 'Mathématiques']);
 });
+
+test('noms de fichiers : site et date ajoutés pour ne pas écraser Tana / Tamatave', async () => {
+  const { uniqueName } = await import('../src/fileName.js');
+  const n = uniqueName('appreciations-toutes-les-classes.xlsx');
+  assert.match(n, /^appreciations-toutes-les-classes-(Tamatave|Tana)-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  assert.match(uniqueName('caisse-tamatave-2026-12.csv'), /^caisse-tamatave-2026-12-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(uniqueName('notes-2026-12-19.xlsx').match(/\d{4}-\d{2}-\d{2}/g).length, 1);
+});
