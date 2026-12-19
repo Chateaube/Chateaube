@@ -94,3 +94,29 @@ test('absent à toutes les évaluations : « absent » signalé, une seule note 
   assert.equal(absentEverywhere(evs, {}), false);
   assert.equal(absentEverywhere([], {}), false);
 });
+
+test('bulletin : notes du carnet + relecture arrivent bien, et les cases vides sont signalées', async () => {
+  const { buildClassBulletins, correctionKey, compCorrectionKey } = await import('../src/rules/onlineBulletins.js');
+  const { bulletinGaps } = await import('../src/rules/bulletin.js');
+  const st = { cls: '6e', lastName: 'RABE', firstName: 'Aina' };
+  const roster = { students: [st], services: { t1: [{ subject: 'Anglais', classes: ['6e'] }, { subject: 'Éducation physique et sportive', classes: ['6e'] }, { subject: 'Maths', classes: ['6e'] }] }, names: { t1: 'Sariaka R' }, firsts: { t1: 'Sariaka' } };
+  const k = (m) => `6e|${m}`; const ev = (m) => [{ id: 'x', scale: 20, coef: 1, normalize: true }];
+  const carnets = { t1: {
+    evaluations: { [k('Anglais')]: ev(), [k('Éducation physique et sportive')]: ev(), [k('Maths')]: ev() },
+    grades: { [k('Anglais')]: { 'RABE Aina': { x: '14' } }, [k('Éducation physique et sportive')]: { 'RABE Aina': { x: 'ABS' } }, [k('Maths')]: { 'RABE Aina': {} } },
+    comments: { [`${k('Anglais')}:RABE Aina`]: { text: 'Texte du professeur.', validated: true } },
+    myComps: { [k('Anglais')]: ['Original 1'] },
+  } };
+  const corrections = { [correctionKey('t1', k('Anglais'), 'RABE Aina')]: { text: 'Texte relu par la Direction.' }, [compCorrectionKey('t1', k('Anglais'))]: { text: ['Relu 1', 'Relu 2'] } };
+  const b = buildClassBulletins({ cls: '6e', students: [st], roster, carnets, corrections })[0];
+  const en = b.rows.find((r) => r.label === 'Anglais');
+  assert.equal(en.avg, 14); assert.equal(en.appreciation, 'Texte relu par la Direction.'); assert.deepEqual(en.competencies, ['Relu 1', 'Relu 2']);
+  assert.equal(b.rows.find((r) => /physique/i.test(r.label)).absent, true);
+  const gaps = bulletinGaps([b]);
+  assert.equal(gaps.length, 1);
+  const byLabel = Object.fromEntries(gaps[0].missing.map((m) => [m.label, m.what]));
+  assert.ok(!byLabel['Anglais']);
+  assert.deepEqual(byLabel['Maths'], ['moyenne', 'appréciation', 'compétences']);
+  assert.ok(!byLabel[Object.keys(byLabel).find((l) => /physique/i.test(l))]?.includes('moyenne'));
+  assert.ok(!byLabel[Object.keys(byLabel).find((l) => /physique/i.test(l))]?.includes('compétences'));
+});

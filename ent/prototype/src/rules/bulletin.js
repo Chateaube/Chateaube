@@ -119,3 +119,28 @@ export function combineTeachers(parts = []) {
     competencies: [...new Set(Array.from({ length: Math.max(0, ...parts.map((p) => (p.competencies ?? []).length)) }, (_, i) => parts.map((p) => p.competencies?.[i])).flat().filter(Boolean))],
   };
 }
+
+/**
+ * Cases vides d'un bulletin : moyenne (hors « ABS »), appréciation, compétences (sauf EPS, qui n'en a pas toujours).
+ * Renvoie [{ student, missing: [{ label, what: ['moyenne', 'appréciation', 'compétences'] }] }] pour les seuls bulletins incomplets.
+ */
+export function bulletinGaps(bulletins = []) {
+  const eps = (l) => /^eps$|[ée]ducation physique/i.test(String(l ?? ''));
+  return bulletins.map((b) => ({
+    student: b.displayName || b.student,
+    missing: (b.rows ?? []).map((r) => {
+      const what = [];
+      if ((r.avg == null || Number.isNaN(r.avg)) && !r.absent) what.push('moyenne');
+      if (!String(r.appreciation ?? '').trim()) what.push('appréciation');
+      if (!(r.competencies ?? []).some((c) => String(c ?? '').trim()) && !eps(r.label)) what.push('compétences');
+      return what.length ? { label: r.title ?? r.label, what } : null;
+    }).filter(Boolean),
+  })).filter((g) => g.missing.length);
+}
+
+/** Texte de l'alerte avant impression : un élève par ligne, au plus `max` lignes. */
+export function gapsMessage(gaps, max = 14) {
+  const lines = gaps.slice(0, max).map((g) => `• ${g.student} : ${g.missing.map((m) => `${m.label} (${m.what.join(', ')})`).join(' ; ')}`);
+  const more = gaps.length > max ? `\n… et ${gaps.length - max} autre${gaps.length - max > 1 ? 's' : ''} bulletin${gaps.length - max > 1 ? 's' : ''}.` : '';
+  return `Des cases sont vides sur ${gaps.length} bulletin${gaps.length > 1 ? 's' : ''} :\n\n${lines.join('\n')}${more}\n\nImprimer / enregistrer quand même ?`;
+}

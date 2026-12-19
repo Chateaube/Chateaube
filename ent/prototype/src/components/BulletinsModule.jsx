@@ -12,7 +12,7 @@ import { TLE_G_SUBJECTS, TLE_G_STUDENTS } from '../data/bulletins.js';
 import { COMPETENCY_HISTORY } from '../data/competencyHistory.js';
 import { studentAverage, generalAverage, classStats, COUNCIL_DECISIONS } from '../rules/grading.js';
 import { onBulletin } from '../rules/generalAppreciation.js';
-import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, orderWithCustom } from '../rules/bulletin.js';
+import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, orderWithCustom, bulletinGaps, gapsMessage } from '../rules/bulletin.js';
 import { loadImport, saveImport, currentStudents } from '../importStore.js';
 import { demoAppreciation, accord } from '../rules/documents.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -206,6 +206,13 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   }, [bulletins, showGeneral, ga, margin]);
   const pagesOf = (name) => pages[name]?.printed ?? 1;
   const tooLong = bulletins.filter((x) => pagesOf(x.student) > 2);
+  const gaps = useMemo(() => bulletinGaps(bulletins), [bulletins]);
+  // alerte avant d'imprimer ou d'enregistrer en PDF si une case est vide
+  const printChecked = (selector, only, fileName) => {
+    const g = only ? bulletinGaps(bulletins.filter((x) => x.student === only)) : gaps;
+    if (g.length && !window.confirm(gapsMessage(g))) return;
+    printOnly(selector, bulletinPage(margin), undefined, { footer: false, fileName });
+  };
 
   return (
     <div className="space-y-5">
@@ -218,8 +225,8 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         {/* Impression : la Direction seule. Le secrétariat prépare et prévient la Direction (tâche). */}
         {role === 'DIRECTION' ? (
           <span className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => printOnly('.bulletin-one', bulletinPage(margin), undefined, { footer: false, fileName: `Bulletin ${TERM.label} — ${cls} — ${current?.student ?? ''}` })}>Imprimer ce bulletin</Button>
-            <Button onClick={() => printOnly('.bulletins-all', bulletinPage(margin), undefined, { footer: false, fileName: `Bulletins ${TERM.label} — ${cls} (${bulletins.length} élèves)` })}>Imprimer toute la classe ({bulletins.length})</Button>
+            <Button variant="secondary" onClick={() => printChecked('.bulletin-one', current?.student, `Bulletin ${TERM.label} — ${cls} — ${current?.student ?? ''}`)}>Imprimer ce bulletin</Button>
+            <Button onClick={() => printChecked('.bulletins-all', null, `Bulletins ${TERM.label} — ${cls} (${bulletins.length} élèves)`)}>Imprimer toute la classe ({bulletins.length})</Button>
           </span>
         ) : (
           <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
@@ -267,6 +274,7 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <span>Ce bulletin : <strong>{pagesOf(current.student) === 1 ? '1 page (recto)' : `${pagesOf(current.student)} pages (recto-verso)`}</strong></span>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={duplex} onChange={(e) => setDuplex(e.target.checked)} />Imprimante en recto-verso (une page blanche après les bulletins d'une page, pour que chaque élève commence sur une nouvelle feuille)</label>
+          {gaps.length > 0 && <details className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200"><summary className="cursor-pointer font-semibold">{gaps.length} bulletin{gaps.length > 1 ? 's' : ''} avec des cases vides (cliquer pour voir lesquelles)</summary><ul className="mt-2 space-y-1">{gaps.map((g) => <li key={g.student}><b>{g.student}</b> : {g.missing.map((m) => `${m.label} (${m.what.join(', ')})`).join(' ; ')}</li>)}</ul></details>}
           {tooLong.length > 0 && <Badge tone="red">{tooLong.length} bulletin{tooLong.length > 1 ? 's' : ''} encore trop long{tooLong.length > 1 ? 's' : ''} : raccourcir compétences ou appréciations</Badge>}
         </div>
         <p className="mt-2 text-xs text-slate-500">Appréciations des matières : celles écrites par chaque enseignant dans son carnet{realData() ? '' : ' (ici, textes de démonstration)'}. Moyenne de classe d'une spécialité : calculée sur les seuls élèves qui la suivent.</p>
@@ -327,6 +335,8 @@ function OnlineBulletins(props) {
   };
   const load = () => { setErr(''); Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc(termDocKey('corrections')), fetchDocs('CONSEIL').catch(() => [])]).then(([carnets, roster, corr, conseil]) => setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: liveFirsts(roster?.value ?? null), corrections: corr?.value ?? {}, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])) }), (e) => setErr(e.message)); };
   useEffect(load, []);
+  // les notes et la relecture se font dans d'autres onglets : on relit quand on revient sur cette page
+  useEffect(() => { const back = () => { if (document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); }; }, []);
   if (err) return <Card title="Bulletins"><p className="text-sm text-red-800">Les carnets n'ont pas pu être lus ({err}).</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
   if (!data) return <Card title="Bulletins"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
   const students = currentStudents();
