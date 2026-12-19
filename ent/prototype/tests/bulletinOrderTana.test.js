@@ -84,3 +84,13 @@ test('noms de fichiers : site et date ajoutés pour ne pas écraser Tana / Tamat
   assert.match(uniqueName('caisse-tamatave-2026-12.csv'), /^caisse-tamatave-2026-12-\d{4}-\d{2}-\d{2}\.csv$/);
   assert.equal(uniqueName('notes-2026-12-19.xlsx').match(/\d{4}-\d{2}-\d{2}/g).length, 1);
 });
+
+test('absent à toutes les évaluations : « absent » signalé, une seule note retenue : non', async () => {
+  const { absentEverywhere } = await import('../src/rules/grading.js');
+  const evs = [{ id: 'a', scale: 20, coef: 1 }, { id: 'b', scale: 20, coef: 1 }];
+  assert.equal(absentEverywhere(evs, { a: 'ABS', b: 'ABS' }), true);
+  assert.equal(absentEverywhere(evs, { a: 'ABS', b: '12' }), false);
+  assert.equal(absentEverywhere(evs, { a: 'ABS0', b: 'ABS' }), false);
+  assert.equal(absentEverywhere(evs, {}), false);
+  assert.equal(absentEverywhere([], {}), false);
+});

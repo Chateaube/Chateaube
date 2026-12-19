@@ -3,7 +3,7 @@ import { bulletinLabel, mergeMercatique } from './officialLabels.js';
 // matières de ses professeurs (spécialités comprises), avec moyenne (bonus / malus des devoirs compris),
 // moyenne de la classe, appréciation, compétences du bulletin. L'Enseignement scientifique, partagé entre deux
 // professeurs, fait une seule ligne (moyenne 50/50). Moyenne générale : moyenne simple des matières.
-import { studentAverage, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
+import { studentAverage, absentEverywhere, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
 import { combineTeachers, classLine } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { formatDateFr } from './calendar.js';
@@ -70,13 +70,14 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   const rowFor = (subject, name) => {
     const parts = bySubject[subject].filter((p) => p.service.students.includes(name)).map((p) => {
       const c = p.carnet ?? {}; const sid = p.service.id;
-      return { teacher: p.teacher, average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), correctionFor(corrections, p.tid, sid, name)).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
+      return { teacher: p.teacher, absent: absentEverywhere(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name]), average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), correctionFor(corrections, p.tid, sid, name)).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
     });
     if (!parts.length) return null; // matière que l'élève ne suit pas (spécialité)
     const x = combineTeachers(parts);
     const raw = bySubject[subject].filter((p) => p.service.students.includes(name));
     if (raw.length > 1 && raw.some((p) => p.service.common)) x.average = commonAverage(raw, name);
-    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, appreciation: x.appreciation, competencies: x.competencies.slice(0, 12) };
+    const absent = x.average == null && parts.every((p) => p.absent);
+    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, absent, appreciation: x.appreciation, competencies: x.competencies.slice(0, 12) };
   };
   // nom écrit autrement que dans la liste des professeurs (majuscule, accent) : leurs notes sont rangées sous leur écriture
   const sent = new Map((roster?.students ?? []).filter((x) => x.cls === cls).map((x) => [foldName(nameOf(x)), nameOf(x)]));

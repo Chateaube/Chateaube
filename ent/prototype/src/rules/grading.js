@@ -38,6 +38,18 @@ export function studentAverage(evaluations, studentGrades = {}, studentBonus = {
   return max ? round2((points / max) * 20) : null;
 }
 
+/** Élève absent à toutes les évaluations de la matière (ABS, sans note retenue) : le bulletin écrit « ABS » au lieu de laisser la case vide. */
+export function absentEverywhere(evaluations, studentGrades = {}) {
+  if (!evaluations.length) return false;
+  let abs = 0;
+  for (const ev of evaluations) {
+    const c = cellValue(studentGrades[ev.id] ?? '', ev.scale);
+    if (c.counted) return false;
+    if (c.status === 'ABSENT') abs += 1;
+  }
+  return abs > 0;
+}
+
 /** Nombre de notes effectivement retenues pour un élève. */
 export const notesCount = (evaluations, studentGrades = {}) =>
   evaluations.filter((ev) => cellValue(studentGrades[ev.id] ?? '', ev.scale).counted).length;

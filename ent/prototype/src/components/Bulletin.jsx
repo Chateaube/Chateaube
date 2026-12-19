@@ -45,7 +45,7 @@ export function BulletinSheet({ b }) {
             <tr key={r.label} className="break-inside-avoid align-middle">
               <td className="break-words border border-black px-2 py-1.5 font-bold uppercase">{r.title ?? r.label}<span className="block text-[8.5pt] font-normal">{r.teacher.toUpperCase()}</span></td>
               <td className="whitespace-pre-line break-words border border-black px-2 py-1 text-[8.5pt]">{r.competencies.join('\n') || ''}</td>
-              <td className="student-col border border-black text-center font-bold tabular-nums">{two(r.avg)}</td>
+              <td className="student-col border border-black text-center font-bold tabular-nums">{r.avg == null && r.absent ? 'ABS' : two(r.avg)}</td>
               <td className="border border-black text-center font-bold tabular-nums">{two(r.classAvg)}</td>
               <td className="break-words border border-black px-2 py-1">{r.appreciation}</td>
             </tr>
