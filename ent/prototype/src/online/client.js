@@ -113,14 +113,25 @@ export function rememberPref(key) {
   }).catch(() => { /* hors ligne : redemandé au plus une fois sur un autre appareil */ });
 }
 
+/** Agent des deux sites (ex. secrétariat à Tamatave, Économe à Tana) : seules comptent les fonctions du site affiché. */
+async function rolesHere(list) {
+  const ids = [...new Set(list.map((r) => r.site_id).filter(Boolean))];
+  if (ids.length < 2) return list;
+  const { data: sites } = await supabase.from('site').select('id, code').then((r) => r, () => ({ data: null }));
+  const code = Object.fromEntries((sites ?? []).map((x) => [x.id, x.code]));
+  const here = list.filter((r) => !r.site_id || code[r.site_id] === activeSite());
+  return here.length ? here : list;
+}
+
 /** La personne connectée : identité, rôle principal, code à changer ? */
 export async function loadAccount() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   pullPrefs(user);
-  const { data, error } = await supabase.from('app_user').select('id, first_name, last_name, login, must_change_code, user_role(role, title)').eq('auth_uid', user.id).maybeSingle();
+  const { data: row, error } = await supabase.from('app_user').select('id, first_name, last_name, login, must_change_code, user_role(role, title, site_id)').eq('auth_uid', user.id).maybeSingle();
   if (error) return { failed: true, message: error.message }; // base injoignable ou refus : ce n'est pas un compte incomplet
-  if (!data) return { orphan: true, email: user.email };
+  if (!row) return { orphan: true, email: user.email };
+  const data = { ...row, user_role: await rolesHere(row.user_role ?? []) };
   const roles = (data.user_role ?? []).map((r) => r.role).sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b));
   // sites permis (90_sites.sql) ; avant cette mise à jour du serveur : Tamatave seulement
   const sites = await supabase.rpc('ent_my_sites').then(({ data: s, error: e }) => (e || !Array.isArray(s) ? ['TMV'] : s), () => ['TMV']);

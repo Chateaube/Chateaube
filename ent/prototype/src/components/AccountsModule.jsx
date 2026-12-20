@@ -223,6 +223,24 @@ export default function AccountsModule({ embedded = false, settings }) {
                         })}>Envoyer le lien « choisir mon code » par e-mail</button>}
                         {!(u.user_role ?? []).some((r) => r.role === 'DIRECTION') && <button type="button" className="font-medium text-navy-700 underline" onClick={() => setMailEdit(mailEdit?.id === u.id ? null : { id: u.id, value: /\.invalid$/.test(u.email ?? '') ? '' : u.email ?? '' })}>{/\.invalid$/.test(u.email ?? '') || !u.email ? 'Ajouter un e-mail' : 'Modifier l\'e-mail'}</button>}
                       </p>
+                      {(() => {
+                        // agent de Tamatave rattaché aussi à Tana (Économe ou BVS) : il passe d'un site à l'autre, comme la Direction
+                        const rs = u.user_role ?? [];
+                        if (!rs.length || rs.some((r) => r.role === 'DIRECTION' || !r.site_id)) return null;
+                        const tanaId = Object.keys(siteIds).find((id) => siteIds[id] === 'TANA');
+                        const atTana = rs.filter((r) => r.site_id === tanaId); const atTmv = rs.filter((r) => r.site_id !== tanaId);
+                        if (!tanaId || !atTmv.length || !rs.some((r) => ['BUREAU', 'VIE_SCOLAIRE'].includes(r.role))) return null;
+                        if (atTana.length) return <p className="mt-0.5 text-xs text-slate-600">Accès à Tana aussi : {atTana.map((r) => r.title || TANA_TITLE[r.role] || LABEL[r.role]).join(', ')}
+                          <button type="button" disabled={busy} className="ml-2 font-medium text-navy-700 underline" onClick={() => run(async () => {
+                            const { error } = await supabase.from('user_role').delete().eq('user_id', u.id).eq('site_id', tanaId); if (error) throw new Error(error.message);
+                            setMsg(`${u.first_name} ${u.last_name} n'a plus accès à Tana.`);
+                          })}>Retirer l'accès à Tana</button></p>;
+                        return <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs"><span className="text-slate-600">Donner aussi accès à Tana :</span>
+                          {TANA_ROLES.map(([role]) => <button key={role} type="button" disabled={busy} className="font-medium text-navy-700 underline" onClick={() => run(async () => {
+                            const { error } = await supabase.from('user_role').insert({ user_id: u.id, role, site_id: tanaId, title: TANA_TITLE[role] }); if (error) throw new Error(error.message);
+                            setMsg(`${u.first_name} ${u.last_name} a aussi accès à Tana (${TANA_TITLE[role]}) : à sa prochaine connexion, le choix du site apparaît en haut de l'écran.`);
+                          })}>comme {TANA_TITLE[role]}</button>)}</p>;
+                      })()}
                       {mailEdit?.id === u.id && (
                         <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const v = mailEdit.value.trim(); setMailEdit(null); run(() => call({ action: 'email', userId: u.id, email: v })); }}>
                           <input type="email" required value={mailEdit.value} onChange={(e) => setMailEdit({ ...mailEdit, value: e.target.value })} aria-label="Adresse e-mail" placeholder="prenom.nom@gmail.com" className="rounded-md border border-slate-300 px-2 py-1 text-xs" />

@@ -379,9 +379,9 @@ export default function App() {
   const theme = 'ocean';
   useEffect(() => { document.documentElement.dataset.theme = theme; }, []);
   // Site affiché : la Direction passe de Tamatave à Tana (chaque site a ses propres données, cf. site.js) ;
-  // l'Économe et le BVS de Tana restent sur Tana, le reste de l'équipe sur Tamatave
+  // l'Économe et le BVS de Tana restent sur Tana, le reste de l'équipe sur Tamatave (sauf un agent que la Direction rattache aussi à Tana)
   const site = activeSite() === 'TANA' ? 'TNR' : 'TMV';
-  const canSwitch = profile === 'DIRECTION' && allowedSites().length > 1;
+  const canSwitch = allowedSites().length > 1; // la Direction, et un agent rattaché aussi à Tana
 
   // Protection d'écran : seulement sur les pages qui contiennent le travail propre à l'école (mode d'emploi, documents
   // internes, programmes et progressions), pour les profils autres que Direction et Bureau ; jamais sur le site d'essai
