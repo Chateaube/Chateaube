@@ -1,5 +1,6 @@
 // Téléchargement d'un fichier généré (exports Excel, agenda…).
 import { tell } from './components/Dialogs.jsx';
+import { uniqueName } from './fileName.js';
 // Dans la page publiée sur claude.ai, le fichier passe par la capacité « downloads » (le
 // visiteur confirme l'enregistrement) ; ailleurs (application installée, dist/index.html), par un lien classique.
 const MIME = {
@@ -11,7 +12,8 @@ const MIME = {
 };
 
 /** data : texte ou octets (Uint8Array). Renvoie false si le format n'est pas proposé dans cette vue. */
-export async function saveFile(filename, data) {
+export async function saveFile(rawName, data) {
+  const filename = uniqueName(rawName);
   let downloads = null;
   try { downloads = await window.claude?.use?.('downloads'); } catch { downloads = null; }
   if (downloads) {

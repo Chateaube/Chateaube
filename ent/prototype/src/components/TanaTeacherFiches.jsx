@@ -25,8 +25,8 @@ export default function TanaTeacherFiches() {
   return (
     <Card title="Professeurs de Tana" subtitle="Fiches sans compte de connexion pour l'instant ; leur prénom d'usage s'imprime sur les bulletins.">
       {msg && <p role="status" className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{msg}</p>}
-      <Button disabled={!assignments.length || roster === undefined} onClick={create}>Créer les fiches à partir de la liste des professeurs</Button>
-      {!assignments.length && <p className="mt-2 text-sm text-slate-600">Aucune liste de professeurs dans l'import de Tana (onglet « 3 Personnel »).</p>}
+      <Button disabled={roster === undefined || (!assignments.length && !roster)} onClick={create}>Créer les fiches à partir de la liste des professeurs</Button>
+      {!assignments.length && !roster && <p className="mt-2 text-sm text-slate-600">Aucune liste de professeurs dans l'import de Tana (onglet « 3 Personnel »).</p>}
       {mine.length > 0 && (
         <ul className="mt-4 divide-y divide-slate-100">
           {mine.map(([id, f]) => (

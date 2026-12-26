@@ -12,7 +12,7 @@ import { TLE_G_SUBJECTS, TLE_G_STUDENTS } from '../data/bulletins.js';
 import { COMPETENCY_HISTORY } from '../data/competencyHistory.js';
 import { studentAverage, generalAverage, classStats, COUNCIL_DECISIONS } from '../rules/grading.js';
 import { onBulletin } from '../rules/generalAppreciation.js';
-import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects } from '../rules/bulletin.js';
+import { subjectsOf, subjectClassAverage, classLine, specialtyErrors, SPECIALTIES, orderSubjects, orderWithCustom, bulletinGaps, gapsMessage } from '../rules/bulletin.js';
 import { loadImport, saveImport, currentStudents } from '../importStore.js';
 import { demoAppreciation, accord } from '../rules/documents.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -24,7 +24,7 @@ import { ONLINE } from '../online/client.js';
 import { fetchDocs, fetchDoc } from '../online/docs.js';
 import { councilKey } from '../rules/onlineCouncil.js';
 import { buildClassBulletins } from '../rules/onlineBulletins.js';
-import { readStored } from '../persist.js';
+import { readStored, writeStored } from '../persist.js';
 import { teacherLabel } from './NotesReceived.jsx';
 import { loadGA } from '../appreciationStore.js';
 import { loadEngagements, loadCatalogue, loadValidation } from '../engagementsStore.js';
@@ -169,6 +169,7 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const [CLASSES] = useState(() => classes ?? classesNow());
   const [cls, setCls] = useState(CLASSES[0][0]);
   const [version, setVersion] = useState(0); // spécialités modifiées
+  const [orders, setOrders] = useState(() => readStored('ent-s-ordre-bulletin') ?? {}); // ordre des matières choisi, par classe
   const showGeneral = false; // moyenne générale : jamais sur le bulletin (seulement sur la grille du conseil)
   // appréciation générale : une seule saisie, au conseil de classe ; le bulletin reprend celle validée
   const [ga] = useState(loadGA);
@@ -177,7 +178,10 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   const generalOf = (name) => (gaEntry(name)?.status === 'VALIDEE' ? gaEntry(name).text ?? '' : '');
   // mention décidée au conseil (Félicitations, Encouragements, avertissement…) : jamais une simple proposition
   const mentionOf = (name) => COUNCIL_DECISIONS.find((d) => d.id && d.id === gaEntry(name)?.decision)?.label ?? '';
-  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderSubjects(b.rows, settings.bulletin?.subjectOrder) })), [cls, settings, version]);
+  // nombre de compétences affichées par matière sur le bulletin (réglage par classe ; 4 au départ en Terminale Générale)
+  const [compMax, setCompMax] = useState(() => readStored('ent-s-comp-max') ?? {});
+  const maxOf = (c) => (compMax[c] === undefined ? (/^terminale g/i.test(c) ? 4 : 0) : compMax[c]); // 0 = toutes
+  const bulletins = useMemo(() => CLASSES.find(([c]) => c === cls)[1](settings).map((b) => ({ ...b, rows: orderWithCustom(b.rows, orders[cls]).map((r) => (maxOf(cls) && r.competencies ? { ...r, competencies: r.competencies.slice(0, maxOf(cls)) } : r)) })), [cls, settings, version, orders, compMax]);
   const margin = marginOf(settings);
   const [student, setStudent] = useState(bulletins[0].student);
   const current = bulletins.find((x) => x.student === student) ?? bulletins[0];
@@ -205,6 +209,13 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
   }, [bulletins, showGeneral, ga, margin]);
   const pagesOf = (name) => pages[name]?.printed ?? 1;
   const tooLong = bulletins.filter((x) => pagesOf(x.student) > 2);
+  const gaps = useMemo(() => bulletinGaps(bulletins), [bulletins]);
+  // alerte avant d'imprimer ou d'enregistrer en PDF si une case est vide
+  const printChecked = (selector, only, fileName) => {
+    const g = only ? bulletinGaps(bulletins.filter((x) => x.student === only)) : gaps;
+    if (g.length && !window.confirm(gapsMessage(g))) return;
+    printOnly(selector, bulletinPage(margin), undefined, { footer: false, fileName });
+  };
 
   return (
     <div className="space-y-5">
@@ -217,8 +228,8 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         {/* Impression : la Direction seule. Le secrétariat prépare et prévient la Direction (tâche). */}
         {role === 'DIRECTION' ? (
           <span className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => printOnly('.bulletin-one', bulletinPage(margin))}>Imprimer ce bulletin</Button>
-            <Button onClick={() => printOnly('.bulletins-all', bulletinPage(margin))}>Imprimer toute la classe ({bulletins.length})</Button>
+            <Button variant="secondary" onClick={() => printChecked('.bulletin-one', current?.student, `Bulletin ${TERM.label} — ${cls} — ${current?.student ?? ''}`)}>Imprimer ce bulletin</Button>
+            <Button onClick={() => printChecked('.bulletins-all', null, `Bulletins ${TERM.label} — ${cls} (${bulletins.length} élèves)`)}>Imprimer toute la classe ({bulletins.length})</Button>
           </span>
         ) : (
           <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
@@ -266,10 +277,37 @@ function BulletinsModuleInner({ settings, role, go, onChange, classes, councilGa
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <span>Ce bulletin : <strong>{pagesOf(current.student) === 1 ? '1 page (recto)' : `${pagesOf(current.student)} pages (recto-verso)`}</strong></span>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={duplex} onChange={(e) => setDuplex(e.target.checked)} />Imprimante en recto-verso (une page blanche après les bulletins d'une page, pour que chaque élève commence sur une nouvelle feuille)</label>
+          {gaps.length > 0 && <details className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200"><summary className="cursor-pointer font-semibold">{gaps.length} bulletin{gaps.length > 1 ? 's' : ''} avec des cases vides (cliquer pour voir lesquelles)</summary><ul className="mt-2 space-y-1">{gaps.map((g) => <li key={g.student}><b>{g.student}</b> : {g.missing.map((m) => `${m.label} (${m.what.join(', ')})`).join(' ; ')}</li>)}</ul></details>}
           {tooLong.length > 0 && <Badge tone="red">{tooLong.length} bulletin{tooLong.length > 1 ? 's' : ''} encore trop long{tooLong.length > 1 ? 's' : ''} : raccourcir compétences ou appréciations</Badge>}
         </div>
         <p className="mt-2 text-xs text-slate-500">Appréciations des matières : celles écrites par chaque enseignant dans son carnet{realData() ? '' : ' (ici, textes de démonstration)'}. Moyenne de classe d'une spécialité : calculée sur les seuls élèves qui la suivent.</p>
       </Card>
+      <Card title="Ordre des matières sur le bulletin" subtitle={`Classe ${cls} : monter ou descendre une matière. Valable pour tous les élèves de la classe ; l'ordre est gardé sur cet ordinateur.`} fold={false}>
+        {(() => {
+          const labels = withVdc(current).map((r) => r.label);
+          const save = (list) => { const next = { ...orders, [cls]: list }; if (!list) delete next[cls]; setOrders(next); writeStored('ent-s-ordre-bulletin', next); };
+          const move = (i, d) => { const l = [...labels]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; save(l); };
+          return (<>
+            <ol className="space-y-1 text-sm">
+              {labels.map((l, i) => (
+                <li key={l} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5">
+                  <span className="w-6 text-xs text-slate-500">{i + 1}</span><span className="flex-1">{l}</span>
+                  <Button variant="secondary" className="!px-2 !py-0.5 text-xs" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter ${l}`}>▲</Button>
+                  <Button variant="secondary" className="!px-2 !py-0.5 text-xs" disabled={i === labels.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre ${l}`}>▼</Button>
+                </li>
+              ))}
+            </ol>
+            {orders[cls] && <Button variant="secondary" className="mt-2 !py-1 text-xs" onClick={() => save(null)}>Remettre l'ordre de l'école</Button>}
+            <p className="mt-2 text-xs text-slate-500">La liste montre les matières du bulletin affiché ({current.student}). Une matière que cet élève ne suit pas n'y figure pas.</p>
+          </>);
+        })()}
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">Compétences affichées par matière sur le bulletin de cette classe :
+              <select value={maxOf(cls)} onChange={(e) => { const next = { ...compMax, [cls]: Number(e.target.value) }; setCompMax(next); writeStored('ent-s-comp-max', next); }} className="rounded-md border border-slate-300 px-2 py-1">
+                {[[0, 'toutes'], [3, '3'], [4, '4'], [5, '5'], [6, '6']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <span className="text-xs text-slate-500">(Relecture et carnets gardent tout)</span>
+            </label>
+          </Card>
       {cls === IMPORTED && <SpecialtiesPanel onChange={() => setVersion((v) => v + 1)} />}
       <div className="overflow-x-auto rounded-2xl bg-slate-100 p-4"><div className="bulletin-one min-w-[760px]"><BulletinSheet b={enrich(current)} /></div></div>
       </>)}
@@ -306,6 +344,8 @@ function OnlineBulletins(props) {
   };
   const load = () => { setErr(''); Promise.all([fetchDocs('CARNET').then(termCarnets), fetchRoster(), fetchDoc(termDocKey('corrections')), fetchDocs('CONSEIL').catch(() => [])]).then(([carnets, roster, corr, conseil]) => setData({ carnets: Object.fromEntries(carnets.map((c) => [c.owner, c.value])), roster: liveFirsts(roster?.value ?? null), corrections: corr?.value ?? {}, ga: Object.fromEntries(conseil.map((d) => [d.key, d.value])) }), (e) => setErr(e.message)); };
   useEffect(load, []);
+  // les notes et la relecture se font dans d'autres onglets : on relit quand on revient sur cette page
+  useEffect(() => { const back = () => { if (document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); }; }, []);
   if (err) return <Card title="Bulletins"><p className="text-sm text-red-800">Les carnets n'ont pas pu être lus ({err}).</p><Button className="mt-3" onClick={load}>Réessayer</Button></Card>;
   if (!data) return <Card title="Bulletins"><p className="text-sm text-slate-600">Chargement des notes des professeurs…</p></Card>;
   const students = currentStudents();

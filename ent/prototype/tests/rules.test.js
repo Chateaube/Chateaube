@@ -1754,7 +1754,8 @@ test('suivis individuels : conditions, alerte, contact extérieur avec accord de
 import { orderSubjects, moveSubject } from '../src/rules/bulletin.js';
 test('bulletin : ordre des matières fixé par la Direction', () => {
   const rows = ['EPS', 'Mathématiques', 'Français', 'Anglais'].map((label) => ({ label }));
-  assert.deepEqual(orderSubjects(rows, ['Français', 'mathematiques', 'EPS']).map((r) => r.label), ['Français', 'Mathématiques', 'EPS', 'Anglais']);
+  // un ancien ordre enregistré ne remplace plus l'ordre de l'école
+  assert.deepEqual(orderSubjects(rows, ['EPS', 'mathematiques', 'Français']).map((r) => r.label), ['Français', 'Anglais', 'Mathématiques', 'EPS']);
   assert.deepEqual(orderSubjects(rows, []).map((r) => r.label), ['Français', 'Anglais', 'Mathématiques', 'EPS']); // sans réglage : ordre de l'école
   assert.deepEqual(moveSubject(['A', 'B', 'C'], 'C', -1), ['A', 'C', 'B']);
   assert.deepEqual(moveSubject(['A', 'B', 'C'], 'A', -1), ['A', 'B', 'C']);
@@ -3163,7 +3164,8 @@ import { inBulletinOrder } from '../src/rules/studentNotes.js';
 test('notes des élèves : même ordre que le bulletin', () => {
   const s = (subject) => ({ subject });
   assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Anglais'), s('Français'), s('EPS')]).map((x) => x.subject), ['Français', 'Anglais', 'Mathématiques', 'EPS']);
-  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Français')], ['Mathématiques', 'Français']).map((x) => x.subject), ['Mathématiques', 'Français']);
+  // un ancien ordre enregistré ne change plus rien : toujours l'ordre de l'école
+  assert.deepEqual(inBulletinOrder([s('Mathématiques'), s('Français')], ['Mathématiques', 'Français']).map((x) => x.subject), ['Français', 'Mathématiques']);
 });
 
 import { epsCompetenciesFor } from '../src/rules/epsCompetencies.js';

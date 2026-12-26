@@ -36,7 +36,7 @@ export function classLine(cls, specialties = []) {
 
 /** Colonne « Spécialités » d'un import : « Maths, PC », « Maths / SVT », « Mathématiques et Physique-Chimie ». */
 export function parseSpecialties(raw) {
-  const t = String(raw ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const t = String(raw ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const found = [];
   for (const part of t.split(/[,;\/+]| et /).map((s) => s.trim()).filter(Boolean)) {
     const code = /^(spe\s*)?math/.test(part) ? 'MATHS' : /^(spe\s*)?(pc|physique)/.test(part) ? 'PC' : /^(spe\s*)?(svt|sciences de la vie)/.test(part) ? 'SVT' : null;
@@ -45,34 +45,50 @@ export function parseSpecialties(raw) {
   return found;
 }
 
-const subjKey = (l) => String(l ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-/**
- * Ordre des matières du bulletin, fixé par la Direction (Paramètres du bulletin) : liste de libellés.
- * Les matières absentes de la liste gardent leur ordre d'origine, après celles qui y sont.
- */
+const subjKey = (l) =>
+  String(l ?? '')
+    .replace(/\(.*?\)/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[:–—/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Ordre des matières du bulletin : toujours celui de l'école (voir subjectOrder.js). */
 export function orderSubjects(rows, order = []) {
-  // d'abord l'ordre de l'école (subjectOrder.js : A humanités, B sciences, C SES/STMG, D arts et EPS…)
+  // L'ordre de l'école (subjectOrder.js : Français / Philosophie en tête, sciences, spécialités, puis arts et EPS)
+  // est le seul ordre du bulletin. Un ancien ordre enregistré (réglage retiré de l'écran, copié sur l'appareil
+  // de la Direction et dans la fiche « ecole » de Supabase) ne le remplace plus : c'est lui qui mettait
+  // l'EPS avant les spécialités et la Philosophie hors de tête. Le paramètre `order` est gardé pour compatibilité.
   const rk = (r) => { const a = subjectRank(r.label); return a === 900 ? subjectRank(r.id ?? r.label) : a; };
-  rows = rows.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map((x) => x.r);
-  if (!order?.length) return rows;
-  const rank = new Map(order.map((l, i) => [subjKey(l), i]));
-  const at = (l) => rank.get(subjKey(l)) ?? equivalentRank(l, order);
-  return rows.map((r, i) => ({ r, i, k: at(r.label) ?? order.length + i }))
-    .sort((a, b) => a.k - b.k).map((x) => x.r);
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map((x) => x.r);
 }
-const flat = (l) => subjKey(l).replace(/[^a-z]/g, '');
+
+/**
+ * Ordre choisi par la Direction pour une classe (liste de libellés) : ces matières d'abord, dans cet ordre ;
+ * celles qui n'y figurent pas suivent dans l'ordre de l'école. Sans choix : ordre de l'école.
+ */
+export function orderWithCustom(rows, custom = []) {
+  const base = orderSubjects(rows);
+  if (!custom?.length) return base;
+  const pos = (r) => { const i = custom.indexOf(r.label); return i < 0 ? 1e6 : i; };
+  return base.map((r, i) => ({ r, i })).sort((a, b) => pos(a.r) - pos(b.r) || a.i - b.i).map((x) => x.r);
+}
+
 /**
  * Matière séparée à Tana, combinée à Tamatave : elle prend la place de la matière combinée de l'ordre
  * (Droit puis Économie → « Droit et économie » ; Management → MSGN ; Mercatique → « Enseignement de mercatique »).
  */
 const EQUIV = [['droit', ['droit'], 0.1], ['economie', ['economie', 'eco'], 0.2], ['management', ['management', 'msgn', 'sgn'], 0.1], ['mercatique', ['mercatique'], 0.1]];
 export function equivalentRank(label, order = []) {
-  const k = flat(label).replace(/^(specialite|spe)(?=.)/, '');
+  const k = subjKey(label).replace(/^(specialite|spe)\s*/, '');
   const e = EQUIV.find(([key]) => k === key);
   if (!e) return undefined;
-  const i = order.findIndex((l) => { const f = flat(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
+  const i = order.findIndex((l) => { const f = subjKey(l); return e[1].some((x) => (x.length <= 4 ? f === x || f.startsWith(x) : f.includes(x))); });
   return i < 0 ? undefined : i + e[2];
 }
+
 /** Déplace une matière d'un cran (−1 : vers le haut, +1 : vers le bas) dans l'ordre. */
 export function moveSubject(order, label, dir) {
   const i = order.indexOf(label); const j = i + dir;
@@ -102,4 +118,29 @@ export function combineTeachers(parts = []) {
     // (6 au plus) montre les deux ; les doublons ne comptent qu'une fois
     competencies: [...new Set(Array.from({ length: Math.max(0, ...parts.map((p) => (p.competencies ?? []).length)) }, (_, i) => parts.map((p) => p.competencies?.[i])).flat().filter(Boolean))],
   };
+}
+
+/**
+ * Cases vides d'un bulletin : moyenne (hors « ABS »), appréciation, compétences (sauf EPS, qui n'en a pas toujours).
+ * Renvoie [{ student, missing: [{ label, what: ['moyenne', 'appréciation', 'compétences'] }] }] pour les seuls bulletins incomplets.
+ */
+export function bulletinGaps(bulletins = []) {
+  const eps = (l) => /^eps$|[ée]ducation physique/i.test(String(l ?? ''));
+  return bulletins.map((b) => ({
+    student: b.displayName || b.student,
+    missing: (b.rows ?? []).map((r) => {
+      const what = [];
+      if ((r.avg == null || Number.isNaN(r.avg)) && !r.absent) what.push('moyenne');
+      if (!String(r.appreciation ?? '').trim()) what.push('appréciation');
+      if (!(r.competencies ?? []).some((c) => String(c ?? '').trim()) && !eps(r.label)) what.push('compétences');
+      return what.length ? { label: r.title ?? r.label, what } : null;
+    }).filter(Boolean),
+  })).filter((g) => g.missing.length);
+}
+
+/** Texte de l'alerte avant impression : un élève par ligne, au plus `max` lignes. */
+export function gapsMessage(gaps, max = 14) {
+  const lines = gaps.slice(0, max).map((g) => `• ${g.student} : ${g.missing.map((m) => `${m.label} (${m.what.join(', ')})`).join(' ; ')}`);
+  const more = gaps.length > max ? `\n… et ${gaps.length - max} autre${gaps.length - max > 1 ? 's' : ''} bulletin${gaps.length - max > 1 ? 's' : ''}.` : '';
+  return `Des cases sont vides sur ${gaps.length} bulletin${gaps.length > 1 ? 's' : ''} :\n\n${lines.join('\n')}${more}\n\nImprimer / enregistrer quand même ?`;
 }

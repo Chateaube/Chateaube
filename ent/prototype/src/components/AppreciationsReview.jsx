@@ -1,4 +1,6 @@
 import { fetchRoster } from '../online/roster.js';
+import { subjectRank } from '../rules/subjectOrder.js';
+const bySubj = (a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b, 'fr'); // ordre des matières du bulletin
 import { termDocKey } from '../termState.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -41,20 +43,20 @@ export default function AppreciationsReview() {
     if (!data?.roster) return [];
     const services = Object.keys(data.roster.services ?? {}).flatMap((tid) => servicesFor(data.roster, tid).filter((s) => s.cls === c).map((s) => ({ tid, s })));
     // compétences du bulletin : une ligne par classe × matière (celles du professeur, corrigées le cas échéant)
-    const comps = services.filter(({ tid, s }) => (data.carnets[tid]?.myComps?.[s.id] ?? []).length).map(({ tid, s }) => {
-      const list = data.carnets[tid].myComps[s.id]; const key = compCorrectionKey(tid, s.id); const corr = data.corrections[key];
+    const comps = services.map(({ tid, s }) => { // une ligne par matière, même sans compétences : la Direction peut les saisir ici
+      const list = data.carnets[tid]?.myComps?.[s.id] ?? []; const key = compCorrectionKey(tid, s.id); const corr = data.corrections[key];
       return { key, comp: true, tid, sid: s.id, student: '', subject: s.subject, teacher: data.roster.names?.[tid] ?? '', list, original: list.join('\n'), corr, stale: corr && !sameList(corr.original, list) };
-    }).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));
+    }).sort((a, b) => bySubj(a.subject, b.subject));
     const apps = services.filter(({ s }) => !s.noAppreciation).flatMap(({ tid, s }) => s.students.map((st) => {
       const original = data.carnets[tid]?.comments?.[`${s.id}:${st}`]?.text ?? '';
       const key = correctionKey(tid, s.id, st); const corr = data.corrections[key];
       return { key, tid, sid: s.id, student: st, subject: s.subject, teacher: data.roster.names?.[tid] ?? '', original, corr, stale: corr && !sameText(corr.original, original) };
-    })).sort((a, b) => a.student.localeCompare(b.student, 'fr') || a.subject.localeCompare(b.subject, 'fr'));
+    })).sort((a, b) => a.student.localeCompare(b.student, 'fr') || bySubj(a.subject, b.subject));
     return [...comps, ...apps];
   };
   const rows = useMemo(() => rowsFor(theClass), [data, theClass]);
   const allRows = useMemo(() => classes.flatMap(rowsFor), [data, classes]);
-  const subjects = [...new Set(rows.map((r) => r.subject))].sort();
+  const subjects = [...new Set(rows.map((r) => r.subject))].sort(bySubj);
   const valueOf = (r) => edits[r.key] ?? (r.comp ? finalComps(r.list, r.corr).join('\n') : finalText(r.original, r.corr));
   const issuesOf = (r) => { if (r.comp) return 0; const t = valueOf(r); return t.trim() ? checkAppreciation(t, { tutoiement: true }).errors.length : 0; };
   const shown = rows.filter((r) => (!subject || r.subject === subject) && (!onlyIssues || !valueOf(r).trim() || issuesOf(r) > 0 || r.stale));

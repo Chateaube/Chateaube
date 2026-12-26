@@ -1,9 +1,9 @@
-import { officialLabel } from './officialLabels.js';
+import { bulletinLabel, mergeMercatique } from './officialLabels.js';
 // Bulletins à partir des carnets en ligne des professeurs (Direction) : pour une classe, chaque élève a les
 // matières de ses professeurs (spécialités comprises), avec moyenne (bonus / malus des devoirs compris),
 // moyenne de la classe, appréciation, compétences du bulletin. L'Enseignement scientifique, partagé entre deux
 // professeurs, fait une seule ligne (moyenne 50/50). Moyenne générale : moyenne simple des matières.
-import { studentAverage, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
+import { studentAverage, absentEverywhere, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
 import { combineTeachers, classLine } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
 import { formatDateFr } from './calendar.js';
@@ -64,18 +64,20 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
   Object.keys(roster?.services ?? {}).forEach((tid) => servicesFor(roster, tid).filter((s) => s.cls === cls).forEach((s) => {
     (bySubject[s.subject] ??= []).push({ tid, teacher: teacherFirst(roster, tid), service: s, carnet: carnets[tid] ?? null });
   }));
+  mergeMercatique(bySubject, cls); // Tamatave, Tle STMG : MSGN et Mercatique dans un seul bloc
   // Parcours d'ouverture : appréciation dans l'ENT seulement, pas au bulletin
   const subjects = Object.keys(bySubject).filter((sub) => !/parcours d.?ouverture/i.test(sub));
   const rowFor = (subject, name) => {
     const parts = bySubject[subject].filter((p) => p.service.students.includes(name)).map((p) => {
       const c = p.carnet ?? {}; const sid = p.service.id;
-      return { teacher: p.teacher, average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), correctionFor(corrections, p.tid, sid, name)).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
+      return { teacher: p.teacher, absent: absentEverywhere(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name]), average: studentAverage(c.evaluations?.[sid] ?? [], c.grades?.[sid]?.[name], BONUS_ENABLED ? c.bonus?.[sid]?.[name] : undefined), appreciation: (p.service.writer && p.service.writer !== p.tid) ? '' : finalText(textOf(c.comments?.[`${sid}:${name}`]), correctionFor(corrections, p.tid, sid, name)).trim(), competencies: finalComps(c.myComps?.[sid] ?? [], corrections[compCorrectionKey(p.tid, sid)]) };
     });
     if (!parts.length) return null; // matière que l'élève ne suit pas (spécialité)
     const x = combineTeachers(parts);
     const raw = bySubject[subject].filter((p) => p.service.students.includes(name));
     if (raw.length > 1 && raw.some((p) => p.service.common)) x.average = commonAverage(raw, name);
-    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, appreciation: x.appreciation, competencies: x.competencies.slice(0, 6) };
+    const absent = x.average == null && parts.every((p) => p.absent);
+    return { label: subject, teacher: x.teachers.join(' / '), avg: x.average, absent, appreciation: x.appreciation, competencies: x.competencies.slice(0, 12) };
   };
   // nom écrit autrement que dans la liste des professeurs (majuscule, accent) : leurs notes sont rangées sous leur écriture
   const sent = new Map((roster?.students ?? []).filter((x) => x.cls === cls).map((x) => [foldName(nameOf(x)), nameOf(x)]));
@@ -90,7 +92,7 @@ export function buildClassBulletins({ cls, students = [], roster, carnets = {}, 
     term, year, student: keyOf(st), displayName: `${formatLastName(st.lastName)} ${formatFirstName(st.firstName ?? '')}`.trim(), sex: st.sex,
     birthLine: st.birthDate ? `${accord(st.sex, 'Né', 'Née')} le ${longDate(st.birthDate)}` : '',
     classLine: classLine(cls, st.specialties ?? []),
-    rows: rows.map((r) => ({ ...r, title: officialLabel(r.label, cls), classAvg: classAvg[r.label] })),
+    rows: rows.map((r) => ({ ...r, title: bulletinLabel(r.label, cls), classAvg: classAvg[r.label] })),
     general: generals[i], classGeneral,
     ...absences(nameOf(st)),
   }));
