@@ -535,13 +535,13 @@ export default function App() {
       {/* Barre du haut : logo, site, action rapide, notifications, compte */}
       <header className="amb-topbar print:hidden sticky top-0 z-30 shadow-[0_8px_24px_-16px_rgb(0_51_102/0.6)]"
         style={{ background: 'var(--topbar)', color: 'var(--topbar-fg)' }}>
-        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-1 px-2 sm:gap-3 sm:px-4 lg:px-8">
           {staffProfile && (
             <button className="rounded-full p-2 hover:bg-white/10 lg:hidden" aria-label="Menu" aria-expanded={mobileOpen} onClick={(e) => { e.stopPropagation(); setMobileOpen(!mobileOpen); }}>
               <Icon name="menu" className="h-6 w-6" />
             </button>
           )}
-          <button className="flex shrink-0 items-center gap-2.5" onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil">
+          <button className={`${staffProfile ? "max-[389px]:hidden " : ""}flex shrink-0 items-center gap-2.5`} onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm"><img src={pillar} alt="" className="h-full" /></span>
             <span className="hidden text-left leading-tight sm:block">
               <span className="block font-display text-[15px] font-semibold tracking-wide">Lycée Chateaubriand</span>
@@ -550,13 +550,13 @@ export default function App() {
           </button>
           {staffProfile && (
             <select value={site} onChange={(e) => switchSite(e.target.value === 'TNR' ? 'TANA' : 'TMV')} aria-label="Site" onClick={(e) => e.stopPropagation()} disabled={!canSwitch}
-              className="min-w-0 max-w-[7.5rem] rounded-full border-0 bg-white/15 px-3 py-1 text-xs font-medium text-white disabled:opacity-100 sm:ml-2 sm:max-w-none">
+              className="min-w-[4.5rem] max-w-[6.5rem] shrink max-[389px]:w-[4.5rem] rounded-full border-0 bg-white/15 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-100 sm:ml-2 sm:max-w-none sm:px-3">
               <option value="TMV" className="text-slate-900">Tamatave</option>
               <option value="TNR" className="text-slate-900">Tana</option>
             </select>
           )}
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
             <SavedBadge />{staffProfile && profile !== 'ENSEIGNANT' && <TermSwitch />}{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{ONLINE && ['DIRECTION', 'BUREAU'].includes(profile) && <CertRequestsWatch />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
@@ -591,9 +591,9 @@ export default function App() {
               </div>
             )}
             <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <button ref={accountRef} onClick={() => { setAccountOpen(!accountOpen); setBellOpen(false); }} aria-expanded={accountOpen} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-white/10 md:pr-3" aria-label="Mon compte">
+              <button ref={accountRef} onClick={() => { setAccountOpen(!accountOpen); setBellOpen(false); }} aria-expanded={accountOpen} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-white/10 xl:pr-3" aria-label="Mon compte">
                 <Avatar name={persona.name} className="h-8 w-8 text-[11px] ring-2 ring-white/60" />
-                <span className="hidden text-left text-xs leading-tight md:block"><span className="block font-semibold">{persona.short ?? persona.name}</span><span style={{ color: 'var(--topbar-muted)' }}>{persona.detail}</span></span>
+                <span className="hidden text-left text-xs leading-tight xl:block"><span className="block font-semibold">{persona.short ?? persona.name}</span><span style={{ color: 'var(--topbar-muted)' }}>{persona.detail}</span></span>
               </button>
               {accountOpen && (
                 <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-white p-4 text-sm text-slate-700 shadow-2xl ring-1 ring-slate-200">
