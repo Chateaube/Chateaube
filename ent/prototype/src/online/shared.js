@@ -27,7 +27,7 @@ const EQUIPE = ['ent-eleves-verrou-v1', 'ent-import-v1', 'ent-profiles-v2', 'ent
 const CLASSE = ['ent-s-sanctions', 'ent-passeport-v3', 'ent-objets-v1', 'ent-absences-eleves-v1', 'ent-surveillance-colles-v1', 'ent-examens-blancs-v3', 'ent-journal-profs-v1', 'ent-programmes-v1'];
 // ce que les professeurs écrivent (130_droits_professeurs.sql) : dans ces listes, leurs propres lignes seulement
 // (signées de leur compte, « uid »), et les notes des examens blancs ; le reste leur est en lecture seule
-const TEACHER_LINES = ['ent-s-sanctions', 'ent-objets-v1', 'ent-passeport-v3', 'ent-journal-profs-v1'];
+const TEACHER_LINES = ['ent-s-sanctions', 'ent-objets-v1', 'ent-passeport-v3', 'ent-journal-profs-v1', 'ent-absences-eleves-v1']; // absences : l'appel (250_appel_professeurs.sql)
 const TEACHER_WRITES = [...TEACHER_LINES, 'ent-examens-blancs-v3'];
 // lus par les professeurs, écrits par la Direction, le secrétariat et la vie scolaire : vie de l'école, annonces, ressources
 const ECOLE = ['ent-vie-ecole-v2', 'ent-annonces-v2', 'ent-ressources-v3'];

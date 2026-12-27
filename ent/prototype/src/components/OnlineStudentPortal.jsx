@@ -1,6 +1,6 @@
 import { activeSite, SITE_NAMES } from '../site.js';
 import { sl } from '../rules/officialLabels.js';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Icon } from './ui.jsx';
 import AgendaModule from './AgendaModule.jsx';
 import OrientationSheet from './OrientationSheet.jsx';
@@ -17,7 +17,8 @@ import { sheetKind } from '../rules/orientationSheet.js';
 import { STEPS } from '../data/terminale.js';
 import { keyDateAlerts } from '../rules/keyDates.js';
 import { formatDateFr } from '../rules/calendar.js';
-import { today, nowTime } from '../clock.js';
+import { today, nowTime, addDays } from '../clock.js';
+import { isSchoolDay } from '../rules/discipline.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { liveNotesView } from '../online/autoNotes.js';
 import { inBulletinOrder } from '../rules/studentNotes.js';
@@ -53,8 +54,20 @@ const Soon = ({ title }) => (
 
 function Today({ me, settings }) {
   const date = today(); const time = nowTime();
-  const courses = dayCourses(loadTimetable(), me.cls, date, settings, loadChanges());
+  // jours de classe seulement (vacances et jours fériés du calendrier de l'école)
+  const coursesOn = (d) => (isSchoolDay(d, { ...settings, calendar: settings?.calendar ?? [] }) ? dayCourses(loadTimetable(), me.cls, d, settings, loadChanges()) : []);
+  const courses = coursesOn(date);
   const { now, next } = nowNext(courses, time);
+  // plus de cours aujourd'hui (soir, week-end, vacances) : le prochain jour de cours, dans les trois semaines
+  const over = courses.every((c) => c.end <= time || c.status === 'ANNULE');
+  const upcoming = useMemo(() => {
+    if (!over) return null;
+    for (let k = 1; k <= 21; k += 1) {
+      const d = addDays(date, k); const list = coursesOn(d);
+      if (list.length) return { date: d, list };
+    }
+    return null;
+  }, [over, date, me.cls, settings]);
   const card = (label, c) => (
     <div className="flex-1 rounded-xl p-3" style={{ background: c ? courseColor(c) : '#f1f5f9' }}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">{label}</p>
@@ -76,6 +89,18 @@ function Today({ me, settings }) {
             ))}
           </ul>
         </>
+      )}
+      {upcoming && (
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <p className="text-sm font-semibold text-navy-900">Prochains cours — {formatDateFr(upcoming.date)}</p>
+          <ul className="mt-1 space-y-1">
+            {upcoming.list.map((c) => (
+              <li key={c.id} className={`flex items-center gap-2 text-sm ${c.status === 'ANNULE' ? 'text-red-700 line-through' : 'text-slate-800'}`}>
+                <span className="w-24 shrink-0 tabular-nums">{c.start.replace(':', 'h')}–{c.end.replace(':', 'h')}</span><span>{shortSubject(c)}{c.room ? ` · ${c.room}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Box>
   );
@@ -378,7 +403,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
-              {MORE.map(([id, label, icon, ready]) => (
+              {MORE.filter(([, , , ready]) => ready).map(([id, label, icon, ready]) => ( // rubriques pas encore prêtes : masquées
                 <button key={id} type="button" disabled={!ready} onClick={() => go(id)}
                   className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center text-sm font-medium shadow-soft ${ready ? 'bg-white text-slate-900' : 'bg-white/60 text-slate-400'}`}>
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${ready ? 'bg-navy-50 text-navy-700' : 'bg-slate-100 text-slate-400'}`}><Icon name={icon} /></span>

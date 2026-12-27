@@ -32,12 +32,12 @@ export function loadJournal() {
 }
 
 /** Ajoute une ligne au journal (date de démonstration, heure réelle). */
-export function logActivity({ who, role, kind, text, student }) {
+export function logActivity({ who, role, kind, text, student, ref }) {
   const time = new Date().toTimeString().slice(0, 5);
   const prof = role === 'ENSEIGNANT';
   // professeur : le serveur ne le laisse qu'ajouter ses lignes (130_droits_professeurs.sql), d'où pas de coupe des
   // lignes anciennes (elles peuvent être celles d'un collègue)
-  const entry = { id: `j${Date.now()}${Math.random().toString(36).slice(2, 6)}`, at: `${DEMO_TODAY}T${time}`, who, role, kind, text, student };
+  const entry = { id: `j${Date.now()}${Math.random().toString(36).slice(2, 6)}`, at: `${DEMO_TODAY}T${time}`, who, role, kind, text, student, ...(ref ? { ref } : {}) };
   try {
     const shared = prof || kind === 'ENCOURAGEMENT'; // encouragements : lus aussi par les professeurs
     const key = shared ? PROF_KEY : KEY;

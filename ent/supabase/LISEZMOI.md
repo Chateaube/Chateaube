@@ -188,3 +188,11 @@ L'ENT n'envoie ni SMS ni WhatsApp.
 3. Même écran › carte « Professeurs de Tana : relier le compte aux notes » : choisir le compte de chaque professeur › **Relier**.
    Ses notes du 1er trimestre (reprises des fiches) passent sur son compte ; rien n'est effacé.
 Le professeur de Tana ne voit que ses classes de Tana et son carnet. Il ne voit rien de Tamatave.
+
+## Appel en ligne des professeurs (mise à jour 250)
+1. SQL Editor : coller `250_appel_professeurs.sql` › Run (la liste doit finir par 250).
+2. ENT › Droits d'accès › Rubriques de l'école › **Appel en ligne (professeurs)** › Visible.
+Le professeur fait l'appel de ses cours (emploi du temps des classes envoyé par la Direction). Les absences et retards
+arrivent à la vie scolaire ; les parents sont prévenus au prochain envoi (8 h, 14 h, 17 h). Le professeur ne justifie
+rien et ne touche pas aux lignes des autres. La vie scolaire garde tous ses droits.
+Tana aussi : le professeur de Tana fait l'appel de ses cours de Tana, avec les mêmes règles.

@@ -6,6 +6,14 @@ import { formatDateFr } from '../rules/calendar.js';
 import { useOnline } from '../online.js';
 import { takeIntent } from '../navIntent.js';
 import { studentLabel as sn } from '../studentNames.js';
+import { ONLINE } from '../online/client.js';
+import { currentRoster, servicesFor } from '../online/roster.js';
+import { currentSchool } from '../online/school.js';
+import { remoteCarnetId } from '../gradebookStore.js';
+import { weekCalls, callRows, callsDone, marksOf } from '../rules/onlineCall.js';
+import { loadAttendance, saveAttendance } from '../attendanceStore.js';
+import { logActivity } from '../activityStore.js';
+import { me } from '../identity.js';
 
 // Appel (enseignant) : toutes les séances de la semaine, toutes classes confondues, dans l'ordre ;
 // la séance en cours est proposée d'office. Grande liste à toucher, pensée pour le téléphone.
@@ -21,7 +29,18 @@ const STATE_UI = {
 const CLASS_TONES = ['bg-sky-100 text-sky-800', 'bg-violet-100 text-violet-800', 'bg-amber-100 text-amber-800', 'bg-emerald-100 text-emerald-800', 'bg-rose-100 text-rose-800'];
 const LATE = [5, 10, 15, 20, 30];
 
+/** En ligne : séances de la semaine d'après l'emploi du temps des classes ; sinon la démonstration. */
+function useCalls(settings) {
+  return useMemo(() => {
+    if (!ONLINE) return { sessions: WEEK_SESSIONS, rosters: null, slots: 1 };
+    const roster = currentRoster();
+    return weekCalls({ timetable: roster?.timetable ?? [], services: servicesFor(roster, remoteCarnetId()), date: NOW.date, settings: { ...settings, calendar: currentSchool()?.calendar ?? settings?.calendar ?? [] } });
+  }, [settings]);
+}
+const readJournal = () => { try { return JSON.parse(localStorage.getItem('ent-journal-profs-v1')) ?? []; } catch { return []; } };
+
 export const loadRecords = () => {
+  if (ONLINE) { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }
   const demo = Object.fromEntries(WEEK_SESSIONS.filter((s) => s.done).map((s) => [s.id, { ...s.done, synced: true }]));
   try { return { ...demo, ...(JSON.parse(localStorage.getItem(KEY)) ?? {}) }; } catch { return demo; }
 };
@@ -31,8 +50,7 @@ function ClassChip({ cls, classes }) {
 }
 
 /** Feuille d'appel d'une séance. */
-function Roll({ session, record, classes, online, onSave, onBack }) {
-  const roster = ROSTERS[session.cls] ?? [];
+function Roll({ session, roster, record, classes, online, onSave, onBack }) {
   const [marks, setMarks] = useState(record?.marks ?? {});
   const [notify, setNotify] = useState(true);
   const [query, setQuery] = useState('');
@@ -99,10 +117,12 @@ function Roll({ session, record, classes, online, onSave, onBack }) {
       </ul>
 
       <div className="sticky bottom-0 space-y-2 rounded-2xl bg-white p-4 shadow-soft">
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          Prévenir les parents des absents et retardataires ({t.absent.length + t.late.length})
-        </label>
+        {ONLINE ? <p className="text-xs text-slate-600">Les absences et les retards partent à la vie scolaire ; les parents sont prévenus au prochain envoi (8 h, 14 h, 17 h).</p> : (
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+            Prévenir les parents des absents et retardataires ({t.absent.length + t.late.length})
+          </label>
+        )}
         {!online && <p className="text-xs text-amber-800">Hors connexion : l'appel est gardé sur le téléphone et envoyé au retour du réseau.</p>}
         {!open && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">Appel fermé : il se fait au début du cours, jusqu'à {CALL_CLOSE_AFTER} minutes après. Pour une correction, voyez la vie scolaire.</p>}
         <Button className="w-full !py-3 text-base" disabled={!open} onClick={() => onSave({ marks, notify })}>{record ? 'Enregistrer la correction' : 'Valider l\'appel'}</Button>
@@ -112,14 +132,28 @@ function Roll({ session, record, classes, online, onSave, onBack }) {
   );
 }
 
-export default function AttendanceModule() {
+export default function AttendanceModule({ settings }) {
   const online = useOnline();
-  const [records, setRecords] = useState(loadRecords);
+  const { sessions: WEEK, rosters, slots } = useCalls(settings);
+  const rosterOf = (s) => (rosters ? rosters[s.id] ?? [] : ROSTERS[s.cls] ?? []);
+  const [records, setRecords0] = useState(loadRecords);
+  // en ligne : appel fait sur un autre appareil (journal partagé des professeurs)
+  const [doneElsewhere, setDoneElsewhere] = useState(() => (ONLINE ? callsDone(readJournal()) : new Set()));
+  useEffect(() => {
+    if (!ONLINE) return undefined;
+    const re = (e) => { if (!e.key || e.key === 'ent-journal-profs-v1') setDoneElsewhere(callsDone(readJournal())); };
+    window.addEventListener('storage', re); return () => window.removeEventListener('storage', re);
+  }, []);
+  const all = useMemo(() => {
+    const extra = Object.fromEntries(WEEK.filter((s) => doneElsewhere.has(s.id) && !records[s.id]).map((s) => [s.id, { at: '', marks: {}, synced: true, elsewhere: true }]));
+    return { ...extra, ...records };
+  }, [WEEK, records, doneElsewhere]);
+  const setRecords = setRecords0;
   const [open, setOpen] = useState(() => takeIntent('appel')?.session ?? null); // ouvert depuis « Ma journée »
   const [toast, setToast] = useState('');
-  const days = [...new Set(WEEK_SESSIONS.map((s) => s.date))];
-  const [day, setDay] = useState(NOW.date);
-  const classes = useMemo(() => [...new Set(WEEK_SESSIONS.map((s) => s.cls))], []);
+  const days = [...new Set(WEEK.map((s) => s.date))];
+  const [day, setDay] = useState(() => (WEEK.some((s) => s.date === NOW.date) || !WEEK.length ? NOW.date : WEEK[0].date));
+  const classes = useMemo(() => [...new Set(WEEK.map((s) => s.cls))], [WEEK]);
   const [cls, setCls] = useState('');
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch { /* stockage indisponible */ } }, [records]);
   // retour du réseau : les appels gardés sur le téléphone partent
@@ -132,23 +166,30 @@ export default function AttendanceModule() {
     }
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stateOf = (s) => sessionState(s, NOW, records[s.id]);
-  const todo = nextToDo(WEEK_SESSIONS, NOW, records);
-  const forgotten = WEEK_SESSIONS.filter((s) => stateOf(s) === 'OUBLIE');
-  const shown = WEEK_SESSIONS.filter((s) => (cls ? s.cls === cls : s.date === day));
-  const session = WEEK_SESSIONS.find((s) => s.id === open);
+  const stateOf = (s) => sessionState(s, NOW, all[s.id]);
+  const todo = nextToDo(WEEK, NOW, all);
+  const forgotten = WEEK.filter((s) => stateOf(s) === 'OUBLIE');
+  const shown = WEEK.filter((s) => (cls ? s.cls === cls : s.date === day));
+  const session = WEEK.find((s) => s.id === open);
 
   const save = (s, { marks, notify }) => {
-    const t = tally(ROSTERS[s.cls] ?? [], marks);
-    setRecords({ ...records, [s.id]: { at: NOW.time, marks, synced: online, notified: notify } });
-    setToast(`Appel ${records[s.id] ? 'corrigé' : 'enregistré'} — ${s.cls} : ${t.absent.length} absent${t.absent.length > 1 ? 's' : ''}, ${t.late.length} retard${t.late.length > 1 ? 's' : ''}${notify && t.absent.length + t.late.length ? ' · parents prévenus' : ''}${online ? '' : ' · gardé sur le téléphone'}.`);
+    const t = tally(rosterOf(s), marks);
+    if (ONLINE) {
+      // vers la vie scolaire : lignes d'absence et de retard (envoyées au serveur avec les données partagées)
+      saveAttendance(callRows(loadAttendance(), s, marks, me('ENSEIGNANT')));
+      try { window.dispatchEvent(new CustomEvent('ent-attendance')); } catch { /* hors navigateur */ }
+      const n = t.absent.length + t.late.length;
+      logActivity({ who: me('ENSEIGNANT'), role: 'ENSEIGNANT', kind: 'APPEL', ref: s.id, text: `Appel ${records[s.id] ? 'corrigé' : 'fait'} : ${s.cls} · ${s.subject}, ${h(s.start)}–${h(s.end)} — ${n ? `${t.absent.length} absent${t.absent.length > 1 ? 's' : ''}, ${t.late.length} retard${t.late.length > 1 ? 's' : ''}` : 'tous présents'}` });
+    }
+    setRecords({ ...records, [s.id]: { at: NOW.time, marks, synced: online, notified: ONLINE || notify } });
+    setToast(`Appel ${records[s.id] ? 'corrigé' : 'enregistré'} — ${s.cls} : ${t.absent.length} absent${t.absent.length > 1 ? 's' : ''}, ${t.late.length} retard${t.late.length > 1 ? 's' : ''}${(ONLINE || notify) && t.absent.length + t.late.length ? (ONLINE ? ' · parents prévenus au prochain envoi' : ' · parents prévenus') : ''}${online ? '' : ' · gardé sur le téléphone'}.`);
     setOpen(null);
   };
 
   if (session) {
     return (
       <div className="mx-auto max-w-2xl">
-        <Roll key={session.id} session={session} record={records[session.id]} classes={classes} online={online} onSave={(r) => save(session, r)} onBack={() => setOpen(null)} />
+        <Roll key={session.id} session={session} roster={rosterOf(session)} record={all[session.id]?.elsewhere ? { marks: marksOf(loadAttendance(), session.id) } : all[session.id]} classes={classes} online={online} onSave={(r) => save(session, r)} onBack={() => setOpen(null)} />
       </div>
     );
   }
@@ -160,6 +201,7 @@ export default function AttendanceModule() {
         <h1 className="text-2xl font-semibold text-navy-900">Appel</h1>
         <p className="text-sm text-slate-500">Toutes vos séances, toutes classes confondues. Présent par défaut : on ne touche que les absents et les retards.</p>
       </div>
+      {ONLINE && !WEEK.length && <p className="rounded-xl bg-white p-4 text-sm text-slate-600 shadow-soft">{slots ? 'Pas de cours cette semaine (vacances ou jours fériés).' : 'Aucune séance trouvée : l\'emploi du temps des classes n\'a pas encore été envoyé par la Direction, ou vos classes ne sont pas encore sur votre fiche.'}</p>}
       {toast && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{toast}</p>}
 
       {todo && (
@@ -190,7 +232,7 @@ export default function AttendanceModule() {
       {!cls && (
         <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
           {days.map((d) => {
-            const late = WEEK_SESSIONS.some((s) => s.date === d && ['OUBLIE', 'EN_COURS'].includes(stateOf(s)));
+            const late = WEEK.some((s) => s.date === d && ['OUBLIE', 'EN_COURS'].includes(stateOf(s)));
             return (
               <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={day === d}
                 className={`nav-control relative rounded-lg py-2 text-xs font-medium ${day === d ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>
@@ -206,8 +248,8 @@ export default function AttendanceModule() {
         {shown.length === 0 && <li className="rounded-2xl bg-white p-4 text-sm text-slate-500 shadow-soft">Pas de cours ce jour-là.</li>}
         {shown.map((s) => {
           const st = stateOf(s);
-          const r = records[s.id];
-          const t = r && tally(ROSTERS[s.cls] ?? [], r.marks);
+          const r = all[s.id];
+          const t = r && !r.elsewhere && tally(rosterOf(s), r.marks);
           return (
             <li key={s.id}>
               <button type="button" onClick={() => setOpen(s.id)} disabled={st === 'A_VENIR'}

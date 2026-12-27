@@ -1,6 +1,7 @@
 // Portail des élèves en ligne : ce que la Direction publie pour eux (« ecole ») et la fiche de chaque élève
 // (« eleve:<id> »). Rien d'autre n'est lisible par un élève : ni les notes (17 décembre), ni les autres élèves.
-import { fetchDoc } from './docs.js';
+import { fetchDoc, saveDoc } from './docs.js';
+import { featureMode } from '../features.js';
 import { setRemoteImport } from '../importStore.js';
 import { writeStored } from '../persist.js';
 import { setSheetOwner } from '../components/OrientationSheet.jsx';
@@ -47,4 +48,18 @@ export async function loadSchoolForStaff(students = []) {
   writeStored('ent-s-evenements', school.events ?? []);
   try { localStorage.setItem('ent-changements-edt-v1', JSON.stringify(school.changes ?? [])); } catch { /* rien */ }
   return school;
+}
+
+/* Rubriques des professeurs réglées par la Direction (Droits d'accès → Rubriques de l'école) : publiées dans
+ * « ecole », que les professeurs lisent (leurs propres réglages restent ceux de l'appareil). */
+export const TEACHER_FEATURES = ['appel', 'cahier-textes'];
+export const schoolFeatures = (settings) => Object.fromEntries(TEACHER_FEATURES.map((id) => [id, featureMode(settings, id)]));
+export const withSchoolFeatures = (s) => (school?.features ? { ...s, features: { ...(s.features ?? {}), ...school.features } } : s);
+/** Direction : met à jour les rubriques publiées si elles ont changé (rien si l'école n'a pas encore été envoyée). */
+export async function syncSchoolFeatures(settings) {
+  const doc = await fetchDoc('ecole'); if (!doc?.value) return false;
+  const features = schoolFeatures(settings);
+  if (JSON.stringify(doc.value.features ?? {}) === JSON.stringify(features)) return false;
+  saveDoc('ecole', 'ECOLE', null, { ...doc.value, features }, { delay: 0 });
+  return true;
 }

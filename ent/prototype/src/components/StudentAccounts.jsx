@@ -5,7 +5,7 @@ import { fixTimetable } from '../timetableStore.js';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase, FN_COMPTES } from '../online/client.js';
 import { fetchDoc } from '../online/docs.js';
-import { buildSchool } from '../online/school.js';
+import { buildSchool, schoolFeatures } from '../online/school.js';
 import { loadImport, currentStudents } from '../importStore.js';
 import { readStored } from '../persist.js';
 import { SCHOOL_EVENTS, seedParcoursup, seedCouncils } from '../data/events.js';
@@ -57,7 +57,7 @@ export default function StudentAccounts({ settings }) {
     if (!timetable.length && !(await askConfirm('Aucun emploi du temps importé sur cet ordinateur. Envoyer quand même le calendrier seul ?'))) return;
     setBusy(true); setErr(''); setMsg('');
     seedParcoursup(); seedCouncils();
-    const value = { ...buildSchool({ timetable, changes: loadChanges(), calendar: settings?.calendar ?? null, events: readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS] }), subjectOrder: savedBulletinOrder() };
+    const value = { ...buildSchool({ timetable, changes: loadChanges(), calendar: settings?.calendar ?? null, events: readStored('ent-s-evenements') ?? [...SCHOOL_EVENTS] }), subjectOrder: savedBulletinOrder(), features: schoolFeatures(settings) };
     const { error } = await supabase.from('ent_doc').upsert({ key: 'ecole', kind: 'ECOLE', owner: null, value });
     setBusy(false);
     if (error) { setErr(`Envoi impossible : ${error.message}. Avez-vous lancé le script 40_eleves.sql ?`); return; }

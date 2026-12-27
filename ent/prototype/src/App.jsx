@@ -22,6 +22,7 @@ import OnlineParentPortal from './components/OnlineParentPortal.jsx';
 import AbsentAtTests from './components/AbsentAtTests.jsx';
 import AppreciationsReview from './components/AppreciationsReview.jsx';
 import ComingSoon from './components/ComingSoon.jsx';
+import { withSchoolFeatures, syncSchoolFeatures } from './online/school.js';
 
 // Rubriques déjà utilisables en ligne par tout le personnel (les autres : « fonction en cours de création »)
 const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
@@ -327,12 +328,16 @@ function withTamataveOrder(s) {
 
 export default function App() {
   const realData0 = hasRealData();
-  const [settings, setSettingsState] = useState(loadSettings);
+  // professeur en ligne : les rubriques ouvertes par la Direction (appel, cahier de textes) arrivent avec « ecole »
+  const [settings, setSettingsState] = useState(() => (ONLINE && loadMe()?.role === 'ENSEIGNANT' ? withSchoolFeatures(loadSettings()) : loadSettings()));
   setJustifyCalendar(settings); setSaturdayColles(Boolean(settings.discipline?.saturdayColles)); // colles du samedi : réglage de la Direction
   const setSettings = (next) => {
     setSettingsState(next);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* navigation privée */ }
   };
+  // Direction : les rubriques des professeurs (appel, cahier de textes) partent avec « ecole »
+  const featureSig = JSON.stringify(settings.features ?? {});
+  React.useEffect(() => { if (ONLINE && loadMe()?.role === 'DIRECTION') syncSchoolFeatures(settings).catch(() => {}); }, [featureSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // vraies données : le profil est celui de la personne de cet appareil
   const [profile, setProfile] = useState(() => (hasRealData() && loadMe()?.role) || 'DIRECTION'); // en ligne : hasRealData() est vrai
@@ -348,7 +353,9 @@ export default function App() {
   // rubriques qui dépendent des professeurs ou des familles (messages, cahiers de textes, suivi des professeurs)
   // Tana : ni professeurs ni élèves en ligne pour l'instant ; ces rubriques écrivent dans les documents de Tamatave
   const tanaLater = (it) => activeSite() === 'TANA' && TANA_LATER.includes(it.id);
+  // appel : ouvert aux professeurs quand la Direction l'a rendu visible (après la mise à jour 250)
   const notYet = (it) => tanaLater(it) || ONLINE && profile !== 'DIRECTION' && it.id !== PROFILES[profile].home && !ONLINE_READY.includes(it.id)
+    && !(it.id === 'appel' && featureVisible(settings, 'appel', profile))
     && (['BUREAU', 'VIE_SCOLAIRE'].includes(profile) ? STAFF_LATER.includes(it.id) : profile === 'ENSEIGNANT' ? !TEACHER_READY.includes(it.id) : true);
   // rubriques pas encore ouvertes : masquées du menu (plutôt qu'un écran vide « en cours de création »)
   const NAV_SHOWN = NAV.map((g) => ({ ...g, items: g.items.filter((it) => !notYet(it)) })).filter((g) => g.items.length);

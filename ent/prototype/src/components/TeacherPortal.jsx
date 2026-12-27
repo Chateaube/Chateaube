@@ -7,6 +7,8 @@ import { TEACHER } from '../data/people.js';
 import { WEEK_SESSIONS, NOW } from '../data/attendance.js';
 import { sessionState } from '../rules/attendance.js';
 import { loadRecords } from './AttendanceModule.jsx';
+import { callsDone } from '../rules/onlineCall.js';
+import { readStored } from '../persist.js';
 import { setIntent } from '../navIntent.js';
 import QuickEntry from './QuickEntry.jsx';
 import { me } from '../identity.js';
@@ -91,13 +93,14 @@ export default function TeacherPortal({ go, settings, as = null }) {
     [t.councilFrom, `Conseils de classe du ${t.label} : ${t.council}`],
   ]).filter(([d]) => d && d >= todayIso()).sort(([a], [b]) => a.localeCompare(b)).slice(0, 4);
   const wd = new Date(`${todayIso()}T12:00:00`).getDay();
-  const todayOnline = mine ? mine.filter((s) => s.weekday === wd).sort((a, b) => a.start.localeCompare(b.start)).map((s, i) => ({ ...s, id: s.id ?? `t${i}`, date: todayIso() })) : null;
+  const todayOnline = mine ? mine.filter((s) => s.weekday === wd).sort((a, b) => a.start.localeCompare(b.start)).map((s, i) => ({ ...s, id: `${todayIso()}|${s.id ?? `t${i}`}`, date: todayIso() })) : null;
   const news = ONLINE ? (loadAnnouncements().list ?? []).filter((a) => receives(a, { role: 'PROFESSEUR', site: 'TMV', classes: [...new Set((mine ?? []).map((s) => s.cls))] })).slice(0, 5) : null;
-  const records = loadRecords();
+  // appel en ligne : fait sur cet appareil, ou sur un autre (journal partagé des professeurs)
+  const records = ONLINE ? { ...Object.fromEntries([...callsDone(readStored('ent-journal-profs-v1') ?? [])].map((id) => [id, { marks: {} }])), ...loadRecords() } : loadRecords();
   const stateOf = (s) => sessionState(s, NOW, records[s.id]);
   const today = todayOnline ?? WEEK_SESSIONS.filter((s) => s.date === NOW.date);
   const current = today.find((s) => stateOf(s) === 'EN_COURS');
-  const forgotten = WEEK_SESSIONS.filter((s) => stateOf(s) === 'OUBLIE');
+  const forgotten = (todayOnline ?? WEEK_SESSIONS).filter((s) => stateOf(s) === 'OUBLIE');
   const booking = (s) => TEACHER.today.find((x) => x.start === s.start && x.cls === s.cls)?.booking;
   const call = (s) => { setIntent('appel', { session: s.id }); go('appel'); };
   const appel = featureVisible(settings, 'appel', 'ENSEIGNANT'); // appel en ligne : pas encore (papier)
