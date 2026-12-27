@@ -6,7 +6,7 @@ import { startShared, GROUPS_OF } from '../online/shared.js';
 import { preferLocalImport } from '../importStore.js';
 import { loadRemoteCarnet } from '../gradebookStore.js';
 import { flushAll } from '../online/docs.js';
-import { loadStudentContext, loadSchoolForStaff } from '../online/school.js';
+import { loadStudentContext, loadSchoolForStaff, loadParentContext } from '../online/school.js';
 import { startNews } from '../online/schoolNews.js';
 import { startTermNotes } from '../online/autoNotes.js';
 import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
@@ -168,6 +168,9 @@ export default function OnlineGate({ children }) {
     // Si le serveur ne répond pas, on n'ouvre pas (sinon un carnet vide pourrait remplacer le vrai).
     if (acc.profile === 'ELEVE') {
       try { await loadStudentContext(acc.id); } catch (e) { setState({ step: 'failed', message: e?.message, sync: true }); return; }
+    } else if (acc.profile === 'PARENT') {
+      // parent : la fiche de ses enfants (mise à jour 270) ; sans elle, l'accueil reste celui des documents de l'école
+      try { await loadParentContext(acc.id); } catch { /* mise à jour 270 pas encore installée */ }
     } else if (acc.profile === 'ENSEIGNANT' || (acc.profile !== 'DIRECTION' && activeSite() === 'TMV')) {
       // professeur de Tana aussi : la liste des classes et son carnet de Tana (mise à jour 240)
       try {

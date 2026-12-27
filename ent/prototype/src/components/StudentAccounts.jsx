@@ -14,6 +14,7 @@ import { printOnly } from '../print.js';
 import { askConfirm } from './Dialogs.jsx';
 import { loginFor, lastSeen } from '../rules/logins.js';
 import StudentNotesPublish from './StudentNotesPublish.jsx';
+import ParentAccounts from './ParentAccounts.jsx';
 
 // Portail des élèves (Direction, version en ligne) :
 // 1. envoyer aux élèves l'emploi du temps, les changements de cours et le calendrier (vacances, événements) ;
@@ -150,6 +151,7 @@ export default function StudentAccounts({ settings }) {
           )}
         </Card>
       )}
+      {!slips && students.length > 0 && accounts && <ParentAccounts list={list} accountOf={accountOf} call={call} />}
     </div>
   );
 }

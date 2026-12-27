@@ -39,6 +39,24 @@ export async function loadStudentContext(accountId) {
   return { me, school };
 }
 
+/** Compte parent (mise à jour 270) : la fiche de chacun de ses enfants, l'emploi du temps et le calendrier. */
+let kids = [];
+export const currentChildren = () => kids;
+export async function loadParentContext(accountId) {
+  const [link, ecole, vie] = await Promise.all([fetchDoc(`parent:${accountId}`), fetchDoc('ecole'), fetchDoc('ecole-vie').catch(() => null)]);
+  const ids = Array.isArray(link?.value?.children) ? link.value.children : [];
+  const docs = await Promise.all(ids.map((id) => fetchDoc(`eleve:${id}`).catch(() => null)));
+  kids = ids.map((id, i) => (docs[i]?.value ? { id, ...docs[i].value } : null)).filter(Boolean);
+  news = vie?.value ?? null;
+  school = ecole?.value ?? null;
+  setRemoteImport({ students: kids.map((k) => ({ cls: k.cls, lastName: k.lastName, firstName: k.firstName, specialties: k.specialties ?? [] })), timetable: school?.timetable ?? [], importedAt: school?.sentAt ?? 'x' });
+  if (school) {
+    writeStored('ent-s-evenements', school.events ?? []);
+    try { localStorage.setItem('ent-changements-edt-v1', JSON.stringify(school.changes ?? [])); } catch { /* rien */ }
+  }
+  return { kids, school };
+}
+
 /** Personnel (hors Direction) : emploi du temps, changements et événements publiés, pour l'agenda. */
 export async function loadSchoolForStaff(students = []) {
   const ecole = await fetchDoc('ecole').catch(() => null);

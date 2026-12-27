@@ -296,9 +296,9 @@ function NotesByTerm({ live, published, fresh }) {
 }
 
 /** Mes notes : publiées par la Direction (document de l'élève, champ notes). */
-export function StudentNotes({ notes, live = false, fresh = [] }) {
+export function StudentNotes({ notes, live = false, fresh = [], parent = false }) {
   const [open, setOpen] = useState(null);
-  if (!notes?.subjects?.length) return <Box title="Mes notes"><p className="text-sm text-slate-600">Tes notes ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
+  if (!notes?.subjects?.length) return <Box title={parent ? 'Notes' : 'Mes notes'}><p className="text-sm text-slate-600">{parent ? 'Les notes' : 'Tes notes'} ne sont pas encore ouvertes. Elles apparaîtront ici dès que l'école les publiera.</p></Box>;
   return (
     <div className="space-y-2">
       <Box title={`Mes notes — ${notes.term}`}>
@@ -367,14 +367,15 @@ function HomeworkTodo({ items, cls }) {
 }
 
 const Passthrough = ({ children }) => children;
-export default function OnlineStudentPortal({ settings, preview = null }) {
-  const me = preview ?? currentStudent(); const school = currentSchool();
+// parent (OnlineParentPortal) : le portail de son enfant, en lecture seule (ni orientation à remplir, ni demande de certificat)
+export default function OnlineStudentPortal({ settings, preview = null, student = null, parent = null }) {
+  const me = preview ?? student ?? currentStudent(); const school = currentSchool();
   // ordre des matières du bulletin (fiche de l'école, recopié par la Direction), sinon celui des notes publiées
   const order = school?.subjectOrder?.length ? school.subjectOrder : (me?.notes?.order ?? []);
   const live = liveNotesView(me?.notesLive, order);
   const published = me?.notes?.subjects?.length ? { ...me.notes, subjects: inBulletinOrder(me.notes.subjects, order) } : me?.notes;
   const latest = live ?? me?.notes; // notes du trimestre en cours (devoirs validés), sinon celles publiées
-  const Gate = preview ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes à accepter
+  const Gate = preview || parent ? Passthrough : TermsGate; // aperçu (Direction) : pas de chartes ; parent : acceptées sur son accueil
   const [view, setView] = useState('home');
   const news = useNewNotes(me, Boolean(me?.id) && !preview);
   const [badge, setBadge] = useState(news.count);
@@ -385,12 +386,13 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
   );
   const go = (v) => { setView(v); window.scrollTo(0, 0); if (v === 'notes' && badge) { news.markSeen(); setBadge(0); } };
   const first = me.usualName?.trim() || (me.firstName ?? '').split(/\s+/)[0];
-  const isTab = TABS.some(([id]) => id === view);
+  const tabs = parent ? TABS.filter(([id]) => id !== 'orientation') : TABS;
+  const isTab = tabs.some(([id]) => id === view);
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-md flex-col">
       <header className="px-5 pb-1 pt-4">
         <p className="text-xs font-medium text-slate-500">Chateaubriand · {SITE_NAMES[activeSite()]} · {me.cls}</p>
-        <h1 className="font-display text-2xl font-semibold text-navy-900">Bonjour {first}</h1>
+        <h1 className="font-display text-2xl font-semibold text-navy-900">{parent ? `${first} ${me.lastName ?? ''}`.trim() : `Bonjour ${first}`}</h1>
       </header>
       <main className="flex-1 space-y-3 p-4 pb-24">
         <Gate phone viewer="ELEVE" account={me.id}>
@@ -406,26 +408,26 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
             {keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).length > 0 && (
               <Box title="À ne pas manquer">
                 <ul className="space-y-2">{keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).map((k) => (
-                  <li key={k.id}><button type="button" onClick={() => go('orientation')} className={`w-full rounded-xl px-3 py-2 text-left text-sm ${k.ongoing ? 'bg-amber-50 text-amber-900' : 'bg-navy-50 text-navy-900'}`}>{k.text}</button></li>
+                  <li key={k.id}><button type="button" onClick={() => !parent && go('orientation')} className={`w-full rounded-xl px-3 py-2 text-left text-sm ${k.ongoing ? 'bg-amber-50 text-amber-900' : 'bg-navy-50 text-navy-900'}`}>{k.text}</button></li>
                 ))}</ul>
               </Box>
             )}
-            {(
+            {!parent && (
               <button type="button" onClick={() => go('orientation')} className="flex w-full items-center justify-between rounded-2xl bg-amber-50 p-4 text-left shadow-soft">
                 <span><span className="block font-semibold text-amber-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-amber-800">{sheetKind(me.cls) ? 'Ta fiche d\'orientation et le calendrier' : 'Les repères pour ton orientation'}</span></span><span aria-hidden="true">›</span>
               </button>
             )}
             {lifeSummary(me.vie) && (
               <button type="button" onClick={() => go('viesco')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Ma vie scolaire</span><span className="text-sm text-slate-600">{lifeSummary(me.vie)}</span></span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Vie scolaire' : 'Ma vie scolaire'}</span><span className="text-sm text-slate-600">{lifeSummary(me.vie)}</span></span><span aria-hidden="true">›</span>
               </button>
             )}
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
             {latest?.subjects?.length ? (
               <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">Mes notes</span><span className="text-sm text-slate-600">{latest.term}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
+                <span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Notes' : 'Mes notes'}</span><span className="text-sm text-slate-600">{latest.term}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
               </button>
-            ) : <StudentNotes notes={null} />}
+            ) : <StudentNotes notes={null} parent={Boolean(parent)} />}
           </>)}
           {view === 'school' && <SchoolNews me={me} />}
           {view === 'notes' && me.bac && <div className="mb-4"><BacProjection bac={me.bac} /></div>}
@@ -433,7 +435,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
-              {[...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([, , , ready]) => ready).map(([id, label, icon, ready]) => ( // rubriques pas encore prêtes : masquées
+              {[...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([id, , , ready]) => ready && !(parent && id === 'certificat')).map(([id, label0, icon, ready, label = parent ? label0.replace(/^Ma /, '') : label0]) => ( // rubriques pas encore prêtes : masquées
                 <button key={id} type="button" disabled={!ready} onClick={() => go(id)}
                   className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center text-sm font-medium shadow-soft ${ready ? 'bg-white text-slate-900' : 'bg-white/60 text-slate-400'}`}>
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${ready ? 'bg-navy-50 text-navy-700' : 'bg-slate-100 text-slate-400'}`}><Icon name={icon} /></span>
@@ -453,13 +455,13 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
               ))}</ul> : <p className="text-sm text-slate-600">Aucune séance pour l'instant.</p>}
             </Box>
           </>)}
-          {view === 'schooldocs' && <FamilyDocuments audience="ELEVE" />}
+          {view === 'schooldocs' && <FamilyDocuments audience={parent ? 'PARENT' : 'ELEVE'} />}
           {view === 'certificat' && <CertificateRequest me={me} preview={Boolean(preview)} />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
         </Gate>
       </main>
       <nav className={`${preview ? 'sticky w-full' : 'fixed inset-x-0'} bottom-0 z-30 mx-auto flex max-w-md justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]`} aria-label="Portail élève">
-        {TABS.map(([id, label, icon]) => (
+        {tabs.map(([id, label, icon]) => (
           <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? 'page' : undefined}
             className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${view === id ? 'text-navy-700' : 'text-slate-500'}`}><Icon name={icon} />{label}
             {id === 'notes' && badge > 0 && <span className="absolute right-[22%] top-1.5 min-w-[18px] rounded-full bg-red-600 px-1 text-[10px] leading-[18px] text-white" aria-label={`${badge} nouvelle(s) note(s)`}>{badge}</span>}</button>

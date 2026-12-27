@@ -276,7 +276,7 @@ const PROFILES = {
     label: 'Parent',
     title: 'Famille',
     home: 'parent',
-    nav: [{ group: 'Famille', items: [{ id: 'parent', label: 'Portail parents', icon: 'users', screen: (p) => (ONLINE ? <OnlineParentPortal /> : <FamilyPortal {...p} audience="PARENT" />) }] }],
+    nav: [{ group: 'Famille', items: [{ id: 'parent', label: 'Portail parents', icon: 'users', screen: (p) => (ONLINE ? <OnlineParentPortal {...p} /> : <FamilyPortal {...p} audience="PARENT" />) }] }],
   },
   ELEVE: {
     label: 'Élève',

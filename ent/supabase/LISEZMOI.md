@@ -202,3 +202,11 @@ Tana aussi : le professeur de Tana fait l'appel de ses cours de Tana, avec les m
 2. Le jour où l'école passe au cahier en ligne : ENT › Droits d'accès › Rubriques de l'école › **Cahier de textes en ligne** › Visible.
 Chaque professeur écrit ses séances (fait en classe, travail à faire) ; il ne touche pas à celles des collègues.
 L'élève voit le cahier de sa classe seulement (accueil : « Travail à faire »). Pas de pièces jointes en ligne (place sur le serveur).
+
+## Comptes des parents (mise à jour 270)
+1. SQL Editor : coller `270_comptes_parents.sql` › Run (la liste doit finir par 270).
+2. Edge Functions › `comptes` : recopier le nouveau `functions/comptes/index.ts` › Deploy (il accepte maintenant les comptes parents).
+3. ENT › Portail des élèves › carte **3. Comptes des parents** : pour chaque élève (qui a déjà son compte), bouton **＋ Prénom Nom**
+   du responsable (onglet 2 du modèle) › imprimer la fiche d'accès. Frère ou sœur : le même compte est relié aux deux.
+Le parent voit, pour chacun de ses enfants : cours du jour, travail à faire, notes publiées, vie scolaire, agenda,
+règlement. Il n'écrit rien (pas d'orientation à remplir, pas de demande de certificat).

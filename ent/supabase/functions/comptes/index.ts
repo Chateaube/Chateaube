@@ -8,7 +8,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const ROLES = ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE', 'PROFESSEUR', 'ELEVE']; // ELEVE : comptes du portail élève (créés par la Direction)
+const ROLES = ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE', 'PROFESSEUR', 'ELEVE', 'PARENT']; // ELEVE, PARENT : portails élève et parents (créés par la Direction)
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 // code provisoire lisible : sans 0/O, 1/l/I
@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
       const { data: target } = await admin.from('app_user').select('id, auth_uid, user_role(role)').eq('id', body.userId).maybeSingle();
       if (!target) return reply({ error: 'Compte introuvable.' }, 404);
       const roles = (target.user_role ?? []).map((r: { role: string }) => r.role);
-      if (!roles.length || roles.some((r: string) => r !== 'ELEVE')) return reply({ error: 'Seuls les comptes élèves peuvent être supprimés ici.' }, 400);
+      if (!roles.length || roles.some((r: string) => r !== 'ELEVE' && r !== 'PARENT')) return reply({ error: 'Seuls les comptes élèves et parents peuvent être supprimés ici.' }, 400);
       await admin.from('ent_doc').delete().eq('owner', target.id);
       await admin.from('user_role').delete().eq('user_id', target.id);
       const { error } = await admin.from('app_user').delete().eq('id', target.id);
