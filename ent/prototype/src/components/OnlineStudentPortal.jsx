@@ -23,6 +23,8 @@ import { DEFAULT_SETTINGS } from '../data/settings.js';
 import { liveNotesView } from '../online/autoNotes.js';
 import { inBulletinOrder } from '../rules/studentNotes.js';
 import CertificateRequest from './CertificateRequest.jsx';
+import { fetchDoc } from '../online/docs.js';
+import { homeworkKey, homeworkView } from '../online/homework.js';
 
 // Portail des élèves, version en ligne  : emploi du temps du jour,
 // agenda, documents de l'école, orientation (fiche + calendrier Parcoursup). Les autres rubriques sont visibles
@@ -343,6 +345,27 @@ function useNewNotes(me, enabled) {
   return { ...state, markSeen };
 }
 
+/** Cahier de textes de la classe (mise à jour 260), quand la Direction l'a ouvert. */
+function useHomework(me, school, preview) {
+  const enabled = school?.features?.['cahier-textes'] === 'TOUS' && Boolean(me?.cls) && !preview;
+  const [list, setList] = useState(null);
+  React.useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    fetchDoc(homeworkKey(me.cls)).then((d) => live && setList(Array.isArray(d?.value) ? d.value : []), () => live && setList([]));
+    return () => { live = false; };
+  }, [enabled, me?.cls]);
+  return { enabled, ...homeworkView(list ?? [], today()), loaded: list !== null };
+}
+const dueLabel = (iso) => formatDateFr(iso).replace(/ \d{4}$/, '');
+function HomeworkTodo({ items, cls }) {
+  return items.length ? (
+    <ul className="space-y-2">{items.map((e) => (
+      <li key={e.id} className="text-sm"><span className="font-semibold text-navy-900">Pour le {dueLabel(e.due)}</span> · {sl(e.subject, cls)}<p className="text-slate-700">{e.todo}</p></li>
+    ))}</ul>
+  ) : <p className="text-sm text-slate-600">Rien à faire pour l'instant.</p>;
+}
+
 const Passthrough = ({ children }) => children;
 export default function OnlineStudentPortal({ settings, preview = null }) {
   const me = preview ?? currentStudent(); const school = currentSchool();
@@ -355,6 +378,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
   const [view, setView] = useState('home');
   const news = useNewNotes(me, Boolean(me?.id) && !preview);
   const [badge, setBadge] = useState(news.count);
+  const hw = useHomework(me, school, preview);
   const st = { ...(settings ?? DEFAULT_SETTINGS), ...(school?.calendar ? { calendar: school.calendar } : {}) };
   if (!me) return (
     <div className="mx-auto max-w-md p-4"><Box title="Compte pas encore relié à une classe"><p className="text-sm text-slate-700">Ton compte existe, mais ta classe n'est pas encore indiquée. Préviens la Direction.</p></Box></div>
@@ -373,6 +397,12 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {!isTab && <button type="button" onClick={() => go('more')} className="text-sm font-medium text-navy-600">‹ Autres</button>}
           {view === 'home' && (<>
             <Today me={me} settings={st} />
+            {hw.enabled && hw.loaded && (
+              <Box title="Travail à faire">
+                <HomeworkTodo items={hw.todo.slice(0, 4)} cls={me.cls} />
+                <button type="button" onClick={() => go('cahier')} className="mt-3 text-sm font-medium text-navy-600">Tout le cahier de textes ›</button>
+              </Box>
+            )}
             {keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).length > 0 && (
               <Box title="À ne pas manquer">
                 <ul className="space-y-2">{keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).map((k) => (
@@ -403,7 +433,7 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
-              {MORE.filter(([, , , ready]) => ready).map(([id, label, icon, ready]) => ( // rubriques pas encore prêtes : masquées
+              {[...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([, , , ready]) => ready).map(([id, label, icon, ready]) => ( // rubriques pas encore prêtes : masquées
                 <button key={id} type="button" disabled={!ready} onClick={() => go(id)}
                   className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center text-sm font-medium shadow-soft ${ready ? 'bg-white text-slate-900' : 'bg-white/60 text-slate-400'}`}>
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${ready ? 'bg-navy-50 text-navy-700' : 'bg-slate-100 text-slate-400'}`}><Icon name={icon} /></span>
@@ -415,6 +445,14 @@ export default function OnlineStudentPortal({ settings, preview = null }) {
           )}
           {view === 'orientation' && <Orientation me={me} school={school} preview={Boolean(preview)} />}
           {view === 'viesco' && <MyLife life={me.vie} />}
+          {view === 'cahier' && (<>
+            <Box title="Travail à faire"><HomeworkTodo items={hw.todo} cls={me.cls} /></Box>
+            <Box title="Fait en classe">
+              {hw.recent.length ? <ul className="space-y-2">{hw.recent.map((e) => (
+                <li key={e.id} className="text-sm"><span className="font-semibold text-navy-900">{dueLabel(e.date)}</span> · {sl(e.subject, e.cls ?? me.cls)}<p className="text-slate-700">{e.done}</p></li>
+              ))}</ul> : <p className="text-sm text-slate-600">Aucune séance pour l'instant.</p>}
+            </Box>
+          </>)}
           {view === 'schooldocs' && <FamilyDocuments audience="ELEVE" />}
           {view === 'certificat' && <CertificateRequest me={me} preview={Boolean(preview)} />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}

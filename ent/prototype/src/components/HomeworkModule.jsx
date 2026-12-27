@@ -13,6 +13,10 @@ import { usePersistent } from '../persist.js';
 import { today } from '../clock.js';
 import { me } from '../identity.js';
 import { askConfirm } from './Dialogs.jsx';
+import { ONLINE } from '../online/client.js';
+import { myServices } from '../gradebookStore.js';
+import { loadClassHomework, saveClassHomework } from '../online/homework.js';
+import { loadMe } from '../identity.js';
 
 // Cahier de textes de l'enseignant : une entrée par séance (fait en classe + travail à faire).
 const inputCls = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm';
@@ -34,12 +38,34 @@ export function sessionDates(cls, subject, from, days) {
 }
 
 export default function HomeworkModule() {
-  const services = SERVICES.filter((s) => s.mode !== 'APPRECIATION_SEULE');
+  // en ligne : les classes du professeur ; le cahier de chaque classe est sur le serveur (mise à jour 260)
+  const services = (ONLINE ? myServices() : SERVICES).filter((s) => s.mode !== 'APPRECIATION_SEULE');
+  if (!services.length) return <Card title="Cahier de textes"><p className="text-sm text-slate-600">Aucune classe ne vous est attribuée pour l'instant.</p></Card>;
+  return <Homework services={services} />;
+}
+
+function Homework({ services }) {
   const [serviceId, setServiceId] = useState(() => { const i = takeIntent('homework'); return services.find((x) => x.cls === i?.cls && x.subject === i?.subject)?.id ?? services.find((x) => x.cls === i?.cls)?.id ?? services[0].id; });
-  const [entries, setEntries] = usePersistent('ent-s-devoirs', () => [...HOMEWORK]);
+  const [local, setLocal] = usePersistent('ent-s-devoirs', () => [...HOMEWORK]);
+  const [remote, setRemote] = useState({ cls: null, list: [], err: '' });
+  const uid = ONLINE ? loadMe()?.id ?? null : null;
   const blank = { date: TODAY, done: '', todo: '', due: '', files: [] };
   const [draft, setDraft, clearDraft, restored] = useDraft('cahier-de-textes', blank);
-  const service = services.find((s) => s.id === serviceId);
+  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  React.useEffect(() => {
+    if (!ONLINE) return undefined;
+    let live = true;
+    setRemote({ cls: null, list: [], err: '' });
+    loadClassHomework(service.cls).then((list) => live && setRemote({ cls: service.cls, list, err: '' }), (e) => live && setRemote({ cls: service.cls, list: [], err: e.message }));
+    return () => { live = false; };
+  }, [service.cls]);
+  const entries = ONLINE ? remote.list : local;
+  const setEntries = (next) => {
+    if (!ONLINE) { setLocal(next); return; }
+    setRemote((r) => ({ ...r, list: next }));
+    saveClassHomework(service.cls, next);
+  };
+  const mineOnly = (e) => !ONLINE || e.uid === uid; // en ligne : chacun ne corrige que ses séances
   const mine = entries.filter((e) => e.cls === service.cls && e.subject === service.subject).sort((a, b) => b.date.localeCompare(a.date));
   const past = sessionDates(service.cls, service.subject, TODAY, -7).slice(0, 4); // séances récentes, la plus proche d'abord
   const next = draft.date ? sessionDates(service.cls, service.subject, shift(draft.date, 1), 21).slice(0, 3) : []; // « pour le » : prochains cours
@@ -48,7 +74,7 @@ export default function HomeworkModule() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm font-semibold text-navy-500">Visible par les élèves et leurs parents</p>
+        <p className="text-sm font-semibold text-navy-500">{ONLINE ? "Visible par les élèves de la classe" : "Visible par les élèves et leurs parents"}</p>
         <h1 className="text-2xl font-semibold text-navy-900">Cahier de textes</h1>
       </div>
       <div className="grid gap-5 xl:grid-cols-[1fr_380px] xl:items-start">
@@ -60,7 +86,8 @@ export default function HomeworkModule() {
             </select>
           }
         >
-          {mine.length === 0 ? <p className="text-sm text-slate-500">Aucune séance renseignée.</p> : (
+          {ONLINE && remote.err && <p className="mb-2 rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">Lecture impossible pour l'instant ({remote.err}).</p>}
+          {ONLINE && remote.cls !== service.cls && !remote.err ? <p className="text-sm text-slate-500">Chargement…</p> : mine.length === 0 ? <p className="text-sm text-slate-500">Aucune séance renseignée.</p> : (
             <ol className="space-y-3">
               {mine.map((e) => (
                 <li key={e.id} className="rounded-lg border border-slate-200 p-3">
@@ -72,10 +99,11 @@ export default function HomeworkModule() {
                       <Badge tone="amber">Pour le {formatDateFr(e.due).replace(/ \d{4}$/, '')}</Badge> <span className="ml-1">{e.todo}</span>
                     </p>
                   )}
-                  <p className="mt-1.5 flex gap-3 text-xs">
+                  {ONLINE && e.teacher && !mineOnly(e) && <p className="mt-1 text-xs text-slate-500">{e.teacher}</p>}
+                  {mineOnly(e) && <p className="mt-1.5 flex gap-3 text-xs">
                     <button type="button" className="text-navy-600 underline" onClick={() => { setDraft({ ...blank, ...e, todo: e.todo ?? '', due: e.due ?? '', files: e.files ?? [] }); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}>Modifier</button>
                     <button type="button" className="text-red-700 underline" onClick={async () => (await askConfirm('Supprimer cette séance du cahier de textes ?')) && setEntries(entries.filter((x) => x.id !== e.id))}>Supprimer</button>
-                  </p>
+                  </p>}
                 </li>
               ))}
             </ol>
@@ -103,11 +131,11 @@ export default function HomeworkModule() {
             )}
             <div className="flex flex-wrap items-center gap-2">
               {(draft.files ?? []).map((f, i) => <span key={i} className="flex items-center gap-1"><DocumentThumb doc={f} title={f.name ?? 'Pièce jointe'} /><button type="button" aria-label="Retirer la pièce jointe" onClick={() => setDraft({ ...draft, files: draft.files.filter((_, k) => k !== i) })} className="text-xs text-red-700">✕</button></span>)}
-              <DocumentInput label="＋ Pièce jointe (photo, PDF)" onAdd={(doc) => setDraft({ ...draft, files: [...(draft.files ?? []), doc] })} />
+              {!ONLINE && <DocumentInput label="＋ Pièce jointe (photo, PDF)" onAdd={(doc) => setDraft({ ...draft, files: [...(draft.files ?? []), doc] })} />}
             </div>
             {draft.todo.trim() && draft.due && draft.due <= draft.date && <p className="text-xs text-red-700">La date de remise doit suivre la séance.</p>}
             <Button className="w-full" disabled={!ok} onClick={() => {
-              const entry = { cls: service.cls, subject: service.subject, teacher: me('ENSEIGNANT'), ...draft, todo: draft.todo.trim() || null, due: draft.todo.trim() ? draft.due : null };
+              const entry = { cls: service.cls, subject: service.subject, teacher: me('ENSEIGNANT'), ...draft, todo: draft.todo.trim() || null, due: draft.todo.trim() ? draft.due : null, ...(uid ? { uid } : {}) };
               // séance modifiée (même id) ou nouvelle séance
               setEntries(draft.id ? entries.map((x) => (x.id === draft.id ? entry : x)) : [{ ...entry, id: `h${Date.now()}` }, ...entries]);
               clearDraft();

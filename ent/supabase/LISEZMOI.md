@@ -196,3 +196,9 @@ Le professeur fait l'appel de ses cours (emploi du temps des classes envoyé par
 arrivent à la vie scolaire ; les parents sont prévenus au prochain envoi (8 h, 14 h, 17 h). Le professeur ne justifie
 rien et ne touche pas aux lignes des autres. La vie scolaire garde tous ses droits.
 Tana aussi : le professeur de Tana fait l'appel de ses cours de Tana, avec les mêmes règles.
+
+## Cahier de textes en ligne (mise à jour 260)
+1. SQL Editor : coller `260_cahier_de_textes.sql` › Run (la liste doit finir par 260).
+2. Le jour où l'école passe au cahier en ligne : ENT › Droits d'accès › Rubriques de l'école › **Cahier de textes en ligne** › Visible.
+Chaque professeur écrit ses séances (fait en classe, travail à faire) ; il ne touche pas à celles des collègues.
+L'élève voit le cahier de sa classe seulement (accueil : « Travail à faire »). Pas de pièces jointes en ligne (place sur le serveur).

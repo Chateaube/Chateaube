@@ -18,7 +18,7 @@ export const FEATURES = [
   { id: 'appel', label: 'Appel en ligne (professeurs)', where: 'Enseignants', default: 'AUCUN',
     note: 'Masquée = l\'écran Appel affiche « fonction en cours de création ». Pour passer à l\'appel dans l\'ENT : lancer d\'abord la mise à jour 250 (SQL), puis rendre visible. Les professeurs le reçoivent à leur prochaine ouverture.' },
   { id: 'cahier-textes', label: 'Cahier de textes en ligne', where: 'Enseignants, familles', default: 'AUCUN',
-    note: 'Tenu sur papier jusqu\'à la rentrée 2027 : à afficher ce jour-là pour passer au cahier en ligne.' },
+    note: 'Tenu sur papier jusqu\'à la rentrée 2027. Pour passer au cahier en ligne : lancer d\'abord la mise à jour 260 (SQL), puis rendre visible. Professeurs et élèves le reçoivent à leur prochaine ouverture.' },
 ];
 export const MODES = { TOUS: 'Visible', DIRECTION: 'Direction seulement', AUCUN: 'Masquée' };
 

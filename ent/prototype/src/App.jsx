@@ -354,9 +354,9 @@ export default function App() {
   // rubriques qui dépendent des professeurs ou des familles (messages, cahiers de textes, suivi des professeurs)
   // Tana : pas encore d'élèves en ligne (comptes élèves cachés)
   const tanaLater = (it) => activeSite() === 'TANA' && TANA_LATER.includes(it.id);
-  // appel : ouvert aux professeurs quand la Direction l'a rendu visible (après la mise à jour 250)
+  // appel, cahier de textes : ouverts aux professeurs quand la Direction les rend visibles (mises à jour 250, 260)
   const notYet = (it) => tanaLater(it) || ONLINE && profile !== 'DIRECTION' && it.id !== PROFILES[profile].home && !ONLINE_READY.includes(it.id)
-    && !(it.id === 'appel' && featureVisible(settings, 'appel', profile))
+    && !(it.id === 'appel' && featureVisible(settings, 'appel', profile)) && !(it.id === 'homework' && profile === 'ENSEIGNANT' && featureVisible(settings, 'cahier-textes', profile))
     && (['BUREAU', 'VIE_SCOLAIRE'].includes(profile) ? STAFF_LATER.includes(it.id) : profile === 'ENSEIGNANT' ? !TEACHER_READY.includes(it.id) : true);
   // rubriques pas encore ouvertes : masquées du menu (plutôt qu'un écran vide « en cours de création »)
   const NAV_SHOWN = NAV.map((g) => ({ ...g, items: g.items.filter((it) => !notYet(it)) })).filter((g) => g.items.length);

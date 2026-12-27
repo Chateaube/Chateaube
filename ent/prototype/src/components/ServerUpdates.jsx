@@ -21,6 +21,7 @@ const UPDATES = [
   ['230', '230_journal_mails.sql', 'journal des e-mails aux parents (relances, absences) : évite les doublons'],
   ['240', '240_profs_tana.sql', 'professeurs de Tana : leurs classes et leur carnet de notes de Tana seulement'],
   ['250', '250_appel_professeurs.sql', 'appel en ligne des professeurs : leurs absences et retards, sans justifier'],
+  ['260', '260_cahier_de_textes.sql', 'cahier de textes en ligne : chaque professeur ses séances, chaque élève celui de sa classe'],
 ];
 const missing = (e) => e && /PGRST202|Could not find the function|does not exist|404/i.test(`${e.code} ${e.message}`);
 // avant la mise à jour 15 : quelques fonctions témoins
