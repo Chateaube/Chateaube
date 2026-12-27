@@ -6,6 +6,7 @@ import { fetchDoc } from '../online/docs.js';
 import { setCurrentRoster, servicesFor } from '../online/roster.js';
 import { loadRemoteCarnet } from '../gradebookStore.js';
 import { loadMe } from '../identity.js';
+import { activeSite } from '../site.js';
 
 // « Mes notes » pour un compte Direction qui enseigne aussi (ex. Arts plastiques) : le même carnet que les
 // professeurs, avec les classes envoyées par la Direction. Le fichier importé de cet ordinateur n'est pas touché.
@@ -29,7 +30,7 @@ export default function MyGrades({ settings, go }) {
       <h1 className="text-2xl font-semibold text-navy-900">Mes notes</h1>
       <Card>
         {state.step === 'loading' && <p className="text-sm text-slate-600">Chargement de vos classes…</p>}
-        {state.step === 'none' && <p className="text-sm text-slate-700">Aucune classe ne vous est attribuée. Si vous enseignez, ajoutez vos matières et classes sur votre fiche (Gestion des agents) ou dans l'onglet 3 de l'import, puis « Envoyer les classes » dans Notes reçues.</p>}
+        {state.step === 'none' && <p className="text-sm text-slate-700">{activeSite() === 'TANA' ? 'Aucune classe ne vous est attribuée à Tana : les classes de Tana viennent des fiches de notes importées.' : <>Aucune classe ne vous est attribuée. Si vous enseignez, ajoutez vos matières et classes sur votre fiche (Gestion des agents) ou dans l'onglet 3 de l'import, puis « Envoyer les classes » dans Notes reçues.</>}</p>}
         {state.step === 'error' && <><p className="text-sm text-red-800">Vos classes n'ont pas pu être chargées ({state.message}).</p><Button className="mt-3" onClick={load}>Réessayer</Button></>}
       </Card>
     </div>

@@ -28,8 +28,9 @@ import { withSchoolFeatures, syncSchoolFeatures } from './online/school.js';
 const STAFF_LATER = ['messages', 'oversight-grades', 'oversight-homework'];
 // professeurs : rubriques ouvertes en ligne en plus du carnet (données partagées : online/shared.js, groupes classe / ecole)
 const TEACHER_READY = ['class-timetable', 'teacher-guide', 'discipline', 'student-file', 'mock-exams', 'grade-sheets', 'school-life'];
-// rubriques de Tamatave seulement (professeurs, élèves et bulletins en ligne), cachées quand on travaille sur Tana
-const TANA_LATER = ['my-grades', 'cpe-appreciations', 'grade-sheets', 'eleves-portail', 'absents-devoirs', 'students'];
+// rubriques de Tamatave seulement, cachées quand on travaille sur Tana : comptes élèves (pas encore d'élèves en ligne à
+// Tana) et mobilité Tamatave → Tana. Notes, grilles, absents aux évaluations, appréciations : documents de Tana.
+const TANA_LATER = ['eleves-portail', 'students'];
 const ONLINE_READY = ['grades', 'absents-devoirs', 'agenda']; // carnet de notes en ligne (le reste suit à la bascule de décembre)
 const COMING_TEXT = {
   grades: 'La saisie des notes en ligne ouvre très prochainement. En attendant, gardez vos notes comme d\'habitude : vous les recopierez ici évaluation par évaluation.',
@@ -351,7 +352,7 @@ export default function App() {
   // affichent « Fonction en cours de création » (leurs données ne sont pas encore partagées en ligne).
   // secrétariat et vie scolaire : leurs données sont partagées en ligne (online/shared.js) ; restent à venir les
   // rubriques qui dépendent des professeurs ou des familles (messages, cahiers de textes, suivi des professeurs)
-  // Tana : ni professeurs ni élèves en ligne pour l'instant ; ces rubriques écrivent dans les documents de Tamatave
+  // Tana : pas encore d'élèves en ligne (comptes élèves cachés)
   const tanaLater = (it) => activeSite() === 'TANA' && TANA_LATER.includes(it.id);
   // appel : ouvert aux professeurs quand la Direction l'a rendu visible (après la mise à jour 250)
   const notYet = (it) => tanaLater(it) || ONLINE && profile !== 'DIRECTION' && it.id !== PROFILES[profile].home && !ONLINE_READY.includes(it.id)
