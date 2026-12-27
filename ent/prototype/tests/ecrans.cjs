@@ -5,7 +5,7 @@
 // « 13 octobre »…) qui apparaîtrait sur le vrai site. Code de sortie 1 s'il y a un problème.
 // Aucune donnée réelle : les élèves ci-dessous sont inventés.
 const { chromium } = require('playwright');
-const SB = 'https://kznhazemmybzjlwbqfrc.supabase.co'; const server = new Map(); let clock = 0;
+const SB = 'https://kznhazemmybzjlwbqfrc.supabase.co'; const server = new Map(); let clock = 0; const leaks = [];
 server.set('partage:gestion:ent-s-depenses', { key: 'partage:gestion:ent-s-depenses', kind: 'PARTAGE', value: [{ id: 'tmv1', label: 'DEPENSE TAMATAVE', amount: 1000, date: '2026-11-10', status: 'PAYE', category: 'Autre' }], at: 't0' });
 server.set('demande:e1:1', { key: 'demande:e1:1', kind: 'DEMANDE', value: { type: 'CERTIFICAT', status: 'NOUVELLE', createdAt: '2026-12-15T08:00:00Z', lastName: 'ESSAI', firstName: 'Camille', cls: '1re Générale', delivery: 'EMAIL', email: 'essai@exemple.com', reason: '' }, at: 't0' });
 async function ctxFor(b, who) {
@@ -24,6 +24,7 @@ async function ctxFor(b, who) {
     const vis = (d) => d.kind !== 'PARTAGE' || (d.key.startsWith('partage:TANA:') ? sites.includes('TANA') : sites.includes('TMV'));
     if (p === '/rest/v1/ent_doc' && r.method() === 'GET') {
       const k = u.searchParams.get('key'); const kind = u.searchParams.get('kind');
+      if (!sites.includes('TMV') && (k === 'eq.roster' || kind === 'eq.ROSTER' || kind === 'eq.CARNET')) leaks.push(`${who.name} a demandé ${k ?? kind} (Tamatave)`);
       if (kind) return json([...server.values()].filter((d) => `eq.${d.kind}` === kind && vis(d)).map((d) => ({ ...d, owner: null, updated_at: d.at ?? 'x' })));
       const d = server.get(k?.slice(3)); if (d && vis(d)) return json(obj ? { value: d.value, updated_at: 'x' } : [{ value: d.value, updated_at: 'x' }]);
       return obj ? route.fulfill({ status: 406, body: '{}' }) : json([]);
@@ -64,6 +65,7 @@ const IMP = { importedAt: '2026-11-01T00:00:00Z',
 server.set('partage:equipe:ent-import-v1', { key: 'partage:equipe:ent-import-v1', kind: 'PARTAGE', value: (({ payments, ...r }) => r)(IMP), at: 't1' });
 server.set('partage:gestion:ent-import-v1#paiements', { key: 'partage:gestion:ent-import-v1#paiements', kind: 'PARTAGE', value: IMP.payments, at: 't1' });
 server.set('roster', { key: 'roster', kind: 'ROSTER', value: { students: IMP.students.map(({ cls, lastName, firstName, specialties }) => ({ cls, lastName, firstName, specialties: specialties ?? [] })), services: { p1: [{ subject: 'Mathématiques', classes: ['6e', '3e'] }] }, names: { p1: 'Prof TEST' }, firsts: { p1: 'M. Test' }, sentAt: '2026-11-10' } });
+server.set('partage:TANA:doc:roster', { key: 'partage:TANA:doc:roster', kind: 'PARTAGE', value: { students: [{ cls: '2de', lastName: 'ESSAI', firstName: 'Tana Test', specialties: [] }], services: { p2: [{ subject: 'Mathématiques', classes: ['2de'] }] }, names: { p2: 'M. ProfTana' }, firsts: {}, owners: {}, writers: {} } });
 server.set('ecole', { key: 'ecole', kind: 'ECOLE', value: { timetable: IMP.timetable, changes: [], calendar: null, events: [], sentAt: '2026-11-10' } });
 const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /\[object Object\]/, /Ranaivo|RAKOTOARISOA Aina|Mme Hanta|Mme Soa|RAZAFY Kanto|RASOA Lova|M\. Be\b/, /Prototype|données fictives|exemples fictifs/i, /en cours de création/];
 (async () => {
@@ -73,6 +75,7 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     { id: 'b1', name: 'Christophe', role: 'BUREAU', title: '', sites: ['TMV'] },
     { id: 'c1', name: 'Cpe', role: 'VIE_SCOLAIRE', title: '', sites: ['TMV'] },
     { id: 'p1', name: 'Prof', role: 'PROFESSEUR', title: '', sites: ['TMV'] },
+    { id: 'p2', name: 'ProfTana', role: 'PROFESSEUR', title: '', sites: ['TANA'] }, // professeur de Tana : rien de Tamatave
   ];
   for (const w of who) {
     const ctx = await ctxFor(b, w); const m = await ctx.newPage(); const errs = [];
@@ -104,6 +107,7 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     report.push(`— ${w.role} : ${labels.length} rubriques parcourues`);
     await ctx.close();
   }
+  leaks.forEach((l) => report.push(`FUITE : ${l}`));
   console.log(report.join('\n')); await b.close();
   const problems = report.filter((l) => !l.startsWith('— '));
   console.log(problems.length ? `\n${problems.length} problème(s) : à corriger avant de publier.` : '\nAucun problème : tous les écrans s\'ouvrent, sans exemple fictif.');

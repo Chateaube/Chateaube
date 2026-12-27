@@ -168,7 +168,8 @@ export default function OnlineGate({ children }) {
     // Si le serveur ne répond pas, on n'ouvre pas (sinon un carnet vide pourrait remplacer le vrai).
     if (acc.profile === 'ELEVE') {
       try { await loadStudentContext(acc.id); } catch (e) { setState({ step: 'failed', message: e?.message, sync: true }); return; }
-    } else if (acc.profile !== 'DIRECTION' && activeSite() === 'TMV') {
+    } else if (acc.profile === 'ENSEIGNANT' || (acc.profile !== 'DIRECTION' && activeSite() === 'TMV')) {
+      // professeur de Tana aussi : la liste des classes et son carnet de Tana (mise à jour 240)
       try {
         const roster = await loadRoster();
         await loadSchoolForStaff(roster?.students ?? []); // agenda : emploi du temps et événements publiés

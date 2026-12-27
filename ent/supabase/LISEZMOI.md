@@ -181,3 +181,10 @@ Installer `230_journal_mails.sql` (SQL Editor › Run) : il note chaque envoi po
 - **Absences et retards** : envoyés tout seuls (3 derniers jours, une fois par absence) aux parents dont l'e-mail est dans la fiche élève.
 - **Relances** : Finances › Relances › bouton **Envoyer par e-mail** (une famille) ou pour toutes les familles. Une seule relance par famille et par jour.
 L'ENT n'envoie ni SMS ni WhatsApp.
+
+## Professeurs de Tana dans l'ENT (mise à jour 240)
+1. SQL Editor : coller `240_profs_tana.sql` › Run (la liste doit finir par 240).
+2. ENT, site Tana › Comptes › « ＋ Nouvel agent à Tana », fonction **Professeur** : imprimer la fiche d'accès.
+3. Même écran › carte « Professeurs de Tana : relier le compte aux notes » : choisir le compte de chaque professeur › **Relier**.
+   Ses notes du 1er trimestre (reprises des fiches) passent sur son compte ; rien n'est effacé.
+Le professeur de Tana ne voit que ses classes de Tana et son carnet. Il ne voit rien de Tamatave.

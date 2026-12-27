@@ -11,6 +11,59 @@ import { schoolYearOf } from '../rules/documents.js';
 import { lastSeen, loginFor, accessMessage, accessGmail, welcomeFor, welcomeGroup, SCHOOL_MAIL } from '../rules/logins.js';
 import { today } from '../clock.js';
 import { activeSite } from '../site.js';
+import { fetchDoc, docRow } from '../online/docs.js';
+import { carnetKey } from '../gradebookStore.js';
+import { relinkRoster, mergeCarnets, unlinkedTeachers } from '../rules/tanaLink.js';
+
+/**
+ * Tana : professeurs dont les notes viennent des fiches (sans compte) → reliés à leur compte, pour qu'ils
+ * retrouvent leurs classes et leurs notes en se connectant. Le carnet est copié, rien n'est effacé.
+ */
+function TanaTeacherLinks({ accounts, fiches, setFiches }) {
+  const [roster, setRoster] = useState(undefined); const [pick, setPick] = useState({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => fetchDoc('roster').then((d) => setRoster(d?.value ?? null), (e) => setMsg(`Liste des classes de Tana illisible (${e.message}).`));
+  useEffect(() => { load(); }, []);
+  const linked = new Set(Object.values(roster?.links ?? {}));
+  const free = accounts.filter((u) => u.is_active && (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') && !linked.has(u.id) && !roster?.services?.[u.id]);
+  const todo = unlinkedTeachers(roster);
+  if (roster === undefined || (!todo.length && !free.length)) return null;
+  const link = async (t) => {
+    const u = accounts.find((x) => x.id === pick[t.id]); if (!u) return;
+    if (!(await askConfirm(`Relier « ${t.name} » (${t.subjects.join(', ')} · ${t.classes.join(', ')}) au compte de ${u.first_name} ${u.last_name} ? Ses notes de Tana passent sur ce compte.`))) return;
+    setBusy(true); setMsg('');
+    try {
+      const [r, from, to] = await Promise.all([fetchDoc('roster'), fetchDoc(carnetKey(t.id)), fetchDoc(carnetKey(u.id))]);
+      const carnet = mergeCarnets(from?.value ?? {}, to?.value ?? {});
+      if (!carnet) throw new Error('ce compte a déjà des notes dans les mêmes classes et matières : rien n\'a été changé, prévenez-moi');
+      let { error } = await supabase.from('ent_doc').upsert(docRow(carnetKey(u.id), 'CARNET', u.id, carnet));
+      if (error) throw new Error(error.message);
+      ({ error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, { ...relinkRoster(r?.value ?? roster, t.id, u.id), sentAt: new Date().toISOString() })));
+      if (error) throw new Error(error.message);
+      if (fiches[t.id]) { const { [t.id]: old, ...rest } = fiches; setFiches({ ...rest, [u.id]: { ...old, ...(fiches[u.id] ?? {}) } }); }
+      setMsg(`${t.name} est relié(e) au compte de ${u.first_name} ${u.last_name} : à la connexion, ses classes et ses notes sont là.`);
+      await load();
+    } catch (e) { setMsg(`Pas relié : ${e.message}.`); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Professeurs de Tana : relier le compte aux notes" subtitle="Les notes du 1er trimestre viennent des fiches. Choisissez le compte de chaque professeur : il retrouve ses classes et ses notes.">
+      {msg && <p className="mb-2 rounded-md bg-navy-50 p-2 text-sm text-navy-900">{msg}</p>}
+      {!todo.length ? <p className="text-sm text-slate-600">Tous les professeurs des fiches sont reliés à un compte.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">{todo.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1 basis-56"><span className="font-medium text-slate-900">{t.name}</span><span className="block text-xs text-slate-600">{t.subjects.join(', ')} · {t.classes.join(', ')}</span></span>
+            <select value={pick[t.id] ?? ''} onChange={(e) => setPick({ ...pick, [t.id]: e.target.value })} aria-label={`Compte de ${t.name}`} className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+              <option value="">Compte…</option>
+              {free.map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
+            </select>
+            <Button className="!py-1 text-xs" disabled={busy || !pick[t.id]} onClick={() => link(t)}>Relier</Button>
+          </li>
+        ))}</ul>
+      )}
+      {todo.length > 0 && !free.length && <p className="mt-2 text-xs text-slate-600">Créez d'abord le compte du professeur (＋ Nouvel agent à Tana, fonction « Professeur »).</p>}
+    </Card>
+  );
+}
 
 const fr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -20,8 +73,8 @@ const fr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const ROLES = [['PROFESSEUR', 'Professeur'], ['VIE_SCOLAIRE', 'CPE / vie scolaire'], ['BUREAU', 'Secrétariat / économat'], ['DIRECTION', 'Direction']];
 const LABEL = Object.fromEntries(ROLES);
 // Tana : deux fonctions seulement (la Direction est la même pour les deux sites)
-const TANA_ROLES = [['BUREAU', 'Économe (caisse, dépenses, salaires, inscriptions)'], ['VIE_SCOLAIRE', 'BVS (bureau de la vie scolaire)']];
-const TANA_TITLE = { BUREAU: 'Économe', VIE_SCOLAIRE: 'BVS' };
+const TANA_ROLES = [['PROFESSEUR', 'Professeur (ses classes et ses notes de Tana)'], ['BUREAU', 'Économe (caisse, dépenses, salaires, inscriptions)'], ['VIE_SCOLAIRE', 'BVS (bureau de la vie scolaire)']];
+const TANA_TITLE = { PROFESSEUR: 'Professeur', BUREAU: 'Économe', VIE_SCOLAIRE: 'BVS' };
 const field = 'mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm';
 const call = async (body) => {
   const { data, error } = await supabase.functions.invoke(FN_COMPTES, { body });
@@ -185,6 +238,7 @@ export default function AccountsModule({ embedded = false, settings }) {
           <Button variant="ghost" onClick={() => setBulk(false)}>Fermer la création groupée</Button>
         </>
       )}
+      {tana && list && <TanaTeacherLinks accounts={(list ?? []).filter(onSite)} fiches={fiches} setFiches={setFiches} />}
       <Card title={`Agents (${list ? shownList.length : '…'})`}
         action={list && <div role="group" aria-label="Filtrer" className="flex flex-wrap gap-1">{Object.entries(WHO).map(([k, [l, f]]) => (
           <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)} className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${who === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} ({list.filter(f).length})</button>

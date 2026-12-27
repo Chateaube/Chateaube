@@ -60,7 +60,9 @@ export function buildTanaNotes({ fiches = [], students = [], roster = null, carn
     fiche.errors.forEach((e) => report.errors.push(`${label} : ${e}`));
     const code = specialtyOf(info.subject, info.cls);
     if (code) keyed.forEach((st) => { const k = `${st.cls}|${nameOf(st)}`; spe.set(k, [...new Set([...(spe.get(k) ?? []), code])]); });
-    const tid = tanaTeacherId(info.teacher || `${info.cls} ${info.subject}`);
+    // professeur déjà relié à son compte (rules/tanaLink.js) : ses nouvelles fiches vont sur son compte
+    const tid0 = tanaTeacherId(info.teacher || `${info.cls} ${info.subject}`);
+    const tid = roster?.links?.[tid0] ?? tid0;
     if (!names[tid]) names[tid] = info.teacher || '';
     const list = (services[tid] ??= []);
     const svc = list.find((s) => s.subject === info.subject);
@@ -98,7 +100,7 @@ export function buildTanaNotes({ fiches = [], students = [], roster = null, carn
   const seen = new Set(nextStudents.map((s) => `${s.cls}|${nameOf(s)}`));
   prevStudents.forEach((s, k) => { if (!seen.has(k)) nextStudents.push(s); });
   return {
-    roster: { ...(roster ?? {}), students: nextStudents, services, names, firsts: roster?.firsts ?? {}, owners: roster?.owners ?? {}, writers: roster?.writers ?? {}, sentAt: new Date().toISOString() },
+    roster: { ...(roster ?? {}), students: nextStudents, services, names, firsts: roster?.firsts ?? {}, owners: roster?.owners ?? {}, writers: roster?.writers ?? {}, ...(roster?.links ? { links: roster.links } : {}), sentAt: new Date().toISOString() },
     carnets: out, corrections: fixes, report,
   };
 }
