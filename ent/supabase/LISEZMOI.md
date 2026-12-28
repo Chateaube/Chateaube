@@ -178,7 +178,8 @@ Ensuite : Documents à signer › certificat signé « par e-mail » › **Envoy
 
 ## Copie de chaque e-mail pour la Direction
 Chaque e-mail envoyé (certificats, relances, absences) part aussi en copie cachée à l'adresse `MAIL_REPLY_TO`.
-Pour une autre adresse : ajouter le secret `MAIL_COPY`. Activation : recoller `functions/comptes/index.ts` › Deploy.
+Chaque e-mail finit par « message automatique, merci de ne pas y répondre » et les coordonnées du site (Tamatave ou Tana).
+Pour une autre adresse de copie : ajouter le secret `MAIL_COPY`. Activation : recoller `functions/comptes/index.ts` › Deploy.
 Une copie compte comme un e-mail de plus dans les 300 par jour de Brevo.
 
 ## E-mails aux parents : relances et absences / retards (même réglage Brevo)

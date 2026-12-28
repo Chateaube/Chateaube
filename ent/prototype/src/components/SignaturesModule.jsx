@@ -16,6 +16,7 @@ import { CASH_ACCOUNTS, duesStatus } from './CollectPayment.jsx';
 import { lateTuition, mustRefuse, refusalText } from '../rules/certFees.js';
 import { formatAr } from '../rules/finance.js';
 import { today } from '../clock.js';
+import { activeSite } from '../site.js';
 
 // frais de scolarité en retard de l'élève du document (même nom et même classe dans la caisse)
 const foldName = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -228,7 +229,7 @@ export default function SignaturesModule({ role, account, settings }) {
     setSending(r.id); setError('');
     try {
       const pdf = await certificatePdf({ profile: r.profile, signatory: signatoryOf(r.signatory), date: r.signedAt.slice(0, 10), code: r.code, signatureUrl: r.signatureUrl, stampUrl: data.stamp, bothUrl: r.bothUrl });
-      const { data: res, error: e } = await supabase.functions.invoke(FN_COMPTES, { body: { action: 'certificat', to: r.email, student: `${r.profile.lastName} ${r.profile.firstName}`, code: r.code, pdf: toBase64(pdf) } });
+      const { data: res, error: e } = await supabase.functions.invoke(FN_COMPTES, { body: { action: 'certificat', site: activeSite(), to: r.email, student: `${r.profile.lastName} ${r.profile.firstName}`, code: r.code, pdf: toBase64(pdf) } });
       let msg = res?.error; if (e && !msg) { try { msg = (await e.context?.json())?.error; } catch { /* rien */ } }
       if (e || res?.error) { setError(msg ?? 'Envoi impossible pour l\'instant.'); return; }
       updateSignatureRequest(r.id, { mailedAt: new Date().toISOString() }); refresh();

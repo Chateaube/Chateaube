@@ -36,15 +36,25 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return reply({ error: 'Connexion requise.' }, 401);
     const { data: me } = await admin.from('app_user').select('id, user_role(role)').eq('auth_uid', user.id).eq('is_active', true).maybeSingle();
-    // Copie cachée (Cci) de chaque e-mail pour la Direction : secret MAIL_COPY, sinon l'adresse de réponse.
-    const copyTo = (Deno.env.get('MAIL_COPY') || Deno.env.get('MAIL_REPLY_TO') || '').trim().toLowerCase();
+    // Coordonnées publiques du site concerné (les mêmes que siteBrand.js), au bas de chaque e-mail.
+    const SCHOOL = {
+      TMV: { address: '27 Rue Nationale, 501 Tamatave', phone: '+261 34 51 227 78', mail: 'chateaubetamatave@gmail.com' },
+      TANA: { address: 'Lot II R 5 Betongolo, 101 Tananarive', phone: '+261 34 16 982 87', mail: 'chateaube@yahoo.fr' },
+    };
+    const school = body.site === 'TANA' ? SCHOOL.TANA : SCHOOL.TMV;
+    const footer = (service: string) => `<hr style="border:0;border-top:1px solid #ddd"><p style="color:#666;font-size:12px"><strong>Ceci est un message automatique, merci de ne pas y répondre.</strong><br>`
+      + `Pour toute question, contactez ${service} comme d'habitude :<br>– au bureau : ${school.address}<br>– par téléphone : ${school.phone}<br>– par e-mail : <a href="mailto:${school.mail}">${school.mail}</a></p>`;
+    // si une famille répond quand même, son message arrive à l'école du bon site
+    const replyTo = body.site === 'TANA' ? SCHOOL.TANA.mail : (Deno.env.get('MAIL_REPLY_TO') || SCHOOL.TMV.mail);
+    // Copie cachée (Cci) de chaque e-mail pour la Direction : secret MAIL_COPY, sinon l'adresse de réponse, sinon celle de Tamatave.
+    const copyTo = (Deno.env.get('MAIL_COPY') || Deno.env.get('MAIL_REPLY_TO') || SCHOOL.TMV.mail).trim().toLowerCase();
     const bcc = (to: string[]) => (copyTo && !to.includes(copyTo) ? { bcc: [{ email: copyTo }] } : {});
     // Certificat de scolarité signé, envoyé par e-mail (Direction et secrétariat) avec Brevo. La clé Brevo et
     // l'adresse d'envoi sont dans les secrets de Supabase (BREVO_API_KEY, MAIL_FROM, MAIL_REPLY_TO), jamais
     // dans l'application. Seul un PDF part, avec un texte fixe : rien d'autre ne peut être envoyé par ici.
     if (body.action === 'certificat') {
       if (!me?.user_role?.some((r: { role: string }) => r.role === 'DIRECTION' || r.role === 'BUREAU')) return reply({ error: 'Réservé à la Direction et au secrétariat.' }, 403);
-      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM'); const replyTo = Deno.env.get('MAIL_REPLY_TO');
+      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM');
       if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
       const to = String(body.to ?? '').trim().toLowerCase();
       if (!/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(to) || to.length > 120) return reply({ error: 'Adresse e-mail invalide.' }, 400);
@@ -55,10 +65,10 @@ Deno.serve(async (req) => {
       const file = `certificat-scolarite-${fold(student) || 'eleve'}.pdf`;
       const html = `<p>Bonjour,</p><p>Veuillez trouver ci-joint le certificat de scolarité de <strong>${student}</strong>, signé numériquement par la Direction.</p>`
         + (code ? `<p>Code de vérification : <strong>${code}</strong> (l'établissement peut confirmer l'authenticité du document avec ce code).</p>` : '')
-        + `<p>${replyTo ? 'Pour toute question, répondez simplement à ce message.' : 'Pour toute question, contactez le secrétariat.'}</p><p>Lycée Chateaubriand</p>`;
+        + `<p>Cordialement,</p><p>La Direction — Lycée Chateaubriand</p>${footer('le secrétariat')}`;
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST', headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: [{ email: to }], ...bcc([to]), ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: [{ email: to }], ...bcc([to]), replyTo: { email: replyTo },
           subject: `Certificat de scolarité — ${student}`, htmlContent: html, attachment: [{ content: pdf, name: file }] }),
       });
       if (!r.ok) return reply({ error: r.status === 401 ? 'Clé Brevo refusée : vérifiez BREVO_API_KEY.' : 'Brevo n\'a pas accepté l\'envoi (adresse d\'envoi ou domaine pas encore validés ?).' }, 502);
@@ -71,7 +81,7 @@ Deno.serve(async (req) => {
       const roles = (me?.user_role ?? []).map((r: { role: string }) => r.role);
       const allowed = body.action === 'relance' ? ['DIRECTION', 'BUREAU'] : ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'];
       if (!roles.some((r: string) => allowed.includes(r))) return reply({ error: 'Non autorisé.' }, 403);
-      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM'); const replyTo = Deno.env.get('MAIL_REPLY_TO');
+      const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM');
       if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
       const to = [...new Set<string>((Array.isArray(body.to) ? body.to : []).map((x: unknown) => String(x ?? '').trim().toLowerCase()))]
         .filter((x) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(x) && x.length <= 120).slice(0, 2);
@@ -120,10 +130,10 @@ Deno.serve(async (req) => {
         logged = keys;
       }
       const html = paras.map((p) => (p.startsWith('<ul>') ? p : `<p>${p}</p>`)).join('')
-        + `<p style="color:#666;font-size:12px">${replyTo ? 'Vous pouvez répondre à ce message.' : 'Message envoyé automatiquement : pour toute question, contactez l\'établissement.'}</p>`;
+        + footer(body.action === 'relance' ? 'le secrétariat' : 'la vie scolaire');
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST', headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: to.map((email) => ({ email })), ...bcc(to), ...(replyTo ? { replyTo: { email: replyTo } } : {}), subject, htmlContent: html }),
+        body: JSON.stringify({ sender: { email: from, name: 'Lycée Chateaubriand' }, to: to.map((email) => ({ email })), ...bcc(to), replyTo: { email: replyTo }, subject, htmlContent: html }),
       });
       if (!r.ok) {
         // envoi refusé : on libère le journal pour pouvoir réessayer

@@ -3,11 +3,12 @@ import { supabase, ONLINE, FN_COMPTES } from './client.js';
 import { loadProfiles } from '../profilesStore.js';
 import { guardianEmails, absencesByStudent } from '../rules/parentMail.js';
 import { today } from '../clock.js';
+import { activeSite } from '../site.js';
 
 /** Appelle la fonction ; renvoie {} ou { error } (message lisible). */
 export async function sendParentMail(body) {
   if (!ONLINE) return { error: 'Démonstration : rien n\'est envoyé.' };
-  const { data, error } = await supabase.functions.invoke(FN_COMPTES, { body });
+  const { data, error } = await supabase.functions.invoke(FN_COMPTES, { body: { ...body, site: activeSite() } });
   let msg = data?.error;
   if (error && !msg) { try { msg = (await error.context?.json())?.error; } catch { /* rien */ } }
   return error || data?.error ? { error: msg ?? 'Envoi impossible pour l\'instant.' } : { already: Boolean(data?.already) };
