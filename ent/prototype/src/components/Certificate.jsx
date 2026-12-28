@@ -44,10 +44,10 @@ export function certificateText({ profile: p, signatory = signatoriesHere()[0], 
   };
 }
 
-export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0], signatureUrl, stampUrl, code, date = TODAY }) {
+export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0], signatureUrl, stampUrl, bothUrl, code, date = TODAY }) {
   const t = certificateText({ profile: p, signatory, date, code });
   return (
-    <div className="certificate grid h-[148mm] w-full max-w-[210mm] grid-cols-[34%_1fr] gap-6 bg-white px-[10mm] py-[8mm] text-[11.5px] leading-snug text-black"
+    <div className="certificate relative grid h-[148mm] w-full max-w-[210mm] grid-cols-[34%_1fr] gap-6 bg-white px-[10mm] py-[8mm] text-[11.5px] leading-snug text-black"
       style={{ fontFamily: 'Poppins, sans-serif' }}>
       <div className="flex flex-col">
         <img src={logo} alt="Lycée Chateaubriand" className="w-[52mm]" />
@@ -65,13 +65,19 @@ export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0],
         <p className="mt-4 text-justify">{t.body}</p>
         <p className="mt-3">{t.closing}</p>
         <div className="relative mt-auto self-end pr-6 text-left">
-          {stampUrl && <img src={stampUrl} alt="Tampon" className="absolute -left-[30mm] -top-[6mm] h-[30mm] w-[30mm] object-contain opacity-90" style={{ mixBlendMode: 'multiply' }} />}
           <p>{t.signTitle}</p>
-          {signatureUrl && <img src={signatureUrl} alt="Signature" className="h-[15mm] max-w-[45mm] object-contain" style={{ mixBlendMode: 'multiply' }} />}
+          {/* le tampon recouvre en partie la signature (mêmes mesures que pdf/certificatePdf.js) */}
+          {bothUrl ? <img src={bothUrl} alt="Signature et tampon" className="h-[27mm] max-w-[55mm] object-contain object-left" style={{ mixBlendMode: 'multiply' }} />
+            : stampUrl ? (
+              <div className="relative h-[27mm] w-[55mm]">
+                <img src={stampUrl} alt="Tampon" className="absolute left-[10mm] top-0 h-[27mm] max-w-[45mm] object-contain object-left" style={{ mixBlendMode: 'multiply' }} />
+                {signatureUrl && <img src={signatureUrl} alt="Signature" className="absolute left-0 top-[4mm] h-[19mm] max-w-[45mm] object-contain object-left" style={{ mixBlendMode: 'multiply' }} />}
+              </div>
+            ) : signatureUrl && <img src={signatureUrl} alt="Signature" className="h-[15mm] max-w-[45mm] object-contain object-left" style={{ mixBlendMode: 'multiply' }} />}
           <p><strong>{t.signName || ' '}</strong></p>
         </div>
-        {code && <p className="mt-2 text-[8px] leading-tight text-slate-600">{t.codeLine}</p>}
       </div>
+      {code && <p className="absolute inset-x-[10mm] bottom-[3mm] text-center text-[8px] leading-tight text-slate-600">{t.codeLine}</p>}
     </div>
   );
 }

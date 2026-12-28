@@ -60,27 +60,31 @@ export function layoutCertificate(page, fonts, t, images) {
   page.text(rx, y + size, t.birth, { font: 'B', size, width: rw, align: 'center' }); y += lh + 16 * PX;
   y += page.paragraph(rx, y, t.body, { width: rw, size }) + 12 * PX;
   page.text(rx, y + size, t.closing, { size });
-  // en bas à droite : code de vérification, puis le bloc de signature au-dessus
-  const bottom = Y0 + (148 - 16) * MM; const codeSize = 8 * PX;
-  let codeH = 0;
-  if (t.codeLine) { codeH = page.measure(t.codeLine, { width: rw, size: codeSize }) * codeSize * 1.25; page.paragraph(rx, bottom - codeH, t.codeLine, { width: rw, size: codeSize, leading: 1.25, justify: false, color: GREY }); codeH += 8 * PX; }
-  const sig = images.sig ? (() => { const ar = images.sig.w / images.sig.h; const w = Math.min(45 * MM, 15 * MM * ar); return { w, h: w / ar }; })() : null;
-  const blockW = Math.max(page.width(t.signTitle, size), page.width(t.signName, size, 'B'), sig?.w ?? 0);
-  const blockH = lh * 2 + (sig?.h ?? 0);
-  const bx = rx + rw - 24 * PX - blockW; const by = bottom - codeH - blockH;
-  if (images.stamp) page.image('stamp', bx - 30 * MM, by - 6 * MM, 30 * MM, 30 * MM, { multiply: true });
+  // code de vérification : centré tout en bas, dans la marge
+  if (t.codeLine) page.text(X0, (148 - 3) * MM, t.codeLine, { size: 8 * PX, width: inner, align: 'center', color: GREY });
+  // en bas à droite : titre, signature (le tampon la recouvre en partie, ou les deux dans une seule image), nom
+  const fit = (im, maxW, maxH) => { if (!im) return null; const ar = im.w / im.h; const w = Math.min(maxW, maxH * ar); return { w, h: w / ar }; };
+  const both = fit(images.both, 55 * MM, 27 * MM); const stamp = both ? null : fit(images.stamp, 45 * MM, 27 * MM);
+  const sig = both ? null : fit(images.sig, 45 * MM, (stamp ? 19 : 15) * MM);
+  const areaH = both || stamp ? 27 * MM : sig?.h ?? 0;
+  const blockW = Math.max(page.width(t.signTitle, size), page.width(t.signName, size, 'B'), both?.w ?? 0, sig?.w ?? 0, stamp ? 10 * MM + stamp.w : 0);
+  const bx = rx + rw - 24 * PX - blockW; const by = Y0 + (148 - 16) * MM - lh * 2 - areaH;
   page.text(bx, by + size, t.signTitle, { size });
-  if (sig) page.image('sig', bx, by + lh, sig.w, sig.h, { multiply: true });
-  if (t.signName) page.text(bx, by + lh + (sig?.h ?? 0) + size, t.signName, { font: 'B', size });
+  const mid = (im) => by + lh + (areaH - im.h) / 2;
+  if (both) page.image('both', bx, mid(both), both.w, both.h, { multiply: true });
+  if (stamp) page.image('stamp', bx + 10 * MM, mid(stamp), stamp.w, stamp.h, { multiply: true });
+  if (sig) page.image('sig', bx, mid(sig), sig.w, sig.h, { multiply: true });
+  if (t.signName) page.text(bx, by + lh + areaH + size, t.signName, { font: 'B', size });
   return page;
 }
 
 /** Certificat signé (demande de « Documents à signer ») → PDF (Uint8Array). */
-export async function certificatePdf({ profile, signatory, date, code, signatureUrl, stampUrl }) {
+export async function certificatePdf({ profile, signatory, date, code, signatureUrl, stampUrl, bothUrl }) {
   const fonts = await loadFonts();
   const images = { logo: await toJpeg(logo, 1200) };
-  if (signatureUrl) images.sig = await toJpeg(signatureUrl);
-  if (stampUrl) images.stamp = await toJpeg(stampUrl);
+  if (bothUrl) images.both = await toJpeg(bothUrl);
+  else if (signatureUrl) images.sig = await toJpeg(signatureUrl);
+  if (stampUrl && !bothUrl) images.stamp = await toJpeg(stampUrl);
   const t = certificateText({ profile, signatory, date, code });
   const page = layoutCertificate(makePage(fonts), fonts, t, images);
   return buildPdf(page, fonts, images, { title: `Certificat de scolarité — ${profile.lastName} ${profile.firstName}` });

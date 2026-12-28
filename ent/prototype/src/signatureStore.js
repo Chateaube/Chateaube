@@ -14,7 +14,15 @@ export function setOfficialSignature(signatoryId, dataUrl) {
   return save({ ...d, officials: { ...d.officials, [signatoryId]: { dataUrl, at: new Date().toISOString() } } });
 }
 /** Tampon numérique de l'établissement (photo du tampon sur papier blanc). */
-export function setStamp(dataUrl) { return save({ ...loadSignatures(), stamp: dataUrl }); }
+export function setStamp(dataUrl) {
+  const d = loadSignatures(); // nouveau tampon : les images « signature + tampon » portent l'ancien, on ne s'en sert plus
+  return save({ ...d, stamp: dataUrl, officials: Object.fromEntries(Object.entries(d.officials).map(([k, v]) => [k, { ...v, both: null }])) });
+}
+/** Une seule image avec la signature ET le tampon : posée telle quelle par e-mail ; signature seule gardée pour le papier. */
+export function setBoth(signatoryId, { both, signature, stamp }) {
+  const d = loadSignatures();
+  return save({ ...d, stamp: d.stamp ?? stamp, officials: { ...d.officials, [signatoryId]: { dataUrl: signature, both, at: new Date().toISOString() } } });
+}
 
 export function addSignatureRequest(req) {
   const d = loadSignatures();

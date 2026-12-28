@@ -56,7 +56,7 @@ export function bookToImport(book) {
   const known = new Set(studentRows.map((r) => key(`${r.Nom} ${r['Prénom(s)']}`)));
   const payments = parsePayments(sheetRows(find(book, 7)), studentKey, known.size ? known : null);
 
-  // dépenses déjà payées (onglet 11) : rejoignent la trésorerie ; une reprise précédente est remplacée
+  // dépenses déjà payées (onglet 11) : rejoignent la trésorerie (ajoutées aux précédentes, sans doublon : cashMerge.js)
   const expenseErrors = []; const cashMoves = [];
   const expenses = sheetRows(find(book, 11)).flatMap((r) => {
     const date = readDate(r.Date); const amount = readAmount(r['Montant (Ar)']); const label = String(r.Libellé ?? '').trim();
@@ -67,8 +67,8 @@ export function bookToImport(book) {
     const mode = String(r.Mode ?? '').toLowerCase();
     // sortie de caisse qui n'est pas une dépense : versement en banque, remise à la Direction, paiement reçu par virement
     const move = CASH_OUT.find(([c]) => key(c) === key(r.Catégorie))?.[1] ?? (!asked && guess === 'TRANSFERT' ? 'Dépôt en banque' : null);
-    if (move) { cashMoves.push({ id: `tpl-${r['N° de pièce'] || r.line}`, date, time: '12:00', agent: 'Reprise de l\'existant', dir: 'OUT', nature: move, journal: 'ECOLAGE', label: r['N° de pièce'] ? `${label} (${r['N° de pièce']})` : label, method: /ch[eè]q/.test(mode) ? 'Chèque' : 'Espèces', amount }); return []; }
-    return [{ id: `tpl-${r['N° de pièce'] || r.line}`, supplierId: null, category: asked ?? (guess === 'TRANSFERT' ? 'Autre' : guess), label, amount, date, due: date, status: 'PAYE',
+    if (move) { cashMoves.push({ id: `tpl-${r['N° de pièce'] || `${date}-${amount}-${r.line}`}`, date, time: '12:00', agent: 'Reprise de l\'existant', dir: 'OUT', nature: move, journal: 'ECOLAGE', label: r['N° de pièce'] ? `${label} (${r['N° de pièce']})` : label, method: /ch[eè]q/.test(mode) ? 'Chèque' : 'Espèces', amount }); return []; }
+    return [{ id: `tpl-${r['N° de pièce'] || `${date}-${amount}-${r.line}`}`, supplierId: null, category: asked ?? (guess === 'TRANSFERT' ? 'Autre' : guess), label, amount, date, due: date, status: 'PAYE',
       method: /ch[eè]q/.test(mode) ? 'CHEQUE' : /vir/.test(mode) ? 'VIREMENT' : 'ESPECES', ref: r['N° de pièce'] ?? '', imported: true }];
   });
 

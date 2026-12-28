@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import SignaturePad from './SignaturePad.jsx';
 import { CertificateSheet, SIGNATORIES, signatoriesHere } from './Certificate.jsx';
-import { loadSignatures, setOfficialSignature, setStamp, addSignatureRequest, updateSignatureRequest } from '../signatureStore.js';
+import { loadSignatures, setOfficialSignature, setStamp, setBoth, addSignatureRequest, updateSignatureRequest } from '../signatureStore.js';
 import { loadProfiles, profileKey } from '../profilesStore.js';
 import { DOCUMENT_KINDS, DELIVERY, verificationCode, decisionErrors, validEmail } from '../rules/signatures.js';
-import { imageToDataUrl } from '../image.js';
+import { inkToDataUrl } from '../image.js';
 import { printOnly } from '../print.js';
 import { ONLINE, supabase, FN_COMPTES } from '../online/client.js';
 import { loadCertRequests, takeCertRequest, updateCertRequest, OPEN } from '../online/certRequests.js';
@@ -53,7 +53,7 @@ function Sheet({ r, data, withStamp }) {
         <React.Fragment key={i}>
           {i > 0 && <div className="cert-cut mx-[6mm] border-t-2 border-dashed border-slate-500" />}
           <CertificateSheet profile={r.profile} signatory={signatoryOf(r.signatory)} date={signed ? r.signedAt.slice(0, 10) : undefined}
-            signatureUrl={signed ? r.signatureUrl : null} stampUrl={signed && withStamp ? data.stamp : null} code={signed ? r.code : null} />
+            signatureUrl={signed ? r.signatureUrl : null} stampUrl={signed && withStamp ? data.stamp : null} bothUrl={signed && withStamp ? r.bothUrl : null} code={signed ? r.code : null} />
         </React.Fragment>
       ))}
     </div>
@@ -61,10 +61,10 @@ function Sheet({ r, data, withStamp }) {
 }
 
 /** Le PDF exact qui partira par e-mail (signature et tampon à leur place), ouvert dans un nouvel onglet. */
-async function openPdf({ profile, signatory, signatureUrl, stampUrl, code = 'APERCU' }) {
+async function openPdf({ profile, signatory, signatureUrl, stampUrl, bothUrl, code = 'APERCU' }) {
   const tab = window.open('', '_blank');
   try {
-    const bytes = await certificatePdf({ profile, signatory, date: new Date().toISOString().slice(0, 10), code, signatureUrl, stampUrl });
+    const bytes = await certificatePdf({ profile, signatory, date: new Date().toISOString().slice(0, 10), code, signatureUrl, stampUrl, bothUrl });
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     if (tab) tab.location.href = url; else window.location.assign(url);
   } catch { tab?.close(); window.alert('L\'aperçu du PDF n\'a pas pu être préparé. Rechargez la page.'); }
@@ -75,11 +75,18 @@ const SAMPLE = { lastName: 'NOM', firstName: 'Prénom', cls: '1re STMG', birthDa
 function SignatureSetup({ me, data, refresh }) {
   const [draft, setDraft] = useState(null);
   const [redo, setRedo] = useState(false);
-  const stampRef = useRef(null);
+  const stampRef = useRef(null); const bothRef = useRef(null);
   const sigRef = useRef(null);
   const mine = data.officials[me.id];
   return (
     <Card title="Ma signature et le tampon" subtitle="Déposés une fois ; utilisés seulement quand vous validez un document">
+      <div className="mb-4 rounded-xl bg-navy-50 p-3">
+        <p className="text-sm font-semibold text-navy-900">Le plus simple : une seule image avec la signature et le tampon</p>
+        <p className="text-xs text-slate-600">Posée telle quelle sur les certificats envoyés par e-mail. Les marges blanches sont retirées. Sur papier : la signature seule, vous tamponnez à la main.</p>
+        {mine?.both && <img src={mine.both} alt="Signature et tampon" className="mt-2 h-28 rounded-lg bg-white object-contain p-1" />}
+        <Button className="mt-2" onClick={() => bothRef.current.click()}>{mine?.both ? 'Changer l\'image' : 'Déposer signature + tampon'}</Button>
+        <input ref={bothRef} type="file" accept="image/*" aria-label="Image signature et tampon" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { const [both, signature, stamp] = await Promise.all([inkToDataUrl(f), inkToDataUrl(f, 'SIGNATURE'), inkToDataUrl(f, 'TAMPON')]); setBoth(me.id, { both, signature, stamp }); setRedo(false); refresh(); } catch { window.alert('Image illisible : essayez une photo JPG ou PNG.'); } }} />
+      </div>
       <div className="grid gap-5 md:grid-cols-2">
         <div>
           <p className="mb-1 text-xs font-semibold text-slate-500">Signature — {me.title.replace(',', '')}</p>
@@ -95,7 +102,7 @@ function SignatureSetup({ me, data, refresh }) {
                 <p className="px-4 text-center text-xs text-slate-600">Signez sur une feuille blanche, prenez-la en photo de près (bien éclairée) et déposez-la.</p>
               </div>
               <Button className="mt-2" onClick={() => sigRef.current.click()}>Déposer la photo de ma signature</Button>
-              <input ref={sigRef} type="file" accept="image/*" aria-label="Photo de ma signature" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setOfficialSignature(me.id, await imageToDataUrl(f, 800, 0.9)); setRedo(false); refresh(); } }} />
+              <input ref={sigRef} type="file" accept="image/*" aria-label="Photo de ma signature" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setOfficialSignature(me.id, await inkToDataUrl(f)); setRedo(false); refresh(); } }} />
               <details className="mt-3 text-sm">
                 <summary className="cursor-pointer text-xs font-medium text-navy-700">Ou signer à l'écran</summary>
                 <div className="mt-2">
@@ -112,16 +119,16 @@ function SignatureSetup({ me, data, refresh }) {
             {data.stamp ? <img src={data.stamp} alt="Tampon" className="h-20 object-contain" /> : <p className="px-4 text-center text-xs text-slate-500">Tamponnez une feuille blanche, prenez-la en photo de près et déposez-la ici.</p>}
           </div>
           <button type="button" className="mt-1 text-xs font-medium text-navy-500" onClick={() => stampRef.current.click()}>{data.stamp ? 'Changer le tampon' : 'Déposer le tampon'}</button>
-          <input ref={stampRef} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setStamp(await imageToDataUrl(f, 600, 0.9)); refresh(); } }} />
+          <input ref={stampRef} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setStamp(await inkToDataUrl(f)); refresh(); } }} />
         </div>
       </div>
       {(mine || data.stamp) && (
         <div className="mt-4 rounded-xl bg-slate-50 p-3">
           <p className="text-sm font-semibold text-slate-800">Aperçu : où vont la signature et le tampon</p>
           <div className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] bg-white" style={{ zoom: 0.55 }}>
-            <CertificateSheet profile={SAMPLE} signatory={me} date={new Date().toISOString().slice(0, 10)} signatureUrl={mine?.dataUrl ?? null} stampUrl={data.stamp} code="APERCU" />
+            <CertificateSheet profile={SAMPLE} signatory={me} date={new Date().toISOString().slice(0, 10)} signatureUrl={mine?.dataUrl ?? null} stampUrl={data.stamp} bothUrl={mine?.both} code="APERCU" />
           </div></div>
-          <Button variant="secondary" className="mt-2 !py-1 text-xs" onClick={() => openPdf({ profile: SAMPLE, signatory: me, signatureUrl: mine?.dataUrl, stampUrl: data.stamp })}>Voir le PDF envoyé par e-mail</Button>
+          <Button variant="secondary" className="mt-2 !py-1 text-xs" onClick={() => openPdf({ profile: SAMPLE, signatory: me, signatureUrl: mine?.dataUrl, stampUrl: data.stamp, bothUrl: mine?.both })}>Voir le PDF envoyé par e-mail</Button>
           <p className="mt-1 text-xs text-slate-500">Élève fictif. Mal placé ou trop pâle : reprenez la photo de plus près, sur fond blanc.</p>
         </div>
       )}
@@ -200,7 +207,7 @@ export default function SignaturesModule({ role, account, settings }) {
     if (errs.length) { setError(errs.join(' ')); return; }
     setError('');
     const patch = status === 'SIGNEE'
-      ? { status, signatory: me.id, signatureUrl: signature, signedAt: new Date().toISOString(), code: verificationCode(r.id), signedBy: me.title.replace(',', '') }
+      ? { status, signatory: me.id, signatureUrl: signature, bothUrl: data.officials[me.id]?.both ?? null, signedAt: new Date().toISOString(), code: verificationCode(r.id), signedBy: me.title.replace(',', '') }
       : { status, refusal: note, signedAt: new Date().toISOString() };
     updateSignatureRequest(r.id, patch);
     setRefusing(null); setNote(''); refresh();
@@ -220,7 +227,7 @@ export default function SignaturesModule({ role, account, settings }) {
   const sendMail = async (r) => {
     setSending(r.id); setError('');
     try {
-      const pdf = await certificatePdf({ profile: r.profile, signatory: signatoryOf(r.signatory), date: r.signedAt.slice(0, 10), code: r.code, signatureUrl: r.signatureUrl, stampUrl: data.stamp });
+      const pdf = await certificatePdf({ profile: r.profile, signatory: signatoryOf(r.signatory), date: r.signedAt.slice(0, 10), code: r.code, signatureUrl: r.signatureUrl, stampUrl: data.stamp, bothUrl: r.bothUrl });
       const { data: res, error: e } = await supabase.functions.invoke(FN_COMPTES, { body: { action: 'certificat', to: r.email, student: `${r.profile.lastName} ${r.profile.firstName}`, code: r.code, pdf: toBase64(pdf) } });
       let msg = res?.error; if (e && !msg) { try { msg = (await e.context?.json())?.error; } catch { /* rien */ } }
       if (e || res?.error) { setError(msg ?? 'Envoi impossible pour l\'instant.'); return; }
@@ -252,9 +259,9 @@ export default function SignaturesModule({ role, account, settings }) {
             {mine.map((r) => (
               <div key={r.id} className="rounded-xl border border-slate-200 p-3">
                 <p className="mb-2 text-sm"><strong>{DOCUMENT_KINDS[r.kind]}</strong> — {profileKey(r.profile)} ({r.profile.cls}) · demandé par {WHO[r.requestedBy] ?? r.requestedBy} le {fmt(r.requestedAt)}{r.reason ? ` · ${r.reason}` : ''} · {DELIVERY[r.delivery]}</p>
-                <div className="overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] bg-white" style={{ zoom: 0.6 }}><Sheet r={{ ...r, status: 'SIGNEE', signedAt: new Date().toISOString(), signatureUrl: data.officials[me.id]?.dataUrl, code: 'APERCU' }} data={data} withStamp={r.delivery === 'EMAIL'} /></div></div>
+                <div className="overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] bg-white" style={{ zoom: 0.6 }}><Sheet r={{ ...r, status: 'SIGNEE', signedAt: new Date().toISOString(), signatureUrl: data.officials[me.id]?.dataUrl, bothUrl: data.officials[me.id]?.both, code: 'APERCU' }} data={data} withStamp={r.delivery === 'EMAIL'} /></div></div>
                 <p className="mt-1 text-xs text-slate-500">Aperçu avec votre signature{r.delivery === 'EMAIL' ? ' et le tampon' : ''}, tels qu'ils seront posés.{' '}
-                  {r.delivery === 'EMAIL' && <button type="button" className="font-medium text-navy-700 underline" onClick={() => openPdf({ profile: r.profile, signatory: me, signatureUrl: data.officials[me.id]?.dataUrl, stampUrl: data.stamp })}>Voir le PDF</button>}</p>
+                  {r.delivery === 'EMAIL' && <button type="button" className="font-medium text-navy-700 underline" onClick={() => openPdf({ profile: r.profile, signatory: me, signatureUrl: data.officials[me.id]?.dataUrl, stampUrl: data.stamp, bothUrl: data.officials[me.id]?.both })}>Voir le PDF</button>}</p>
                 <FeesNote late={tuitionOf(r.profile, settings)} />
                 {refusing === r.id ? (
                   <div className="mt-3 flex flex-wrap gap-2">

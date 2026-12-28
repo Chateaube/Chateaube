@@ -7,7 +7,7 @@
  * Transactions à partir de la caisse (encaissements et sorties déjà faits), des dépenses
  * fournisseurs, des salaires et de ce que les familles doivent encore.
  */
-const TRANSFERS = ['Dépôt en banque', 'Apport banque'];
+const TRANSFERS = ['Dépôt en banque', 'Apport banque', 'Paiement reçu par virement']; // scolarité reçue à la banque : déjà comptée en recette
 export function toTransactions({ cash = [], expenses = [], payroll = [], dues = [] }) {
   return [
     // la caisse : les dépenses saisies comme dépenses fournisseurs n'y sont pas comptées deux fois, et les
