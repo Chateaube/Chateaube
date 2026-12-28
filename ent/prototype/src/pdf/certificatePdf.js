@@ -68,7 +68,7 @@ export function layoutCertificate(page, fonts, t, images) {
   const sig = both ? null : fit(images.sig, 45 * MM, (stamp ? 19 : 15) * MM);
   const areaH = both || stamp ? 27 * MM : sig?.h ?? 0;
   const blockW = Math.max(page.width(t.signTitle, size), page.width(t.signName, size, 'B'), both?.w ?? 0, sig?.w ?? 0, stamp ? 10 * MM + stamp.w : 0);
-  const bx = rx + rw - 24 * PX - blockW; const by = Y0 + (148 - 16) * MM - lh * 2 - areaH;
+  const bx = rx + rw - 24 * PX - blockW; const by = Y0 + (148 - 16 - 8) * MM - lh * 2 - areaH;
   page.text(bx, by + size, t.signTitle, { size });
   const mid = (im) => by + lh + (areaH - im.h) / 2;
   if (both) page.image('both', bx, mid(both), both.w, both.h, { multiply: true });

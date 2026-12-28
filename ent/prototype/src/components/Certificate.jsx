@@ -40,7 +40,7 @@ export function certificateText({ profile: p, signatory = signatoriesHere()[0], 
     body: `est régulièrement ${accord(p.sex, 'inscrit', 'inscrite')} au sein de notre établissement en classe de ${classLongName(p.cls)} pour l'année scolaire ${y} – ${y + 1} et est ${accord(p.sex, 'assidu', 'assidue')} aux cours.`,
     closing: 'Pour servir et faire valoir ce que de droit.',
     signTitle: signatory.title, signName: signatory.name || '',
-    codeLine: code ? `Signé numériquement le ${frDate(date)} · code de vérification ${code} · authenticité vérifiable auprès de l'établissement` : '',
+    codeLine: code ? `Signé numériquement · Réf. ${code} · Authenticité vérifiable auprès de l'établissement` : '',
   };
 }
 
@@ -64,7 +64,7 @@ export function CertificateSheet({ profile: p, signatory = signatoriesHere()[0],
         <p className="text-center font-bold">{t.birth}</p>
         <p className="mt-4 text-justify">{t.body}</p>
         <p className="mt-3">{t.closing}</p>
-        <div className="relative mt-auto self-end pr-6 text-left">
+        <div className="relative mb-[8mm] mt-auto self-end pr-6 text-left">
           <p>{t.signTitle}</p>
           {/* le tampon recouvre en partie la signature (mêmes mesures que pdf/certificatePdf.js) */}
           {bothUrl ? <img src={bothUrl} alt="Signature et tampon" className="h-[27mm] max-w-[55mm] object-contain object-left" style={{ mixBlendMode: 'multiply' }} />
