@@ -9,7 +9,7 @@ import { imageToDataUrl } from '../image.js';
 import { printOnly } from '../print.js';
 import { ONLINE, supabase, FN_COMPTES } from '../online/client.js';
 import { loadCertRequests, takeCertRequest, updateCertRequest, OPEN } from '../online/certRequests.js';
-import { meLabel } from '../identity.js';
+import { meLabel, loadMe } from '../identity.js';
 import { askText } from './Dialogs.jsx';
 import { certificatePdf, toBase64 } from '../pdf/certificatePdf.js';
 
@@ -144,7 +144,8 @@ export default function SignaturesModule({ role, account }) {
   const [data, setData] = useState(loadSignatures);
   const refresh = () => setData(loadSignatures());
   const isDirection = role === 'DIRECTION';
-  const me = signatoryOf(account?.id === 'u2' ? 'ADJOINTE' : 'CHEFFE');
+  // signataire connecté : en ligne, d'après le titre du compte (« Directrice adjointe » ou Cheffe d'établissement)
+  const me = signatoryOf(ONLINE ? ((/adjoint/i.test(loadMe()?.title ?? '') || (SIGNATORIES[0].name && SIGNATORIES[0].name.toLowerCase().split(' ').every((w) => ` ${String(loadMe()?.name ?? '').toLowerCase()} `.includes(` ${w} `)))) && signatoriesHere().some((x) => x.id === 'ADJOINTE') ? 'ADJOINTE' : 'CHEFFE') : account?.id === 'u2' ? 'ADJOINTE' : 'CHEFFE');
   const [refusing, setRefusing] = useState(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -156,10 +157,13 @@ export default function SignaturesModule({ role, account }) {
     const errs = decisionErrors({ role, status, signature, note });
     if (errs.length) { setError(errs.join(' ')); return; }
     setError('');
-    updateSignatureRequest(r.id, status === 'SIGNEE'
+    const patch = status === 'SIGNEE'
       ? { status, signatory: me.id, signatureUrl: signature, signedAt: new Date().toISOString(), code: verificationCode(r.id), signedBy: me.title.replace(',', '') }
-      : { status, refusal: note, signedAt: new Date().toISOString() });
+      : { status, refusal: note, signedAt: new Date().toISOString() };
+    updateSignatureRequest(r.id, patch);
     setRefusing(null); setNote(''); refresh();
+    // en ligne, par e-mail : le PDF signé et tamponné part aussitôt
+    if (status === 'SIGNEE' && r.delivery === 'EMAIL' && ONLINE) sendMail({ ...r, ...patch });
   };
   const print = (r, withStamp) => {
     setData({ ...data, printing: { id: r.id, withStamp } });
@@ -195,7 +199,7 @@ export default function SignaturesModule({ role, account }) {
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      {['DIRECTION', 'BUREAU'].includes(role) && <OnlineCertRequests role={role} onSigned={refresh} />}
+      {['DIRECTION', 'BUREAU'].includes(role) && <OnlineCertRequests role={role} onSigned={refresh} signer={isDirection ? me.id : null} />}
 
       {!isDirection && <NewRequest role={role} onDone={refresh} />}
 
@@ -214,7 +218,7 @@ export default function SignaturesModule({ role, account }) {
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button onClick={() => decide(r, 'SIGNEE')}>Signer</Button>
+                    <Button disabled={sending === r.id} onClick={() => decide(r, 'SIGNEE')}>{r.delivery === 'EMAIL' && ONLINE ? (sending === r.id ? 'Envoi…' : 'Signer et envoyer') : 'Signer'}</Button>
                     <Button variant="secondary" onClick={() => { setRefusing(r.id); setNote(''); }}>Refuser…</Button>
                   </div>
                 )}
@@ -246,14 +250,14 @@ export default function SignaturesModule({ role, account }) {
                   <Button variant="secondary" className="!py-1 text-xs" onClick={() => print(r, false)}>Imprimer (à tamponner)</Button>
                   {r.delivery === 'EMAIL' && ONLINE && <Button className="!py-1 text-xs" disabled={sending === r.id} onClick={() => sendMail(r)}>{sending === r.id ? 'Envoi…' : r.mailedAt ? 'Renvoyer par e-mail' : 'Envoyer par e-mail'}</Button>}
                   {r.delivery === 'EMAIL' && <Button className="!py-1 text-xs" onClick={() => print(r, true)}>{ONLINE ? 'PDF à la main' : '1. PDF avec tampon'}</Button>}
-                  {r.delivery === 'EMAIL' && <a href={mailto(r)} className="rounded-lg bg-navy-500 px-3 py-1 text-xs font-medium text-white">2. Écrire l'e-mail</a>}
+                  {r.delivery === 'EMAIL' && !ONLINE && <a href={mailto(r)} className="rounded-lg bg-navy-500 px-3 py-1 text-xs font-medium text-white">2. Écrire l'e-mail</a>}
                 </span>
               )}
             </li>
           ))}
           {data.requests.length === 0 && <li className="py-2 text-sm text-slate-500">Aucune demande pour l'instant.</li>}
         </ul>
-        {data.requests.some((r) => r.delivery === 'EMAIL') && <p className="mt-2 text-xs text-slate-500">Démonstration : enregistrez le PDF (« Enregistrer au format PDF » dans la fenêtre d'impression), puis joignez-le à l'e-mail. Avec le serveur, le PDF signé et tamponné part tout seul à l'adresse indiquée.</p>}
+        {!ONLINE && data.requests.some((r) => r.delivery === 'EMAIL') && <p className="mt-2 text-xs text-slate-500">Démonstration : enregistrez le PDF (« Enregistrer au format PDF » dans la fenêtre d'impression), puis joignez-le à l'e-mail. Avec le serveur, le PDF signé et tamponné part tout seul à l'adresse indiquée.</p>}
       </Card>
 
       <Verify data={data} />
@@ -265,7 +269,7 @@ export default function SignaturesModule({ role, account }) {
 
 /* ---------- Demandes faites en ligne par les élèves (Direction et secrétariat) ---------- */
 // Le premier qui clique « Je m'en occupe » prend la demande ; elle part ensuite à la signature comme les autres.
-export function OnlineCertRequests({ role, onSigned }) {
+export function OnlineCertRequests({ role, onSigned, signer = null }) {
   const [list, setList] = useState(null);
   const [msg, setMsg] = useState('');
   const by = meLabel(role === 'DIRECTION' ? 'DIRECTION' : 'BUREAU');
@@ -286,8 +290,8 @@ export function OnlineCertRequests({ role, onSigned }) {
     if (!p) { setMsg(`Fiche introuvable pour ${r.lastName} ${r.firstName} (${r.cls}) : faites la demande à la main ci-dessous.`); return; }
     const missing = [!p.birthDate && 'date de naissance', !p.sex && 'sexe', !p.birthPlace && 'lieu de naissance'].filter(Boolean);
     if (missing.length) { setMsg(`À compléter d'abord dans la fiche de l'élève : ${missing.join(', ')}.`); return; }
-    const s = addSignatureRequest({ kind: 'CERTIFICAT_SCOLARITE', profile: p, signatory: signatoriesHere()[0].id, copies: 1, delivery: r.delivery, email: r.email ?? '', reason: [r.reason, 'demande en ligne de l\'élève'].filter(Boolean).join(' · '), requestedBy: role, demandeKey: r.key });
-    act(r, { signatureId: s.id }, 'Envoyé à la Direction pour signature.');
+    const s = addSignatureRequest({ kind: 'CERTIFICAT_SCOLARITE', profile: p, signatory: signer ?? signatoriesHere()[0].id, copies: 1, delivery: r.delivery, email: r.email ?? '', reason: [r.reason, 'demande en ligne de l\'élève'].filter(Boolean).join(' · '), requestedBy: role, demandeKey: r.key });
+    act(r, { signatureId: s.id }, signer ? 'Prêt : vérifiez le certificat ci-dessous (« À signer »), puis « Signer et envoyer ».' : 'Envoyé à la Direction pour signature.');
     onSigned?.();
   };
   return (
@@ -303,7 +307,7 @@ export function OnlineCertRequests({ role, onSigned }) {
                 <span className="block text-xs text-slate-500">Demandé le {fmt(r.createdAt)}{r.reason ? ` · ${r.reason}` : ''}{r.takenBy ? ` · pris par ${r.takenBy}` : ''}{r.signatureId ? ' · envoyé à la signature' : ''}</span>
               </span>
               {r.status === 'NOUVELLE' && <Button className="!py-1 text-xs" onClick={() => take(r)}>Je m'en occupe</Button>}
-              {r.status === 'EN_COURS' && !r.signatureId && <Button className="!py-1 text-xs" onClick={() => toSignature(r)}>Faire signer</Button>}
+              {r.status === 'EN_COURS' && !r.signatureId && <Button className="!py-1 text-xs" onClick={() => toSignature(r)}>{signer ? 'Préparer le certificat' : 'Faire signer'}</Button>}
               {r.status === 'EN_COURS' && r.delivery === 'PAPIER' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'PRETE', readyAt: new Date().toISOString() })}>Prêt au secrétariat</Button>}
               {r.status === 'EN_COURS' && r.delivery === 'EMAIL' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'ENVOYEE', sentAt: new Date().toISOString() })}>Envoyé par e-mail</Button>}
               {r.status === 'PRETE' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'REMISE', handedAt: new Date().toISOString() })}>Remis à l'élève</Button>}
