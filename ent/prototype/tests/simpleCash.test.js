@@ -14,6 +14,8 @@ test('caisse en bref : entré, sorti, différence, sans compter deux fois', () =
   });
   const v = simpleMonth(tx, '2026-12', { 'x-e': 'Craies' });
   assert.deepEqual([v.in, v.out, v.left, v.rows.length], [500, 100, 400, 2]);
+  const y = simpleMonth([...tx, { id: 'p', type: 'DEPENSE', status: 'PAYE', category: 'Prélèvements de la Direction', amount: 50, date: '2026-11-01' }], '', {}, [{ date: '2026-12-02', nature: 'Dépôt en banque', amount: 300 }]);
+  assert.deepEqual([y.in, y.out, y.draw, y.bank, y.result, y.left], [500, 100, 50, 300, 400, 50]); // année : solde après prélèvements et banque
   assert.equal(v.rows[0].label, 'Craies');
   assert.equal(lastDate(tx, 'RECETTE'), '2026-12-01');
 });

@@ -77,17 +77,20 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     { id: 'p1', name: 'Prof', role: 'PROFESSEUR', title: '', sites: ['TMV'] },
     { id: 'p2', name: 'ProfTana', role: 'PROFESSEUR', title: '', sites: ['TANA'] }, // professeur de Tana : rien de Tamatave
   ];
-  for (const w of who) {
+  // contrôle en parallèle : QUI=p0 (un seul profil), PART=1/4 (une rubrique sur quatre, à partir de la 1re)
+  const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+  for (const w of who.filter((x) => !process.env.QUI || x.id === process.env.QUI)) {
     const ctx = await ctxFor(b, w); const m = await ctx.newPage(); const errs = [];
     m.on('pageerror', (e) => errs.push(e.message)); m.on('console', (c) => { if (c.type() === 'error' && !/Failed to load resource|favicon/.test(c.text())) errs.push(`console: ${c.text().slice(0, 150)}`); });
     await m.goto(`file://${require('path').resolve(__dirname, '../../index.html')}`); await m.waitForTimeout(3500); await accept(m);
     const items = await m.locator('aside nav button, nav[aria-label] button').allTextContents();
-    const labels = [...new Set(items.map((t) => t.trim()).filter((t) => t && t.length < 60))];
+    const labels = [...new Set(items.map((t) => t.trim()).filter((t) => t && t.length < 60))].filter((_, i) => i % parts === part - 1);
     for (const label of labels) {
       const before = errs.length;
       try { await m.locator('aside nav button, nav[aria-label] button').filter({ hasText: label }).first().click({ timeout: 3000 }); } catch { continue; }
       await m.waitForTimeout(700);
-      // onglets de l'écran : chacun est ouvert à son tour
+      // onglets de l'écran : chacun est ouvert à son tour (caisse de la Direction : dépliés d'abord)
+      const more = m.getByRole('button', { name: /^Outils détaillés/ }); if (await more.count()) { await more.click(); await m.waitForTimeout(200); }
       const tabs = await m.locator('main [role=tab]').allTextContents().catch(() => []);
       for (const tab of [...new Set(tabs.map((t) => t.trim()).filter(Boolean))]) {
         const b2 = errs.length;
@@ -95,12 +98,12 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
         await m.waitForTimeout(500);
         const t2 = await m.locator('main').innerText().catch(() => '');
         const h2 = BAD.map((re) => (t2.match(re) ?? [])[0]).filter(Boolean);
-        const c2 = /n'a pas pu s'afficher|Une erreur|Erreur inattendue|Cet écran rencontre un problème/i.test(t2);
+        const c2 = /n'a pas pu s'afficher|Une erreur est survenue|Erreur inattendue|Cet écran rencontre un problème/i.test(t2);
         if (h2.length || c2 || errs.length > b2) report.push(`${w.role} › ${label} › ${tab} : ${[...h2, c2 ? 'ÉCRAN EN ERREUR' : '', ...errs.slice(b2)].filter(Boolean).join(' | ').slice(0, 300)}`);
       }
       const main = await m.locator('main').innerText().catch(() => '');
       const hits = BAD.map((re) => (main.match(re) ?? [])[0]).filter(Boolean);
-      const crash = /n'a pas pu s'afficher|Une erreur|Erreur inattendue|Cet écran rencontre un problème/i.test(main);
+      const crash = /n'a pas pu s'afficher|Une erreur est survenue|Erreur inattendue|Cet écran rencontre un problème/i.test(main);
       if (hits.length || crash || errs.length > before || main.trim().length < 40) report.push(`${w.role} › ${label} : ${[...hits, crash ? 'ÉCRAN EN ERREUR' : '', main.trim().length < 40 ? 'écran presque vide' : '', ...errs.slice(before)].filter(Boolean).join(' | ').slice(0, 300)}`);
     }
     if (!labels.length) report.push(`${w.role} : aucune rubrique ouverte (écran bloqué avant le menu)`);

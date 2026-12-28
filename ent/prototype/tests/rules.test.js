@@ -2114,6 +2114,8 @@ test('EduFinance : tarifs, rapprochement des élèves, mois de scolarité, dépe
   assert.equal(r.transfers.length, 1);
   assert.equal(mapClass('2nde'), '2de');
   assert.equal(expenseCategory('Achat d\'un paquet de plastique'), 'Fournitures');
+  assert.deepEqual(['Prélèvement Direction du 17/12/26', 'Virement d\'écolage Jan', 'Natation du 16/12/26 + Frais', 'Achat de 2 pack d\'eau vive', 'Achat de robinet', 'Paiement Jirama octobre'].map(expenseCategory),
+    ['Prélèvements de la Direction', 'TRANSFERT', 'Activités des élèves', 'Fournitures', 'Entretien et réparations', 'Électricité et eau']);
 });
 
 test('reprise d\'un reçu papier : hors espèces du jour, classée selon son mode dans l\'export du mois', async () => {

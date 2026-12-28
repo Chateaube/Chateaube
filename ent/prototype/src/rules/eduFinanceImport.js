@@ -18,16 +18,20 @@ export function mapClass(name) {
 /** Catégorie d'une dépense d'après son motif ; 'TRANSFERT' pour un versement en banque (ce n'est pas une dépense). */
 export function expenseCategory(motif) {
   const t = fold(motif).toLowerCase();
+  if (/\bprelevement/.test(t)) return 'Prélèvements de la Direction'; // pas une dépense de l'école : suivi à part
+  if (/virement d.{0,2}ecolage/.test(t)) return 'TRANSFERT'; // scolarité reçue directement à la banque
+  if (/natation|\bnataion|piscine/.test(t)) return 'Activités des élèves';
+  if (/eau vive|pack d.{0,2}eau/.test(t)) return 'Fournitures'; // eau en bouteilles, pas la JIRAMA
   if (/salaire|avance|gardien|portier|dejeuner|dejueuner|maitre|\bprof|main d.?oeuvre/.test(t)) return 'Salaires et avances';
   if (/deplacement|transport|taxi/.test(t)) return 'Transport'; // « Déplacement versement » : le trajet est une dépense
   if (/versement|depot|banque|remise en banque/.test(t)) return 'TRANSFERT';
   if (/jirama|electricite|\beau\b/.test(t)) return 'Électricité et eau';
   if (/credit|internet|telephone|airtel|telma|orange|wifi/.test(t)) return 'Internet et téléphone';
   if (/loyer|appartement/.test(t)) return 'Loyer';
-  if (/menuisier|electricien|ciment|sable|peinture|pinceau|cadenas|reparation|travaux|cire|plomb/.test(t)) return 'Entretien et réparations';
+  if (/menuisier|electricien|ciment|sable|peinture|pinceau|cadenas|reparation|travaux|cire|plomb|robinet/.test(t)) return 'Entretien et réparations';
   if (/deplacement|transport|taxi|carburant|essence|colis/.test(t)) return 'Transport';
   if (/examen|dnb|bac\b/.test(t)) return 'Frais d\'examen';
-  if (/achat|fourniture|papier|encre|ramette|plastique|stylo|craie/.test(t)) return 'Fournitures';
+  if (/achat|fourniture|papier|encre|ramette|plastique|stylo|craie|impression|ballon/.test(t)) return 'Fournitures';
   return 'Autre';
 }
 

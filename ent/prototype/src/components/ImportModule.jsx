@@ -17,6 +17,7 @@ import BackupCard from './BackupCard.jsx';
 import { askConfirm } from './Dialogs.jsx';
 import { isEduFinance, readEduFinance } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
+import { takeIntent } from '../navIntent.js';
 import { CLASS_FEES } from '../data/accounting.js';
 import { loadMovements } from '../cashStore.js';
 import { accountsKey } from './CollectPayment.jsx';
@@ -147,7 +148,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
   const studentsLocked = lockOn && Boolean(current?.students?.length); // liste verrouillée : élèves jamais réimportés
   const unlock = () => { saveStudentLock(null); setLockOn(false); };
   const use = (k) => !skip.has(k) && !(k === 'students' && studentsLocked);
-  const [showImport, setShowImport] = useState(false);
+  const [showImport, setShowImport] = useState(() => Boolean(takeIntent('import')?.open)); // « Mettre à jour avec EduFinance » (caisse)
   const [extras, setExtras] = useState(null);
   const [edu, setEdu] = useState(null); // export EduFinance lu, en attente de « Reprendre la caisse »
   const applyEdu = () => {
@@ -286,7 +287,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       {role === 'DIRECTION' && (
         <Card title="Importer un fichier" subtitle="Début d'année, nouvelle liste d'élèves, nouvel emploi du temps, reprise de paiements ou de dépenses">
           <p className="text-sm text-slate-600">{currentStudents().length} élèves · {teacherCount(current.assignments)} professeurs (importés le {new Date(current.importedAt).toLocaleDateString('fr-FR')}). Un réimport met à jour les élèves (même matricule), en ajoute, n'en efface aucun.</p>
-          <Button variant="secondary" className="mt-3" onClick={() => setShowImport(true)}>Importer le modèle Excel…</Button>
+          <Button variant="secondary" className="mt-3" onClick={() => setShowImport(true)}>Importer un fichier (modèle Excel ou EduFinance)…</Button>
         </Card>
       )}
     </div>

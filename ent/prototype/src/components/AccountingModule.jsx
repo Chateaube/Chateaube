@@ -31,7 +31,7 @@ import { loadMovements, saveMovements, counted, WITHDRAWERS, withdrawalStatus } 
 import { TIMETABLE } from '../data/timetable.js';
 import { teacherHours } from '../rules/teachingHours.js';
 import { loadTeacherAbsences } from '../absencesStore.js';
-import { takeIntent } from '../navIntent.js';
+import { takeIntent, setIntent } from '../navIntent.js';
 import { nowTime, today, schoolMonthsSoFar, monthKey, todayFr, todayLong } from '../clock.js';
 import { meLabel, isEconome } from '../identity.js';
 import { askConfirm } from './Dialogs.jsx';
@@ -464,7 +464,7 @@ const saveLock = (v) => { try { if (v) localStorage.setItem(LOCK_KEY, JSON.strin
 const TRANSFER = 'Avance à une autre caisse';
 const MANUAL_NATURES = { IN: CASH_NATURES.IN.filter((n) => n !== 'Encaissement famille' && n !== 'Avance reçue d\'une autre caisse'), OUT: CASH_NATURES.OUT.filter((n) => n !== 'Dépense de fonctionnement') };
 
-export default function AccountingModule({ settings, role, account }) {
+export default function AccountingModule({ settings, role, account, go: goScreen }) {
   const [lock, setLock] = useState(loadLock);
   const canEdit = role === 'DIRECTION' && !lock; // classes, tarifs, articles et services : Direction uniquement, tant que ce n'est pas verrouillé
   const [tab, setTab] = useState(() => takeIntent('accounting')?.tab ?? (role === 'DIRECTION' ? 'simple' : 'collect'));
@@ -554,7 +554,7 @@ export default function AccountingModule({ settings, role, account }) {
           );
         })}
       </div>}
-      {tab === 'simple' && (role === 'DIRECTION' || econome) && <SimpleCash tx={tx} labels={simpleLabels} go={setTab} />}
+      {tab === 'simple' && (role === 'DIRECTION' || econome) && <SimpleCash tx={tx} labels={simpleLabels} cash={[...CASH_HISTORY, ...counted(movements)]} go={setTab} onImport={role === 'DIRECTION' ? () => { setIntent('import', { open: true }); goScreen?.('import'); } : null} />}
       {tab === 'collect' && <CollectPayment settings={settings} articles={articles} accounts={accounts} setAccounts={setAccounts} reductionTypes={reductionTypes} issued={receipts} onCollected={onCollected} cashier={actor} closed={closed} canCatchUp={role === 'DIRECTION'} />}
       {tab === 'receipts' && <CashControl role={role} actor={actor} receipts={receipts} setReceipts={setReceipts} audit={audit} setAudit={setAudit} movements={movements} setMovements={setMovements} accounts={accounts} setAccounts={setAccounts} closings={closings} setClosings={setClosings} safe={CASH_SAFE} settings={settings} salariesPaid={cashSalariesPaid(payroll, salaryPayments)} />}
       {tab === 'salaries' && <Salaries role={role} actor={actor} settings={settings} payroll={payroll} setPayroll={setPayroll} rates={rates} setRates={setRates} payments={salaryPayments} setPayments={setSalaryPayments} validated={payrollValidated} setValidated={setPayrollValidated} movements={movements} setMovements={setMovements} setAudit={setAudit} safe={CASH_SAFE} />}
