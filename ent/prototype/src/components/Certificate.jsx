@@ -14,7 +14,7 @@ const TODAY = today();
 
 // Signataires possibles (Direction)
 export const SIGNATORIES = [
-  { id: 'ADJOINTE', intro: 'Sheena Lo Thion Kao, Directrice Adjointe de Chateaubriand', title: 'La Directrice Adjointe,', name: 'Sheena Lo' },
+  { id: 'ADJOINTE', intro: 'Sheena LO, Directrice Adjointe de Chateaubriand', title: 'La Directrice Adjointe,', name: 'Sheena LO' },
   { id: 'CHEFFE', intro: 'Cheffe d\'établissement de Chateaubriand', title: 'La Cheffe d\'Établissement,', name: '' },
 ];
 // Signataires du site ouvert : à Tana, seule la Cheffe d'établissement (Mme Ratsimbazafy, cheffe des deux sites) ;

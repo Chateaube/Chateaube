@@ -12,6 +12,27 @@ import { loadCertRequests, takeCertRequest, updateCertRequest, OPEN } from '../o
 import { meLabel, loadMe } from '../identity.js';
 import { askText } from './Dialogs.jsx';
 import { certificatePdf, toBase64 } from '../pdf/certificatePdf.js';
+import { CASH_ACCOUNTS, duesStatus } from './CollectPayment.jsx';
+import { lateTuition, mustRefuse, refusalText } from '../rules/certFees.js';
+import { formatAr } from '../rules/finance.js';
+import { today } from '../clock.js';
+
+// frais de scolarité en retard de l'élève du document (même nom et même classe dans la caisse)
+const foldName = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+function tuitionOf(profile, settings) {
+  if (!settings || !profile) return null;
+  try {
+    const a = CASH_ACCOUNTS.find((x) => foldName(x.name) === foldName(`${profile.lastName} ${profile.firstName}`) && (!profile.cls || x.cls === profile.cls));
+    return a ? lateTuition(duesStatus([a], settings, today(), 'ECOLAGE')[0]) : null;
+  } catch { return null; }
+}
+function FeesNote({ late }) {
+  if (!late) return <p className="mt-2 text-xs text-slate-500">Frais de scolarité : élève introuvable dans la caisse, vérifiez avant de signer.</p>;
+  if (!late.months.length) return <p className="mt-2 text-xs text-emerald-700">Frais de scolarité à jour.</p>;
+  return mustRefuse(late)
+    ? <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm font-medium text-red-800">{late.months.length} mois de frais de scolarité en retard ({late.months.join(', ')} · {formatAr(late.amount)}) : à refuser.</p>
+    : <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">1 mois en retard ({late.months.join(', ')}) : vous pouvez signer.</p>;
+}
 
 // Documents à signer : le secrétariat ou la vie scolaire demande, la Direction reçoit la demande
 // (même absente, sur son téléphone) et signe numériquement, puis le document revient au secrétariat :
@@ -38,6 +59,17 @@ function Sheet({ r, data, withStamp }) {
     </div>
   );
 }
+
+/** Le PDF exact qui partira par e-mail (signature et tampon à leur place), ouvert dans un nouvel onglet. */
+async function openPdf({ profile, signatory, signatureUrl, stampUrl, code = 'APERCU' }) {
+  const tab = window.open('', '_blank');
+  try {
+    const bytes = await certificatePdf({ profile, signatory, date: new Date().toISOString().slice(0, 10), code, signatureUrl, stampUrl });
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    if (tab) tab.location.href = url; else window.location.assign(url);
+  } catch { tab?.close(); window.alert('L\'aperçu du PDF n\'a pas pu être préparé. Rechargez la page.'); }
+}
+const SAMPLE = { lastName: 'NOM', firstName: 'Prénom', cls: '1re STMG', birthDate: '2009-01-01', sex: 'F', birthPlace: 'Tamatave' };
 
 /* ---------- Direction : ma signature et le tampon ---------- */
 function SignatureSetup({ me, data, refresh }) {
@@ -83,6 +115,16 @@ function SignatureSetup({ me, data, refresh }) {
           <input ref={stampRef} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setStamp(await imageToDataUrl(f, 600, 0.9)); refresh(); } }} />
         </div>
       </div>
+      {(mine || data.stamp) && (
+        <div className="mt-4 rounded-xl bg-slate-50 p-3">
+          <p className="text-sm font-semibold text-slate-800">Aperçu : où vont la signature et le tampon</p>
+          <div className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] bg-white" style={{ zoom: 0.55 }}>
+            <CertificateSheet profile={SAMPLE} signatory={me} date={new Date().toISOString().slice(0, 10)} signatureUrl={mine?.dataUrl ?? null} stampUrl={data.stamp} code="APERCU" />
+          </div></div>
+          <Button variant="secondary" className="mt-2 !py-1 text-xs" onClick={() => openPdf({ profile: SAMPLE, signatory: me, signatureUrl: mine?.dataUrl, stampUrl: data.stamp })}>Voir le PDF envoyé par e-mail</Button>
+          <p className="mt-1 text-xs text-slate-500">Élève fictif. Mal placé ou trop pâle : reprenez la photo de plus près, sur fond blanc.</p>
+        </div>
+      )}
     </Card>
   );
 }
@@ -140,7 +182,7 @@ function Verify({ data }) {
   );
 }
 
-export default function SignaturesModule({ role, account }) {
+export default function SignaturesModule({ role, account, settings }) {
   const [data, setData] = useState(loadSignatures);
   const refresh = () => setData(loadSignatures());
   const isDirection = role === 'DIRECTION';
@@ -199,7 +241,7 @@ export default function SignaturesModule({ role, account }) {
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      {['DIRECTION', 'BUREAU'].includes(role) && <OnlineCertRequests role={role} onSigned={refresh} signer={isDirection ? me.id : null} />}
+      {['DIRECTION', 'BUREAU'].includes(role) && <OnlineCertRequests role={role} onSigned={refresh} signer={isDirection ? me.id : null} settings={settings} />}
 
       {!isDirection && <NewRequest role={role} onDone={refresh} />}
 
@@ -210,7 +252,10 @@ export default function SignaturesModule({ role, account }) {
             {mine.map((r) => (
               <div key={r.id} className="rounded-xl border border-slate-200 p-3">
                 <p className="mb-2 text-sm"><strong>{DOCUMENT_KINDS[r.kind]}</strong> — {profileKey(r.profile)} ({r.profile.cls}) · demandé par {WHO[r.requestedBy] ?? r.requestedBy} le {fmt(r.requestedAt)}{r.reason ? ` · ${r.reason}` : ''} · {DELIVERY[r.delivery]}</p>
-                <div className="overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] origin-top-left scale-[0.5] sm:scale-[0.75]" style={{ marginBottom: '-74mm' }}><Sheet r={r} data={data} /></div></div>
+                <div className="overflow-x-auto rounded-lg bg-slate-100 p-2"><div className="w-[210mm] bg-white" style={{ zoom: 0.6 }}><Sheet r={{ ...r, status: 'SIGNEE', signedAt: new Date().toISOString(), signatureUrl: data.officials[me.id]?.dataUrl, code: 'APERCU' }} data={data} withStamp={r.delivery === 'EMAIL'} /></div></div>
+                <p className="mt-1 text-xs text-slate-500">Aperçu avec votre signature{r.delivery === 'EMAIL' ? ' et le tampon' : ''}, tels qu'ils seront posés.{' '}
+                  {r.delivery === 'EMAIL' && <button type="button" className="font-medium text-navy-700 underline" onClick={() => openPdf({ profile: r.profile, signatory: me, signatureUrl: data.officials[me.id]?.dataUrl, stampUrl: data.stamp })}>Voir le PDF</button>}</p>
+                <FeesNote late={tuitionOf(r.profile, settings)} />
                 {refusing === r.id ? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="Motif du refus" className={`min-w-[220px] flex-1 ${inputCls}`} />
@@ -219,7 +264,8 @@ export default function SignaturesModule({ role, account }) {
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button disabled={sending === r.id} onClick={() => decide(r, 'SIGNEE')}>{r.delivery === 'EMAIL' && ONLINE ? (sending === r.id ? 'Envoi…' : 'Signer et envoyer') : 'Signer'}</Button>
-                    <Button variant="secondary" onClick={() => { setRefusing(r.id); setNote(''); }}>Refuser…</Button>
+                    <Button variant={mustRefuse(tuitionOf(r.profile, settings)) ? 'primary' : 'secondary'} className={mustRefuse(tuitionOf(r.profile, settings)) ? '!bg-red-700' : ''}
+                      onClick={() => { const late = tuitionOf(r.profile, settings); setRefusing(r.id); setNote(mustRefuse(late) ? refusalText(late) : ''); }}>Refuser…</Button>
                   </div>
                 )}
               </div>
@@ -269,7 +315,7 @@ export default function SignaturesModule({ role, account }) {
 
 /* ---------- Demandes faites en ligne par les élèves (Direction et secrétariat) ---------- */
 // Le premier qui clique « Je m'en occupe » prend la demande ; elle part ensuite à la signature comme les autres.
-export function OnlineCertRequests({ role, onSigned, signer = null }) {
+export function OnlineCertRequests({ role, onSigned, signer = null, settings = null }) {
   const [list, setList] = useState(null);
   const [msg, setMsg] = useState('');
   const by = meLabel(role === 'DIRECTION' ? 'DIRECTION' : 'BUREAU');
@@ -305,13 +351,14 @@ export function OnlineCertRequests({ role, onSigned, signer = null }) {
               <span className="min-w-[220px] flex-1">
                 <strong>{r.lastName} {r.firstName}</strong> ({r.cls}) · {r.delivery === 'EMAIL' ? `par e-mail (${r.email})` : 'à retirer au secrétariat'}
                 <span className="block text-xs text-slate-500">Demandé le {fmt(r.createdAt)}{r.reason ? ` · ${r.reason}` : ''}{r.takenBy ? ` · pris par ${r.takenBy}` : ''}{r.signatureId ? ' · envoyé à la signature' : ''}</span>
+                {(() => { const late = tuitionOf({ lastName: r.lastName, firstName: r.firstName, cls: r.cls }, settings); return late?.months.length ? <span className={`block text-xs font-medium ${mustRefuse(late) ? 'text-red-700' : 'text-amber-700'}`}>Frais de scolarité : {late.months.length} mois en retard ({late.months.join(', ')}){mustRefuse(late) ? ' — à refuser' : ''}</span> : null; })()}
               </span>
               {r.status === 'NOUVELLE' && <Button className="!py-1 text-xs" onClick={() => take(r)}>Je m'en occupe</Button>}
               {r.status === 'EN_COURS' && !r.signatureId && <Button className="!py-1 text-xs" onClick={() => toSignature(r)}>{signer ? 'Préparer le certificat' : 'Faire signer'}</Button>}
               {r.status === 'EN_COURS' && r.delivery === 'PAPIER' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'PRETE', readyAt: new Date().toISOString() })}>Prêt au secrétariat</Button>}
               {r.status === 'EN_COURS' && r.delivery === 'EMAIL' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'ENVOYEE', sentAt: new Date().toISOString() })}>Envoyé par e-mail</Button>}
               {r.status === 'PRETE' && <Button variant="secondary" className="!py-1 text-xs" onClick={() => act(r, { status: 'REMISE', handedAt: new Date().toISOString() })}>Remis à l'élève</Button>}
-              {OPEN.includes(r.status) && <button type="button" className="text-xs text-red-700" onClick={async () => { const note = await askText('Motif (montré à l\'élève)'); if (note) act(r, { status: 'REFUSEE', note: note.slice(0, 200) }); }}>Refuser</button>}
+              {OPEN.includes(r.status) && <button type="button" className="text-xs text-red-700" onClick={async () => { const late = tuitionOf({ lastName: r.lastName, firstName: r.firstName, cls: r.cls }, settings); const note = await askText('Motif (montré à l\'élève)', { initial: mustRefuse(late) ? refusalText(late) : '' }); if (note) act(r, { status: 'REFUSEE', note: note.slice(0, 200) }); }}>Refuser</button>}
             </li>
           ))}
         </ul>

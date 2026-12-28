@@ -46,17 +46,22 @@ export async function publishNews() {
 const rawList = (k) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? null; } catch { return null; } };
 const lifeData = () => ({ attendance: rawList('ent-absences-eleves-v1') ?? [], passport: rawList('ent-passeport-v3') ?? {}, sanctions: rawList('ent-s-sanctions') ?? [], objects: rawList('ent-objets-v1') ?? [], releve: rawList(RELEVE_KEY)?.students ?? {}, timetable: loadTimetable() ?? [] });
 let lastEng = null;
+// frais de scolarité (Direction et secrétariat, caisse sur cet appareil) : fiche → { since, months } | null,
+// undefined si l'élève n'est pas dans la caisse (on garde alors ce qui est déjà sur sa fiche)
+let tuitionLookup = null;
+export const setTuitionLookup = (fn) => { tuitionLookup = fn; lastEng = null; };
 export async function publishEngagements() {
   const life = lifeData();
-  const sig = JSON.stringify([loadEngagements(), loadCatalogue(), life, lastNotice().toISOString()]); // nouvel envoi (8 h, 14 h, 17 h) : fiches revues
+  const sig = JSON.stringify([loadEngagements(), loadCatalogue(), life, lastNotice().toISOString(), tuitionLookup ? Math.floor(Date.now() / 600_000) : 0]); // nouvel envoi (8 h, 14 h, 17 h) : fiches revues
   if (sig === lastEng) return 0;
   const students = currentStudents() ?? [];
   const sexOf = (name) => students.find((s) => `${s.lastName} ${s.firstName}`.trim() === name)?.sex;
   let n = 0;
   for (const d of await fetchDocs('ELEVE')) {
     const v = d.value ?? {}; const name = `${v.lastName ?? ''} ${v.firstName ?? ''}`.trim();
-    const l = { ...labelsFor(name, sexOf(name)), vie: lifeOf(name, life) };
-    if (JSON.stringify(l) === JSON.stringify({ engagements: v.engagements ?? [], attestations: v.attestations ?? [], vie: v.vie ?? null })) continue;
+    let frais; try { frais = tuitionLookup?.(v); } catch { frais = undefined; }
+    const l = { ...labelsFor(name, sexOf(name)), vie: lifeOf(name, life), frais: frais === undefined ? (v.frais ?? null) : frais };
+    if (JSON.stringify(l) === JSON.stringify({ engagements: v.engagements ?? [], attestations: v.attestations ?? [], vie: v.vie ?? null, frais: v.frais ?? null })) continue;
     const { error } = await supabase.from('ent_doc').update({ value: { ...v, ...l } }).eq('key', d.key);
     if (error) throw new Error(error.message);
     n += 1;

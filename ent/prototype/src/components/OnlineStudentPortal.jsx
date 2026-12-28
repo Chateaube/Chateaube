@@ -1,3 +1,4 @@
+import { sinceText } from '../rules/certFees.js';
 import { activeSite, SITE_NAMES } from '../site.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useMemo, useState } from 'react';
@@ -404,6 +405,9 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
                 <HomeworkTodo items={hw.todo.slice(0, 4)} cls={me.cls} />
                 <button type="button" onClick={() => go('cahier')} className="mt-3 text-sm font-medium text-navy-600">Tout le cahier de textes ›</button>
               </Box>
+            )}
+            {parent && me.frais && (
+              <p className="rounded-2xl bg-red-50 p-4 text-sm font-medium text-red-800">Frais de scolarité à régulariser depuis le {sinceText(me.frais.since)}. Merci de passer au secrétariat ; les certificats de scolarité sont délivrés après régularisation.</p>
             )}
             {keyDateAlerts(school?.events ?? [], today(), { cls: me.cls, before: 0 }).length > 0 && (
               <Box title="À ne pas manquer">
