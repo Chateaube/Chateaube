@@ -46,8 +46,8 @@ export async function publishNews() {
 const rawList = (k) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? null; } catch { return null; } };
 const lifeData = () => ({ attendance: rawList('ent-absences-eleves-v1') ?? [], passport: rawList('ent-passeport-v3') ?? {}, sanctions: rawList('ent-s-sanctions') ?? [], objects: rawList('ent-objets-v1') ?? [], releve: rawList(RELEVE_KEY)?.students ?? {}, timetable: loadTimetable() ?? [] });
 let lastEng = null;
-// frais de scolarité (Direction et secrétariat, caisse sur cet appareil) : fiche → { since, months } | null,
-// undefined si l'élève n'est pas dans la caisse (on garde alors ce qui est déjà sur sa fiche)
+// frais (Direction et secrétariat, caisse sur cet appareil) : fiche → { flag, statement } | null (éteint : on retire),
+// undefined si l'élève n'est pas dans la caisse (on garde alors ce qui est déjà enregistré)
 let tuitionLookup = null;
 export const setTuitionLookup = (fn) => { tuitionLookup = fn; lastEng = null; };
 export async function publishEngagements() {
@@ -56,17 +56,34 @@ export async function publishEngagements() {
   if (sig === lastEng) return 0;
   const students = currentStudents() ?? [];
   const sexOf = (name) => students.find((s) => `${s.lastName} ${s.firstName}`.trim() === name)?.sex;
-  let n = 0;
+  let n = 0; const statements = {};
   for (const d of await fetchDocs('ELEVE')) {
     const v = d.value ?? {}; const name = `${v.lastName ?? ''} ${v.firstName ?? ''}`.trim();
-    let frais; try { frais = tuitionLookup?.(v); } catch { frais = undefined; }
+    let fees; try { fees = tuitionLookup?.(v); } catch { fees = undefined; }
+    const frais = fees === undefined ? undefined : fees?.flag ?? null;
+    if (fees !== undefined) statements[d.key.slice(6)] = fees?.statement ?? null;
     const l = { ...labelsFor(name, sexOf(name)), vie: lifeOf(name, life), frais: frais === undefined ? (v.frais ?? null) : frais };
     if (JSON.stringify(l) === JSON.stringify({ engagements: v.engagements ?? [], attestations: v.attestations ?? [], vie: v.vie ?? null, frais: v.frais ?? null })) continue;
     const { error } = await supabase.from('ent_doc').update({ value: { ...v, ...l } }).eq('key', d.key);
     if (error) throw new Error(error.message);
     n += 1;
   }
+  if (tuitionLookup) n += await publishStatements(statements);
   lastEng = sig; return n;
+}
+
+/** Détail des paiements : sur la fiche du parent seulement (« parent:<id> »), jamais sur celle de l'élève. */
+async function publishStatements(statements) {
+  let n = 0;
+  for (const d of await fetchDocs('PARENT')) {
+    const v = d.value ?? {}; const old = v.fees ?? {}; const fees = {};
+    (v.children ?? []).forEach((id) => { const st = id in statements ? statements[id] : old[id]; if (st) fees[id] = st; });
+    if (JSON.stringify(fees) === JSON.stringify(old)) continue;
+    const { error } = await supabase.from('ent_doc').update({ value: { ...v, fees } }).eq('key', d.key);
+    if (error) throw new Error(error.message);
+    n += 1;
+  }
+  return n;
 }
 
 let started = false;

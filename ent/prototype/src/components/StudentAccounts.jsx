@@ -29,7 +29,7 @@ const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toU
 const when = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const ORDER = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
 
-export default function StudentAccounts({ settings }) {
+export default function StudentAccounts({ settings, onChange }) {
   const students = currentStudents();
   const classes = useMemo(() => [...new Set(students.map((s) => s.cls).filter(Boolean))].sort((a, b) => ((ORDER.indexOf(a) + 1) || 99) - ((ORDER.indexOf(b) + 1) || 99)), [students.length]);
   const [cls, setCls] = useState(() => classes.find((c) => /^Terminale/.test(c)) ?? classes[0] ?? '');
@@ -151,7 +151,7 @@ export default function StudentAccounts({ settings }) {
           )}
         </Card>
       )}
-      {!slips && students.length > 0 && accounts && <ParentAccounts list={list} accountOf={accountOf} call={call} />}
+      {!slips && students.length > 0 && accounts && <ParentAccounts list={list} accountOf={accountOf} call={call} settings={settings} onChange={onChange} />}
     </div>
   );
 }

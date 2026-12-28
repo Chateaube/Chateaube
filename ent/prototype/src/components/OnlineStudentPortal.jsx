@@ -25,6 +25,7 @@ import { liveNotesView } from '../online/autoNotes.js';
 import { inBulletinOrder } from '../rules/studentNotes.js';
 import CertificateRequest from './CertificateRequest.jsx';
 import { fetchDoc } from '../online/docs.js';
+import FamilyFeesView from './FamilyFeesView.jsx';
 import { homeworkKey, homeworkView } from '../online/homework.js';
 
 // Portail des élèves, version en ligne  : emploi du temps du jour,
@@ -439,7 +440,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
             <div className="grid grid-cols-2 gap-3">
-              {[...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([id, , , ready]) => ready && !(parent && id === 'certificat')).map(([id, label0, icon, ready, label = parent ? label0.replace(/^Ma /, '') : label0]) => ( // rubriques pas encore prêtes : masquées
+              {[...(parent && me.statement ? [['frais', 'Frais de scolarité', 'wallet', true]] : []), ...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([id, , , ready]) => ready && !(parent && id === 'certificat')).map(([id, label0, icon, ready, label = parent ? label0.replace(/^Ma /, '') : label0]) => ( // rubriques pas encore prêtes : masquées
                 <button key={id} type="button" disabled={!ready} onClick={() => go(id)}
                   className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center text-sm font-medium shadow-soft ${ready ? 'bg-white text-slate-900' : 'bg-white/60 text-slate-400'}`}>
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${ready ? 'bg-navy-50 text-navy-700' : 'bg-slate-100 text-slate-400'}`}><Icon name={icon} /></span>
@@ -460,6 +461,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
             </Box>
           </>)}
           {view === 'schooldocs' && <FamilyDocuments audience={parent ? 'PARENT' : 'ELEVE'} />}
+          {parent && view === 'frais' && me.statement && <FamilyFeesView statement={me.statement} />}
           {view === 'certificat' && <CertificateRequest me={me} preview={Boolean(preview)} />}
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
         </Gate>

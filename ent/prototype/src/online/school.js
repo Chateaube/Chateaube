@@ -46,7 +46,7 @@ export async function loadParentContext(accountId) {
   const [link, ecole, vie] = await Promise.all([fetchDoc(`parent:${accountId}`), fetchDoc('ecole'), fetchDoc('ecole-vie').catch(() => null)]);
   const ids = Array.isArray(link?.value?.children) ? link.value.children : [];
   const docs = await Promise.all(ids.map((id) => fetchDoc(`eleve:${id}`).catch(() => null)));
-  kids = ids.map((id, i) => (docs[i]?.value ? { id, ...docs[i].value } : null)).filter(Boolean);
+  kids = ids.map((id, i) => (docs[i]?.value ? { id, ...docs[i].value, statement: link.value.fees?.[id] ?? null } : null)).filter(Boolean);
   news = vie?.value ?? null;
   school = ecole?.value ?? null;
   setRemoteImport({ students: kids.map((k) => ({ cls: k.cls, lastName: k.lastName, firstName: k.firstName, specialties: k.specialties ?? [] })), timetable: school?.timetable ?? [], importedAt: school?.sentAt ?? 'x' });

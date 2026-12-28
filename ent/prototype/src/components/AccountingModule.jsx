@@ -22,6 +22,7 @@ import { kitFor } from '../rules/manuals.js';
 import { EXPENSES, SUPPLIERS } from '../data/treasury.js';
 import { toTransactions } from '../rules/treasury.js';
 import { payOf, rateOn } from '../rules/payroll.js';
+import SimpleCash from './SimpleCash.jsx';
 import { ExpensesTab, TreasuryDashboard } from './Treasury.jsx';
 import { featureVisible } from '../features.js';
 import { DunningAlerts, SeparateJournals } from './FinancePanels.jsx';
@@ -450,9 +451,9 @@ function CashTab({ movements, setMovements, role, account }) {
 // Onglets optionnels : affichage réglé par la Direction (features.js)
 const TAB_FEATURE = { fees: 'caisse.tarifs', articles: 'caisse.articles', reductions: 'caisse.reductions' };
 // Ordre : le quotidien d'abord ; le paramétrage de l'année (fixé une fois puis verrouillé) à la fin.
-const DAILY_TABS = ['collect', 'receipts', 'dunning', 'proforma', 'expenses', 'cash'];
+const DAILY_TABS = ['simple', 'collect', 'receipts', 'dunning', 'proforma', 'expenses', 'cash'];
 const SETUP_GROUP = ['salaries', 'treasury', 'offbooks', 'fees', 'articles', 'reductions'];
-const TABS = [['collect', 'Encaisser'], ['receipts', 'Reçus & clôture'], ['dunning', 'Impayés & relances'], ['proforma', 'Factures pro forma'], ['expenses', 'Dépenses & fournisseurs'], ['cash', 'Autres mouvements d\'espèces'], ['salaries', 'Salaires'], ['treasury', 'Trésorerie', 'DIRECTION'], ['offbooks', 'Hors comptes', 'DIRECTION'], ['fees', 'Classes & tarifs'], ['articles', 'Articles & services'], ['reductions', 'Réductions']];
+const TABS = [['simple', 'En bref', 'DIRECTION'], ['collect', 'Encaisser'], ['receipts', 'Reçus & clôture'], ['dunning', 'Impayés & relances'], ['proforma', 'Factures pro forma'], ['expenses', 'Dépenses & fournisseurs'], ['cash', 'Autres mouvements d\'espèces'], ['salaries', 'Salaires'], ['treasury', 'Trésorerie', 'DIRECTION'], ['offbooks', 'Hors comptes', 'DIRECTION'], ['fees', 'Classes & tarifs'], ['articles', 'Articles & services'], ['reductions', 'Réductions']];
 const SETUP_TABS = ['fees', 'articles', 'reductions'];
 // Paramétrage verrouillé pour l'année (Direction) : plus de modification jusqu'à la fin de l'année scolaire.
 const LOCK_KEY = 'ent-tarifs-verrou-v1';
@@ -466,7 +467,8 @@ const MANUAL_NATURES = { IN: CASH_NATURES.IN.filter((n) => n !== 'Encaissement f
 export default function AccountingModule({ settings, role, account }) {
   const [lock, setLock] = useState(loadLock);
   const canEdit = role === 'DIRECTION' && !lock; // classes, tarifs, articles et services : Direction uniquement, tant que ce n'est pas verrouillé
-  const [tab, setTab] = useState(() => takeIntent('accounting')?.tab ?? 'collect');
+  const [tab, setTab] = useState(() => takeIntent('accounting')?.tab ?? (role === 'DIRECTION' ? 'simple' : 'collect'));
+  const [tools, setTools] = useState(false); // « En bref » : les autres onglets restent repliés
   const [fees, setFees] = usePersistent('ent-k-tarifs', () => [...CLASS_FEES]);
   const [articles, setArticles] = usePersistent('ent-k-articles', () => [...ARTICLES]);
   // grille réelle 2026-2027 (inscription, réinscription, scolarité, fascicule ; test et dossier d'inscription,
@@ -509,6 +511,9 @@ export default function AccountingModule({ settings, role, account }) {
       ? duesStatus(accounts, settings, TODAY).map((x) => ({ id: x.account.id, amount: x.overdue, due: TODAY })).filter((d) => d.amount > 0)
       : FAMILIES.map((f) => ({ id: f.id, amount: accountStatement(f.lines).totals.balance, due: TODAY })).filter((d) => d.amount > 0),
   }), [movements, expenses, payroll, rates, salaryPayments, accounts, settings]);
+  // textes de l'onglet « En bref »
+  const simpleLabels = useMemo(() => Object.fromEntries([
+    ...[...CASH_HISTORY, ...movements].map((m) => [`c-${m.id}`, m.label || m.nature]), ...expenses.map((x) => [`x-${x.id}`, x.label])]), [movements, expenses]);
   const actor = meLabel(role === 'DIRECTION' ? 'DIRECTION' : 'BUREAU');
   const econome = role === 'BUREAU' && isEconome(); // Tana : l'Économe voit aussi la trésorerie
   const closed = closings.some((c) => c.date === TODAY);
@@ -527,11 +532,12 @@ export default function AccountingModule({ settings, role, account }) {
         <div>
           <p className="text-sm font-semibold text-navy-500">Espace comptabilité · {siteName()}</p>
           <h1 className="text-2xl font-semibold text-navy-900">Caisse et comptabilité</h1>
-          <p className="text-sm text-slate-500">Trois journaux étanches : frais de scolarité, frais annexes, droits d'examen.</p>
+          <p className="text-sm text-slate-500">L'argent qui entre et l'argent qui sort de l'école.</p>
         </div>
       </div>
       {/* onglets en deux groupes : le quotidien du secrétariat, puis le suivi et le paramétrage de la Direction */}
-      <div className="space-y-1.5" role="tablist" aria-label="Caisse et comptabilité">
+      {tab === 'simple' && <Button variant="secondary" aria-expanded={tools} onClick={() => setTools(!tools)}>{tools ? 'Masquer les outils détaillés' : 'Outils détaillés (reçus, salaires, tarifs…)'}</Button>}
+      {(tab !== 'simple' || tools) && <div className="space-y-1.5" role="tablist" aria-label="Caisse et comptabilité">
         {[['Quotidien', DAILY_TABS], ['Direction et paramétrage', SETUP_GROUP]].map(([group, ids]) => {
           const list = TABS.filter(([id, , only]) => ids.includes(id) && (!only || only === role || (only === 'DIRECTION' && econome)) && featureVisible(settings, TAB_FEATURE[id], role));
           if (!list.length) return null;
@@ -547,7 +553,8 @@ export default function AccountingModule({ settings, role, account }) {
             </div>
           );
         })}
-      </div>
+      </div>}
+      {tab === 'simple' && (role === 'DIRECTION' || econome) && <SimpleCash tx={tx} labels={simpleLabels} go={setTab} />}
       {tab === 'collect' && <CollectPayment settings={settings} articles={articles} accounts={accounts} setAccounts={setAccounts} reductionTypes={reductionTypes} issued={receipts} onCollected={onCollected} cashier={actor} closed={closed} canCatchUp={role === 'DIRECTION'} />}
       {tab === 'receipts' && <CashControl role={role} actor={actor} receipts={receipts} setReceipts={setReceipts} audit={audit} setAudit={setAudit} movements={movements} setMovements={setMovements} accounts={accounts} setAccounts={setAccounts} closings={closings} setClosings={setClosings} safe={CASH_SAFE} settings={settings} salariesPaid={cashSalariesPaid(payroll, salaryPayments)} />}
       {tab === 'salaries' && <Salaries role={role} actor={actor} settings={settings} payroll={payroll} setPayroll={setPayroll} rates={rates} setRates={setRates} payments={salaryPayments} setPayments={setSalaryPayments} validated={payrollValidated} setValidated={setPayrollValidated} movements={movements} setMovements={setMovements} setAudit={setAudit} safe={CASH_SAFE} />}

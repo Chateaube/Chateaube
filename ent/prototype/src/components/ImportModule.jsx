@@ -18,6 +18,7 @@ import { askConfirm } from './Dialogs.jsx';
 import { isEduFinance, readEduFinance } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
 import { CLASS_FEES } from '../data/accounting.js';
+import { loadMovements } from '../cashStore.js';
 import { accountsKey } from './CollectPayment.jsx';
 import { loadStudentLock, saveStudentLock } from '../rules/studentLock.js';
 import { fillMatricules } from '../rules/enrollment.js';
@@ -44,20 +45,28 @@ function TimetableReport({ t }) {
   );
 }
 
+const keepFees = () => Boolean(readStored('ent-k-tarifs-reels-v1') || readStored('ent-k-tarifs'));
 /** Compte rendu de l'export EduFinance avant de reprendre la caisse. */
 function EduFinanceCard({ edu, hasStudents, onApply, onCancel }) {
   const fmt = (n) => new Intl.NumberFormat('fr-FR').format(n);
   const sum = (l) => fmt(l.reduce((s, x) => s + x.amount, 0));
+  const had = new Set((loadImport()?.payments?.movements ?? []).map((m) => m.id)); const fresh = edu.movements.filter((m) => !had.has(m.id)).length;
+  const lastDay = edu.movements.map((m) => m.date).sort().at(-1);
+  // droits d'examen présents dans les deux : ils compteraient deux fois
+  const exams = edu.movements.filter((m) => m.journal === 'DROITS_EXAMEN');
+  const examsHere = (loadMovements() ?? []).filter((m) => m.journal === 'DROITS_EXAMEN' && m.dir === 'IN').length;
   const byCat = edu.expenses.reduce((m, x) => ({ ...m, [x.category]: (m[x.category] ?? 0) + x.amount }), {});
   return (
     <Card title={`Caisse EduFinance — année ${edu.year ?? '?'}`} subtitle="Rien n'est enregistré avant « Reprendre la caisse »">
       <ul className="space-y-1 text-sm text-slate-800">
-        <li>Tarifs : {edu.fees.length} classes{edu.unmappedClasses.length > 0 && <span className="text-amber-800"> · classe(s) non reconnue(s), à préciser : {edu.unmappedClasses.join(', ')}</span>}</li>
+        <li className="font-semibold">{fresh} encaissement(s) pas encore dans l'ENT · dernier paiement dans ce fichier : {lastDay ? lastDay.split('-').reverse().join('/') : '—'}</li>
+        <li>Tarifs : {keepFees() ? 'ceux de l\'ENT sont gardés' : `${edu.fees.length} classes`}{edu.unmappedClasses.length > 0 && <span className="text-amber-800"> · classe(s) non reconnue(s), à préciser : {edu.unmappedClasses.join(', ')}</span>}</li>
         <li>Élèves : {edu.matched.exact + edu.matched.proche} rapprochés sur {edu.students} ({edu.matched.exact} identiques, {edu.matched.proche} au nom très proche)</li>
         <li>Encaissements : {edu.movements.length} ({sum(edu.movements)} Ar), frais cochés « réglé » sur les comptes</li>
         <li>Dépenses : {edu.expenses.length} ({sum(edu.expenses)} Ar) · versements en banque mis à part : {edu.transfers.length} ({sum(edu.transfers)} Ar)</li>
         <li className="text-xs text-slate-600">{Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c} ${fmt(v)} Ar`).join(' · ')}</li>
       </ul>
+      {exams.length > 0 && examsHere > 0 && <p className="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-800">Attention : ce fichier contient {exams.length} droit(s) d'examen ({sum(exams)} Ar) et l'ENT en a déjà {examsHere}. S'il s'agit des mêmes, ils seraient comptés deux fois : n'importez pas avant d'avoir vérifié.</p>}
       {edu.unmatched.length > 0 && (
         <details className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-950">
           <summary className="font-semibold">{edu.unmatched.length} élève(s) d'EduFinance absents de la liste des élèves : leurs paiements restent dans l'historique, sans compte coché</summary>
@@ -144,7 +153,8 @@ export default function ImportModule({ role = 'DIRECTION' }) {
   const applyEdu = () => {
     const imp = loadImport();
     // tarifs réels par classe (le plan de paiement de chaque classe est gardé)
-    writeStored('ent-k-tarifs', [...CLASS_FEES].map((f) => ({ ...f, ...(edu.fees.find((x) => x.cls === f.cls) ?? {}) })));
+    // tarifs réels déjà fixés dans l'ENT : jamais remplacés par ceux d'EduFinance
+    if (!keepFees()) writeStored('ent-k-tarifs', [...CLASS_FEES].map((f) => ({ ...f, ...(edu.fees.find((x) => x.cls === f.cls) ?? {}) })));
     // paiements : frais réglés par élève + historique de caisse (versements en banque compris)
     const transfers = edu.transfers.map((x) => ({ id: x.id, date: x.date, time: '16:00', agent: 'Reprise EduFinance', dir: 'OUT', nature: 'Dépôt en banque', journal: 'ECOLAGE', label: x.label, method: 'Espèces', amount: x.amount }));
     const paid = { ...(imp.payments?.paid ?? {}) };
@@ -157,7 +167,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     // dépenses de l'année (une reprise précédente est remplacée, les dépenses saisies dans l'ENT sont gardées)
     writeStored('ent-s-depenses', [...(readStored('ent-s-depenses') ?? []).filter((x) => !String(x.id).startsWith('edu-')), ...edu.expenses]);
     const sum = (l) => new Intl.NumberFormat('fr-FR').format(l.reduce((s, x) => s + x.amount, 0));
-    try { sessionStorage.setItem('ent-flash', JSON.stringify({ screen: 'import', text: `Caisse EduFinance reprise : tarifs de ${edu.fees.length} classes, ${edu.movements.length} encaissements (${sum(edu.movements)} Ar), ${edu.expenses.length} dépenses (${sum(edu.expenses)} Ar) et ${edu.transfers.length} versements en banque. Les frais réglés sont cochés sur les comptes des élèves.` })); } catch { /* indisponible */ }
+    try { sessionStorage.setItem('ent-flash', JSON.stringify({ screen: 'import', text: `Caisse EduFinance reprise : ${edu.movements.length} encaissements (${sum(edu.movements)} Ar), ${edu.expenses.length} dépenses (${sum(edu.expenses)} Ar) et ${edu.transfers.length} versements en banque. Les frais réglés sont cochés sur les comptes des élèves.` })); } catch { /* indisponible */ }
     window.location.reload();
   };
   const onBook = (res) => { setExtras(res); if (res.studentsTsv) setStudentsText(res.studentsTsv); if (res.staffTsv) setStaffText(res.staffTsv); setDone(null); };

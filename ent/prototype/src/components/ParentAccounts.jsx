@@ -5,11 +5,14 @@ import { fetchDocs } from '../online/docs.js';
 import { printOnly } from '../print.js';
 import { askConfirm } from './Dialogs.jsx';
 import { lastSeen } from '../rules/logins.js';
+import { lastPayment, hasPayments, lateCount } from '../familyFeesLookup.js';
+import { sinceText } from '../rules/certFees.js';
+import { activeSite } from '../site.js';
 import { guardianPeople, findParent, withChild } from '../rules/parentAccounts.js';
 
 // Comptes des parents (mise à jour 270) : un compte par responsable, relié à ses enfants. Le parent voit ce que
 // voit son enfant (cours, travail à faire, notes publiées, vie scolaire) ; il n'écrit rien.
-export default function ParentAccounts({ list, accountOf, call }) {
+export default function ParentAccounts({ list, accountOf, call, settings, onChange }) {
   const [parents, setParents] = useState(null); const [links, setLinks] = useState({});
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [slips, setSlips] = useState(null);
   const load = async () => {
@@ -84,6 +87,8 @@ export default function ParentAccounts({ list, accountOf, call }) {
   );
 
   return (
+    <>
+    {onChange && <FamilyFees settings={settings} onChange={onChange} />}
     <Card title="3. Comptes des parents" subtitle="Un compte par responsable (onglet 2 du modèle), relié à ses enfants. Le parent voit les cours, le travail à faire, les notes publiées et la vie scolaire de ses enfants ; il n'écrit rien.">
       {err && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-sm text-red-800">{err}</p>}
       {!parents ? <p className="text-sm text-slate-600">{err ? '' : 'Chargement…'}</p> : (
@@ -118,6 +123,24 @@ export default function ParentAccounts({ list, accountOf, call }) {
           })}
         </ul>
       )}
+    </Card>
+    </>
+  );
+}
+
+// Interrupteur : à allumer seulement quand tous les paiements sont saisis (sinon des familles à jour paraîtraient en retard)
+function FamilyFees({ settings, onChange }) {
+  if (activeSite() !== 'TMV') return null;
+  const on = Boolean(settings.familyFees); const last = lastPayment(); const n = hasPayments() ? lateCount(settings) : 0;
+  const toggle = async () => {
+    if (!on && !(await askConfirm(`Dernier paiement enregistré : ${sinceText(last) || 'aucun'}. Tous les paiements reçus depuis sont-ils saisis ? Sinon, des familles à jour verront « à régulariser ». ${n} élève(s) paraissent en retard de 2 mois ou plus.`))) return;
+    onChange({ ...settings, familyFees: !on });
+  };
+  return (
+    <Card title="Frais de scolarité montrés aux familles" subtitle="Le parent voit les paiements faits, ce qui reste dû et les échéances. À partir de 2 mois de retard, la demande de certificat de l'élève est bloquée.">
+      <p className="text-sm">Dernier paiement enregistré : <strong>{sinceText(last) || 'aucun'}</strong> · {n} élève(s) en retard de 2 mois ou plus d'après la caisse.</p>
+      <p className="mt-1 text-sm">{on ? <Badge tone="green">Visible par les familles</Badge> : <Badge tone="amber">Masqué</Badge>}</p>
+      <Button className="mt-2" variant={on ? 'secondary' : 'primary'} disabled={!on && !hasPayments()} onClick={toggle}>{on ? 'Masquer aux familles' : 'Montrer aux familles'}</Button>
     </Card>
   );
 }

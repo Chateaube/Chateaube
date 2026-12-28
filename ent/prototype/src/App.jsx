@@ -77,10 +77,8 @@ import InventoryModule from './components/InventoryModule.jsx';
 import TimetableChanges from './components/TimetableChanges.jsx';
 import InternalResources from './components/InternalResources.jsx';
 import SignaturesModule, { CertRequestsWatch } from './components/SignaturesModule.jsx';
-import { CASH_ACCOUNTS, duesStatus, accountsKey } from './components/CollectPayment.jsx';
 import { setTuitionLookup } from './online/schoolNews.js';
-import { feesFlag } from './rules/certFees.js';
-import { readStored } from './persist.js';
+import { feesForFamily } from './familyFeesLookup.js';
 import { PublicPreregistration } from './components/FamilyRequests.jsx';
 import SchoolLifeModule from './components/SchoolLifeModule.jsx';
 import MandatesAdmin from './components/MandatesAdmin.jsx';
@@ -346,12 +344,7 @@ export default function App() {
   // frais de scolarité sur la fiche des élèves (2 mois de retard : demande de certificat bloquée, message aux parents)
   React.useEffect(() => {
     if (!ONLINE || !['DIRECTION', 'BUREAU'].includes(loadMe()?.role) || activeSite() !== 'TMV') return;
-    setTuitionLookup((v) => {
-      if (!readStored(accountsKey())) return undefined; // paiements pas sur cet appareil : on ne touche à rien
-      const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
-      const a = CASH_ACCOUNTS.find((x) => fold(x.name) === fold(`${v.lastName} ${v.firstName}`) && x.cls === v.cls);
-      return a ? feesFlag(duesStatus([a], settings, today(), 'ECOLAGE')[0]) : undefined;
-    });
+    setTuitionLookup((v) => feesForFamily(v, settings));
   }, [settings]);
 
   // vraies données : le profil est celui de la personne de cet appareil
