@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Card } from './ui.jsx';
 import { formatAr } from '../rules/finance.js';
-import { simpleMonth, lastDate } from '../rules/simpleCash.js';
+import { simpleMonth, lastDate, toCheck } from '../rules/simpleCash.js';
 import { sinceText } from '../rules/certFees.js';
 import { today } from '../clock.js';
 
@@ -13,6 +13,7 @@ export default function SimpleCash({ tx, labels, cash, go, onImport }) {
   const [month, setMonth] = useState(() => months.find((m) => simpleMonth(tx, m).rows.length) ?? months[0]); // dernier mois avec des opérations
   const [only, setOnly] = useState(''); const [all, setAll] = useState(false);
   const v = simpleMonth(tx, month, labels, cash); const last = lastDate(tx, 'RECETTE'); const lastOut = lastDate(tx, 'DEPENSE');
+  const check = toCheck(v.rows);
   const rows = v.rows.filter((r) => !only || r.dir === only); const shown = all ? rows : rows.slice(0, 30);
   const lateDays = last ? Math.round((new Date(today()) - new Date(last)) / 86_400_000) : null;
   const box = (dir, title, n, cls) => (
@@ -44,7 +45,15 @@ export default function SimpleCash({ tx, labels, cash, go, onImport }) {
           {box('DRAW', 'Prélèvements de la Direction', v.draw, 'bg-amber-50 text-amber-950')}
           <div className="rounded-2xl bg-slate-100 p-4"><span className="block text-sm">Mis à la banque</span><span className="block text-xl font-semibold">{formatAr(v.bank)}</span></div>
         </div>
-        <p className="mt-3 rounded-2xl bg-navy-50 p-4 text-sm text-navy-900">Solde {month ? 'du mois' : 'de l\'année'} : <strong className="text-lg">{formatAr(v.left)}</strong><span className="block text-xs">Reçu − dépenses − prélèvements − banque{month ? '' : '. C\'est le « Solde » du tableau de bord d\'EduFinance ; ce que vous avez saisi seulement dans l\'ENT (droits d\'examen) fait la différence'}.</span></p>
+        <p className="mt-3 rounded-2xl bg-navy-50 p-4 text-sm text-navy-900">Solde {month ? 'du mois' : 'de l\'année'} : <strong className="text-lg">{formatAr(v.left)}</strong><span className="block text-xs">Reçu − dépenses − prélèvements − banque, sans les droits d'examen{month ? '' : ' : à comparer au « Solde » d\'EduFinance'}.</span></p>
+        {(v.exam.in > 0 || v.exam.out > 0) && (
+          <p className="mt-3 rounded-2xl bg-violet-50 p-4 text-sm text-violet-950">Droits d'examen (argent des centres, à part) : <strong className="text-lg">{formatAr(v.exam.left)}</strong> {v.exam.left < 0 ? 'de plus reversés que reçus' : 'encore à reverser'}<span className="block text-xs">Reçus {formatAr(v.exam.in)} − reversés aux centres {formatAr(v.exam.out)}</span></p>
+        )}
+        {[[check.typed, 'Saisi directement dans l\'ENT (à retrouver dans EduFinance)'], [check.twins.flat(), 'Lignes identiques : peut-être comptées deux fois']].map(([list, title]) => list.length > 0 && (
+          <details key={title} className="mt-3 text-sm"><summary className="cursor-pointer font-medium text-navy-700">{title} : {list.length} ligne{list.length > 1 ? 's' : ''}</summary>
+            <ul className="mt-2 divide-y divide-slate-100">{list.map((r) => <li key={r.id} className="flex justify-between gap-3 py-1.5"><span>{r.label}<span className="block text-xs text-slate-500">{sinceText(r.date)}</span></span><span className="whitespace-nowrap">{r.dir === 'IN' ? '+' : '−'} {formatAr(r.amount)}</span></li>)}</ul>
+          </details>
+        ))}
         {v.byCategory.length > 0 && (
           <details className="mt-3 text-sm"><summary className="cursor-pointer font-medium text-navy-700">Dépenses par type</summary>
             <ul className="mt-2 divide-y divide-slate-100">{v.byCategory.map(([c, n]) => <li key={c} className="flex justify-between gap-3 py-1.5"><span>{c}</span><span className="whitespace-nowrap">{formatAr(n)}</span></li>)}</ul>

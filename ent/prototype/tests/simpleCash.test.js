@@ -19,3 +19,18 @@ test('caisse en bref : entré, sorti, différence, sans compter deux fois', () =
   assert.equal(v.rows[0].label, 'Craies');
   assert.equal(lastDate(tx, 'RECETTE'), '2026-12-01');
 });
+
+test('caisse en bref : droits d\'examen à part, lignes à vérifier', async () => {
+  const { toCheck } = await import('../src/rules/simpleCash.js');
+  const cash = [
+    { id: 'rep-PAY-1', date: '2026-11-01', dir: 'IN', nature: 'Encaissement famille', journal: 'ECOLAGE', amount: 100, label: 'Écolage — ESSAI A' },
+    { id: 'rep-PAY-1b', date: '2026-11-01', dir: 'IN', nature: 'Encaissement famille', journal: 'ECOLAGE', amount: 100, label: 'Écolage — ESSAI A' },
+    { id: 'exa-1', date: '2026-11-02', dir: 'IN', nature: 'Encaissement famille', journal: 'DROITS_EXAMEN', amount: 900 },
+    { id: 'z', date: '2026-12-02', dir: 'OUT', nature: "Reversement centre d'examen", journal: 'DROITS_EXAMEN', amount: 600 },
+    { id: 'r-1', date: '2026-12-03', dir: 'IN', nature: 'Encaissement famille', journal: 'ECOLAGE', amount: 7, label: 'Tee-shirt' },
+  ];
+  const v = simpleMonth(toTransactions({ cash }), '', Object.fromEntries(cash.map((m) => [`c-${m.id}`, m.label])), cash);
+  assert.deepEqual([v.in, v.out, v.left, v.exam], [207, 0, 207, { in: 900, out: 600, left: 300 }]);
+  const c = toCheck(v.rows);
+  assert.deepEqual(c.typed.map((r) => r.id), ['c-r-1']); assert.equal(c.twins.length, 1);
+});

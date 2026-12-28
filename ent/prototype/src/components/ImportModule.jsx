@@ -16,6 +16,7 @@ import { saveInventory } from '../careStore.js';
 import BackupCard from './BackupCard.jsx';
 import { askConfirm } from './Dialogs.jsx';
 import { sameOperation, withoutRepeated } from '../rules/cashMerge.js';
+import { closest } from '../rules/nameMatch.js';
 import { isEduFinance, readEduFinance, matcher } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
 import { takeIntent } from '../navIntent.js';
@@ -175,7 +176,20 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     try { sessionStorage.setItem('ent-flash', JSON.stringify({ screen: 'import', text: `Caisse EduFinance reprise : ${edu.movements.length} encaissements (${sum(edu.movements)} Ar), ${edu.expenses.length} dépenses (${sum(edu.expenses)} Ar) et ${edu.transfers.length} versements en banque. Les frais réglés sont cochés sur les comptes des élèves.` })); } catch { /* indisponible */ }
     window.location.reload();
   };
-  const onBook = (res) => { setExtras(res); if (res.studentsTsv) setStudentsText(res.studentsTsv); if (res.staffTsv) setStaffText(res.staffTsv); setDone(null); };
+  // paiements dont le nom n'est pas dans la liste : la Direction choisit l'élève (proposé si un seul ressemble nettement)
+  const [attach, setAttach] = useState({});
+  const unknown = useMemo(() => {
+    const moves = extras?.payments?.movements ?? []; if (!moves.length || !current?.students?.length) return [];
+    const known = [...current.students, ...(current.profiles ?? []).filter((x) => !x.deleted)];
+    const full = (x) => fold(`${x.lastName} ${x.firstName}`); const names = [...new Set(known.map(full))]; const set = new Set(names);
+    const mats = new Set(known.map((x) => String(x.number ?? x.id ?? '').trim().toUpperCase()).filter(Boolean)); const near = matcher(known);
+    const mine = new Set((extras.studentsTsv ? analyzeStudents(parseTable(extras.studentsTsv).rows).students : []).map((x) => full(x.student)));
+    const out = new Map();
+    moves.forEach((m) => { if (set.has(m.student) || mine.has(m.student) || (m.mat && mats.has(m.mat)) || near(m.student).student) return; const o = out.get(m.student) ?? { name: m.student, n: 0, total: 0 }; o.n += 1; o.total += m.amount; out.set(m.student, o); });
+    return [...out.values()].map((o) => ({ ...o, ...closest(o.name, names) }));
+  }, [extras, current]);
+  const chosen = (u) => attach[u.name] ?? u.best;
+  const onBook = (res) => { setAttach({}); setExtras(res); if (res.studentsTsv) setStudentsText(res.studentsTsv); if (res.staffTsv) setStaffText(res.staffTsv); setDone(null); };
 
   const analysis = useMemo(() => (studentsText.trim() ? analyzeStudents(parseTable(studentsText).rows) : null), [studentsText]);
   const assignments = useMemo(() => (staffText.trim() ? parseAssignments(parseTable(staffText).rows) : null), [staffText]);
@@ -219,6 +233,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       // nom presque identique à un seul élève (« RAKOTO Hery » / « RAKOTO Hery Lala ») : rattaché, comme pour EduFinance
       const near = matcher(known); const full = (x) => fold(`${x.lastName} ${x.firstName}`);
       const rename = {}; Object.keys(extras.payments.paid).filter((k) => !k.startsWith('#') && !inList.has(k)).forEach((k) => { const r = near(k).student; if (r) rename[k] = full(r); });
+      unknown.forEach((u) => { if (chosen(u)) rename[u.name] = chosen(u); });
       extras.payments.movements.forEach((m) => { if (rename[m.student]) m.student = rename[m.student]; });
       Object.entries(rename).forEach(([k, to]) => { extras.payments.paid[to] = [...new Set([...(extras.payments.paid[to] ?? []), ...extras.payments.paid[k]])]; delete extras.payments.paid[k]; });
       const kept = extras.payments.movements.filter((m) => inList.has(m.student) || (m.mat && mats.has(m.mat)));
@@ -412,7 +427,7 @@ export default function ImportModule({ role = 'DIRECTION' }) {
             const parts = [['students', analysis && (studentsLocked ? `Élèves : liste verrouillée, non reprise (${current.students.length} dans l'ENT, ${analysis.students.length} dans le fichier)` : `Élèves (${analysis.students.length}) : mis à jour par matricule, aucun effacé`)],
               ['staff', assignments && `Personnel et classes des professeurs (${teacherCount(assignments)}) : remplace la répartition actuelle`],
               ['payments', extras?.payments?.movements.length && `Paiements (${extras.payments.movements.length}) : ajoutés à ceux déjà repris, sans doublon`],
-              ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : remplacent la reprise précédente`],
+              ['expenses', (extras?.expenses?.length || extras?.cashMoves?.length) && `Sorties et dépenses (${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)}) : ajoutées aux précédentes, sans doublon`],
               ['official', Object.keys(extras?.official ?? {}).length && `Notes officielles de 1re (${Object.keys(extras.official).length} élèves) : remplacent celles saisies`],
               ['inventory', extras?.inventory?.length && `Inventaire (${extras.inventory.length} articles) : remplace l'inventaire actuel`]].filter(([, l]) => l);
             return parts.length > 1 || current?.students?.length ? (
@@ -424,6 +439,18 @@ export default function ImportModule({ role = 'DIRECTION' }) {
               </fieldset>
             ) : null;
           })()}
+          {use('payments') && unknown.length > 0 && (
+            <div className="basis-full rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-semibold">{unknown.length} nom{unknown.length > 1 ? 's' : ''} écrit{unknown.length > 1 ? 's' : ''} autrement que dans l'ENT : vérifiez l'élève proposé, ou choisissez-le</p>
+              <ul className="mt-2 space-y-2">{unknown.map((u) => (
+                <li key={u.name} className="grid items-center gap-1 sm:grid-cols-2">
+                  <span>{u.name} <span className="text-xs">· {u.n} paiement{u.n > 1 ? 's' : ''} · {new Intl.NumberFormat('fr-FR').format(u.total)} Ar</span></span>
+                  <select aria-label={`Élève pour ${u.name}`} value={chosen(u)} onChange={(e) => setAttach({ ...attach, [u.name]: e.target.value })} className={`w-full rounded-lg border px-2 py-1 ${chosen(u) ? 'border-slate-300' : 'border-red-500'}`}>
+                    <option value="">— À choisir (sinon non repris) —</option>{u.sorted.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </li>))}</ul>
+            </div>
+          )}
           <Button onClick={doImport} disabled={![analysis && use('students'), assignments && use('staff'), extras?.timetable?.slots.length, extras?.payments?.movements.length && use('payments'), (extras?.expenses?.length || extras?.cashMoves?.length) && use('expenses'), Object.keys(extras?.official ?? {}).length && use('official'), extras?.inventory?.length && use('inventory')].some(Boolean)}>
             Importer {[analysis && use('students') && `${analysis.students.length} élèves`, assignments && use('staff') && `${teacherCount(assignments)} professeurs`, extras?.timetable?.slots.length && `l'emploi du temps (${extras.timetable.slots.length} cours)`,
               use('payments') && extras?.payments?.movements.length && `${extras.payments.movements.length} paiements`, use('expenses') && (extras?.expenses?.length || extras?.cashMoves?.length) && `${(extras.expenses?.length ?? 0) + (extras.cashMoves?.length ?? 0)} sorties`,
