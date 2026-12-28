@@ -21,6 +21,9 @@ import { loadManuals } from '../manualsStore.js';
 import { kitFor } from '../rules/manuals.js';
 import { EXPENSES, SUPPLIERS } from '../data/treasury.js';
 import { toTransactions } from '../rules/treasury.js';
+import LabelEdit from './LabelEdit.jsx';
+import SalaryHistory from './SalaryHistory.jsx';
+import { relabel } from '../rules/labels.js';
 import { payOf, rateOn } from '../rules/payroll.js';
 import SimpleCash from './SimpleCash.jsx';
 import { ExpensesTab, TreasuryDashboard } from './Treasury.jsx';
@@ -32,7 +35,8 @@ import { TIMETABLE } from '../data/timetable.js';
 import { teacherHours } from '../rules/teachingHours.js';
 import { loadTeacherAbsences } from '../absencesStore.js';
 import { takeIntent, setIntent } from '../navIntent.js';
-import { nowTime, today, schoolMonthsSoFar, monthKey, todayFr, todayLong } from '../clock.js';
+import { nowTime, today, schoolMonthsSoFar, monthKey, todayFr, todayLong, stampFr } from '../clock.js';
+import { loadImport, saveImport } from '../importStore.js';
 import { meLabel, isEconome } from '../identity.js';
 import { askConfirm } from './Dialogs.jsx';
 import { reverseMovement } from '../rules/cashControl.js';
@@ -498,6 +502,7 @@ export default function AccountingModule({ settings, role, account, go: goScreen
   const [salaryPayments, setSalaryPayments] = usePersistent('ent-s-salaires-payes', []);
   const [payrollValidated, setPayrollValidated] = usePersistent('ent-s-paie-validee', null);
   const [expenses, setExpenses] = usePersistent('ent-s-depenses', () => [...EXPENSES]);
+  const [tick, setTick] = useState(0); const [editing, setEditing] = useState(null);
   const [suppliers, setSuppliers] = usePersistent('ent-s-fournisseurs', () => SUPPLIERS);
   // dépense payée en espèces : sortie de caisse liée (comptée une seule fois en trésorerie)
   const cashOut = (x) => setMovements((prev) => [...prev, { id: `x-${x.id}`, expenseId: x.id, date: x.date, time: '12:00', dir: 'OUT', nature: 'Dépense de fonctionnement', journal: 'ECOLAGE', label: x.label, method: 'Espèces', amount: x.amount, agent: actor }]);
@@ -505,16 +510,38 @@ export default function AccountingModule({ settings, role, account, go: goScreen
   const tx = useMemo(() => toTransactions({
     cash: [...CASH_HISTORY, ...counted(movements)],
     expenses,
-    payroll: payroll.map((p) => ({ staffId: p.staffId, amount: payOf(p, rateOn(rates, p.staffId, '2026-10-01')), paid: salaryPayments.find((x) => x.staffId === p.staffId) ? TODAY : null, due: '2026-10-30' })),
+    // salaire payé en espèces : déjà sorti de la caisse (mouvement « Salaires »), pas compté une deuxième fois
+    payroll: payroll.filter((p) => !salaryPayments.some((x) => x.staffId === p.staffId && x.month === monthKey() && x.method === 'ESPECES')).map((p) => ({ staffId: p.staffId, amount: payOf(p, rateOn(rates, p.staffId, '2026-10-01')), paid: salaryPayments.find((x) => x.staffId === p.staffId && x.month === monthKey()) ? TODAY : null, due: '2026-10-30' })),
     // reste à recouvrer : comptes des familles (démonstration) ou frais en retard des élèves importés
     dues: realData()
       ? duesStatus(accounts, settings, TODAY).map((x) => ({ id: x.account.id, amount: x.overdue, due: TODAY })).filter((d) => d.amount > 0)
       : FAMILIES.map((f) => ({ id: f.id, amount: accountStatement(f.lines).totals.balance, due: TODAY })).filter((d) => d.amount > 0),
-  }), [movements, expenses, payroll, rates, salaryPayments, accounts, settings]);
+  }), [movements, expenses, payroll, rates, salaryPayments, accounts, settings, tick]);
   // textes de l'onglet « En bref »
   const simpleLabels = useMemo(() => Object.fromEntries([
-    ...[...CASH_HISTORY, ...movements].map((m) => [`c-${m.id}`, m.label || m.nature]), ...expenses.map((x) => [`x-${x.id}`, x.label])]), [movements, expenses]);
+    ...[...CASH_HISTORY, ...movements].map((m) => [`c-${m.id}`, m.label || m.nature]), ...expenses.map((x) => [`x-${x.id}`, x.label])]), [movements, expenses, tick]);
   const actor = meLabel(role === 'DIRECTION' ? 'DIRECTION' : 'BUREAU');
+  // libellés complétés à la main : dépense de l'ENT, ou sortie reprise d'un fichier (rangée avec les paiements importés)
+  const changeImported = (id, fn) => { const imp = loadImport(); const list = imp?.payments?.movements ?? []; const i = list.map((m) => String(m.id)).lastIndexOf(String(id)); if (i < 0) return; saveImport({ ...imp, payments: { ...imp.payments, ...fn(list, i) } }); setTick((n) => n + 1); };
+  const stamp = () => ({ by: actor, at: new Date().toISOString() });
+  const openEdit = (rowId) => { const id = rowId.slice(2); if (rowId.startsWith('x-')) setEditing({ isExpense: true, item: expenses.find((x) => String(x.id) === id) }); else { const m = CASH_HISTORY.find((x) => String(x.id) === id); if (m) setEditing({ isExpense: false, item: m }); } };
+  const canRelabel = (rowId) => rowId.startsWith('x-') || CASH_HISTORY.some((m) => `c-${m.id}` === rowId);
+  const saveLabel = (d) => {
+    if (!editing.item.id) { // nouvelle paie
+      const id = `x${Date.now()}`; const x = relabel({ id, supplierId: null, amount: d.amount, date: d.date, due: d.date, status: 'PAYE', method: d.method, ref: '', photo: null, label: d.what }, d, stamp());
+      setExpenses((prev) => [x, ...prev]); if (d.method === 'ESPECES') cashOut(x); return;
+    }
+    if (editing.isExpense) { const next = relabel(editing.item, d, stamp()); setExpenses((prev) => prev.map((x) => (x.id === next.id ? next : x))); setMovements((prev) => prev.map((m) => (m.expenseId === next.id ? { ...m, label: next.label } : m))); }
+    else changeImported(editing.item.id, (list, i) => ({ movements: list.map((m, j) => (j === i ? relabel(m, d, stamp()) : m)) }));
+  };
+  // ligne comptée deux fois : retirée des comptes, gardée à part avec la date et l'auteur
+  const removeTwin = async (r) => {
+    if (!(await askConfirm(`Retirer cette ligne des comptes ? ${r.label} · ${formatAr(r.amount)}. L'autre ligne identique reste.`))) return;
+    const id = r.id.slice(2);
+    if (r.id.startsWith('x-')) setExpenses((prev) => prev.map((x) => (String(x.id) === id ? { ...x, status: 'ANNULE', cancelled: stamp() } : x)));
+    else changeImported(id, (list, i) => ({ movements: list.filter((_, j) => j !== i), removed: [...(loadImport()?.payments?.removed ?? []), { ...list[i], id: `${id}-retire-${Date.now()}`, removed: stamp() }] }));
+    setAudit((a) => [{ at: stampFr(), by: actor, action: 'Ligne en double retirée', receipt: '—', detail: `${r.label} · ${formatAr(r.amount)}` }, ...a]);
+  };
   const econome = role === 'BUREAU' && isEconome(); // Tana : l'Économe voit aussi la trésorerie
   const closed = closings.some((c) => c.date === TODAY);
   const pendingCancels = receipts.filter((r) => r.status === 'ANNULATION_DEMANDEE').length;
@@ -554,10 +581,14 @@ export default function AccountingModule({ settings, role, account, go: goScreen
           );
         })}
       </div>}
-      {tab === 'simple' && (role === 'DIRECTION' || econome) && <SimpleCash tx={tx} labels={simpleLabels} cash={[...CASH_HISTORY, ...counted(movements)]} go={setTab} onImport={role === 'DIRECTION' ? () => { setIntent('import', { open: true }); goScreen?.('import'); } : null} />}
+      {editing && <LabelEdit item={editing.item} isExpense={editing.isExpense} onSave={saveLabel} onClose={() => setEditing(null)} />}
+      {tab === 'simple' && (role === 'DIRECTION' || econome) && <SimpleCash onEdit={openEdit} canEdit={canRelabel} onRemove={role === 'DIRECTION' ? removeTwin : null} tx={tx} labels={simpleLabels} cash={[...CASH_HISTORY, ...counted(movements)]} go={setTab} onImport={role === 'DIRECTION' ? () => { setIntent('import', { open: true }); goScreen?.('import'); } : null} />}
       {tab === 'collect' && <CollectPayment settings={settings} articles={articles} accounts={accounts} setAccounts={setAccounts} reductionTypes={reductionTypes} issued={receipts} onCollected={onCollected} cashier={actor} closed={closed} canCatchUp={role === 'DIRECTION'} />}
       {tab === 'receipts' && <CashControl role={role} actor={actor} receipts={receipts} setReceipts={setReceipts} audit={audit} setAudit={setAudit} movements={movements} setMovements={setMovements} accounts={accounts} setAccounts={setAccounts} closings={closings} setClosings={setClosings} safe={CASH_SAFE} settings={settings} salariesPaid={cashSalariesPaid(payroll, salaryPayments)} />}
-      {tab === 'salaries' && <Salaries role={role} actor={actor} settings={settings} payroll={payroll} setPayroll={setPayroll} rates={rates} setRates={setRates} payments={salaryPayments} setPayments={setSalaryPayments} validated={payrollValidated} setValidated={setPayrollValidated} movements={movements} setMovements={setMovements} setAudit={setAudit} safe={CASH_SAFE} />}
+      {tab === 'salaries' && <SalaryHistory expenses={expenses} movements={movements} payments={salaryPayments} onEdit={(id) => openEdit(`x-${id}`)}
+        onConfirm={(e) => setExpenses((prev) => prev.map((x) => (x.id === e.id ? { ...x, person: e.person, staffId: e.staffId } : x)))}
+        onAdd={() => setEditing({ isExpense: true, item: { label: 'Salaire', category: 'Salaires et avances', date: TODAY } })} />}
+      {tab === 'salaries' && (!realData() || payroll.length > 0) && <Salaries role={role} actor={actor} settings={settings} payroll={payroll} setPayroll={setPayroll} rates={rates} setRates={setRates} payments={salaryPayments} setPayments={setSalaryPayments} validated={payrollValidated} setValidated={setPayrollValidated} movements={movements} setMovements={setMovements} setAudit={setAudit} safe={CASH_SAFE} />}
       {SETUP_TABS.includes(tab) && (
         <div className={`flex flex-wrap items-center gap-3 rounded-2xl px-4 py-2.5 text-sm ${lock ? 'bg-slate-100 text-slate-800' : 'bg-amber-50 text-amber-900'}`}>
           {lock ? <span>🔒 Paramétrage {lock.year} verrouillé le {lock.at.split('-').reverse().join('/')} par {lock.by} : il ne change plus jusqu'à la fin de l'année.</span>
@@ -571,7 +602,7 @@ export default function AccountingModule({ settings, role, account, go: goScreen
       {tab === 'fees' && <><FeesTab fees={fees} setFees={setFees} settings={settings} canEdit={canEdit} />{role === 'DIRECTION' && <ExamCatchUp fees={fees} accounts={accounts} setAccounts={setAccounts} setMovements={setMovements} actor={actor} />}</>}
       {tab === 'articles' && <ArticlesTab articles={articles} setArticles={setArticles} canEdit={canEdit} />}
       {tab === 'cash' && <CashTab movements={movements} setMovements={setMovements} role={role} account={account} />}
-      {tab === 'expenses' && <ExpensesTab expenses={expenses} setExpenses={setExpenses} suppliers={suppliers} setSuppliers={setSuppliers} onCashOut={cashOut} today={TODAY} canBackdate={role === 'DIRECTION'} />}
+      {tab === 'expenses' && <ExpensesTab expenses={expenses} setExpenses={setExpenses} suppliers={suppliers} setSuppliers={setSuppliers} onCashOut={cashOut} onEdit={(id) => openEdit(`x-${id}`)} today={TODAY} canBackdate={role === 'DIRECTION'} />}
       {tab === 'dunning' && <DunningAlerts settings={settings} />}
       {tab === 'proforma' && <ProformaTab settings={settings} accounts={accounts} actor={actor} role={role} />}
       {tab === 'offbooks' && (role === 'DIRECTION' || econome) && <OffBooksTab actor={actor} />}

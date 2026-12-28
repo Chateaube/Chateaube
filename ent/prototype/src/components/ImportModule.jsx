@@ -15,7 +15,8 @@ import { loadMockExams, saveMockExams } from '../mockExamStore.js';
 import { saveInventory } from '../careStore.js';
 import BackupCard from './BackupCard.jsx';
 import { askConfirm } from './Dialogs.jsx';
-import { sameOperation, withoutRepeated } from '../rules/cashMerge.js';
+import { sameOperation, withoutRepeated, withoutTwins, uniqueIds } from '../rules/cashMerge.js';
+import { keepEdits } from '../rules/labels.js';
 import { closest } from '../rules/nameMatch.js';
 import { isEduFinance, readEduFinance, matcher } from '../rules/eduFinanceImport.js';
 import { readStored, writeStored } from '../persist.js';
@@ -166,12 +167,12 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     const others = (imp.payments?.movements ?? []).filter((m) => !String(m.id).startsWith('edu-'));
     // paiements et sorties déjà repris du modèle Excel (même n° PAY / SOR) : remplacés par ceux d'EduFinance, pas doublés
     const eduAll = [...edu.movements, ...transfers, ...edu.expenses];
-    saveImport({ ...imp, payments: { paid, movements: [...withoutRepeated(others, eduAll), ...edu.movements, ...transfers].sort((a, b) => a.date.localeCompare(b.date)) } });
+    saveImport({ ...imp, payments: { ...imp.payments, paid, movements: uniqueIds([...withoutRepeated(others, eduAll), ...edu.movements, ...keepEdits(transfers, imp.payments?.movements ?? [])].sort((a, b) => a.date.localeCompare(b.date))) } });
     // comptes déjà enregistrés sur cet appareil : on y ajoute les frais réglés
     const accKey = accountsKey(); const accs = readStored(accKey);
     if (accs) writeStored(accKey, accs.map((a) => { const k = `${a.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); return edu.paid[k] ? { ...a, paid: [...new Set([...(a.paid ?? []), ...edu.paid[k]])] } : a; }));
     // dépenses de l'année (une reprise précédente est remplacée, les dépenses saisies dans l'ENT sont gardées)
-    writeStored('ent-s-depenses', [...withoutRepeated((readStored('ent-s-depenses') ?? []).filter((x) => !String(x.id).startsWith('edu-')), eduAll), ...edu.expenses]);
+    writeStored('ent-s-depenses', [...withoutRepeated((readStored('ent-s-depenses') ?? []).filter((x) => !String(x.id).startsWith('edu-')), eduAll), ...keepEdits(edu.expenses, readStored('ent-s-depenses') ?? [])]);
     const sum = (l) => new Intl.NumberFormat('fr-FR').format(l.reduce((s, x) => s + x.amount, 0));
     try { sessionStorage.setItem('ent-flash', JSON.stringify({ screen: 'import', text: `Caisse EduFinance reprise : ${edu.movements.length} encaissements (${sum(edu.movements)} Ar), ${edu.expenses.length} dépenses (${sum(edu.expenses)} Ar) et ${edu.transfers.length} versements en banque. Les frais réglés sont cochés sur les comptes des élèves.` })); } catch { /* indisponible */ }
     window.location.reload();
@@ -244,10 +245,11 @@ export default function ImportModule({ role = 'DIRECTION' }) {
       const merged = { ...(prev?.paid ?? {}) };
       Object.entries(paid).forEach(([k, v]) => { merged[k] = [...new Set([...(merged[k] ?? []), ...v])]; });
       const old = prev?.movements ?? [];
-      const fresh = kept.filter((m) => !old.some((o) => sameOperation(o, m)));
-      data.payments = { paid: merged, movements: [...old, ...fresh].sort((a, b) => a.date.localeCompare(b.date)) };
+      const { kept: single, twins } = withoutTwins(kept);
+      const fresh = single.filter((m) => !old.some((o) => sameOperation(o, m)));
+      data.payments = { ...prev, paid: merged, movements: uniqueIds([...old, ...fresh].sort((a, b) => a.date.localeCompare(b.date))) };
       const total = fresh.reduce((s, m) => s + m.amount, 0);
-      payNote = ` Paiements ajoutés : ${fresh.length}${kept.length > fresh.length ? ` (${kept.length - fresh.length} déjà présents, ignorés)` : ''} (${new Intl.NumberFormat('fr-FR').format(total)} Ar), marqués réglés sur les comptes des élèves.${extras.payments.errors.length ? ` ${extras.payments.errors.length} ligne(s) à corriger, non reprises.` : ''}${kept.length < extras.payments.movements.length ? ` ${extras.payments.movements.length - kept.length} paiement(s) d'élèves absents de la liste, non repris.` : ''}`;
+      payNote = ` Paiements ajoutés : ${fresh.length}${single.length > fresh.length ? ` (${single.length - fresh.length} déjà présents, ignorés)` : ''}${twins.length ? ` (${twins.length} ligne(s) en double dans le fichier, non reprises)` : ''} (${new Intl.NumberFormat('fr-FR').format(total)} Ar), marqués réglés sur les comptes des élèves.${extras.payments.errors.length ? ` ${extras.payments.errors.length} ligne(s) à corriger, non reprises.` : ''}${kept.length < extras.payments.movements.length ? ` ${extras.payments.movements.length - kept.length} paiement(s) d'élèves absents de la liste, non repris.` : ''}`;
     }
     // Premier vrai import : ce qui a été saisi pendant la démonstration (absences, punitions, caisse, tâches…) est effacé
     if (!current?.students?.length && data.students.length) resetDemoState();
@@ -255,11 +257,11 @@ export default function ImportModule({ role = 'DIRECTION' }) {
     if (use('expenses') && extras?.cashMoves?.length) {
       // versements en banque, remises à la Direction, virements : mouvements de caisse (ajoutés à la reprise précédente, sans doublon)
       const imp = loadImport();
-      saveImport({ ...imp, payments: { paid: imp.payments?.paid ?? {}, movements: [...(imp.payments?.movements ?? []).filter((m) => !/^(tpl|edu)-/.test(String(m.id)) || !extras.cashMoves.some((f) => sameOperation(m, f))), ...extras.cashMoves].sort((a, b) => a.date.localeCompare(b.date)) } });
+      saveImport({ ...imp, payments: { ...imp.payments, paid: imp.payments?.paid ?? {}, movements: [...(imp.payments?.movements ?? []).filter((m) => !/^(tpl|edu)-/.test(String(m.id)) || !extras.cashMoves.some((f) => sameOperation(m, f))), ...keepEdits(extras.cashMoves, imp.payments?.movements ?? [])].sort((a, b) => a.date.localeCompare(b.date)) } });
       payNote += ` Sorties d'espèces reprises (versements, remises, virements) : ${extras.cashMoves.length} (${new Intl.NumberFormat('fr-FR').format(extras.cashMoves.reduce((s, x) => s + x.amount, 0))} Ar).`;
     }
     if (use('expenses') && extras?.expenses?.length) {
-      writeStored('ent-s-depenses', [...(readStored('ent-s-depenses') ?? []).filter((x) => !x.imported || ![...extras.expenses, ...(extras.cashMoves ?? [])].some((f) => sameOperation(x, f))), ...extras.expenses]);
+      writeStored('ent-s-depenses', [...(readStored('ent-s-depenses') ?? []).filter((x) => !x.imported || ![...extras.expenses, ...(extras.cashMoves ?? [])].some((f) => sameOperation(x, f))), ...keepEdits(extras.expenses, readStored('ent-s-depenses') ?? [])]);
       payNote += ` Dépenses reprises : ${extras.expenses.length} (${new Intl.NumberFormat('fr-FR').format(extras.expenses.reduce((s, x) => s + x.amount, 0))} Ar).${extras.expenseErrors.length ? ` ${extras.expenseErrors.length} ligne(s) de dépenses à corriger, non reprises.` : ''}`;
     }
     setCurrent(loadImport());

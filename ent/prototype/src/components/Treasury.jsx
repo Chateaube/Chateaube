@@ -16,7 +16,7 @@ const MONTH_LABEL = { '09': 'sept.', 10: 'oct.', 11: 'nov.', 12: 'déc.' };
 const IN_COLOR = '#2a78d6';
 const OUT_COLOR = '#eb6834';
 
-export function ExpensesTab({ expenses, setExpenses, suppliers, setSuppliers, onCashOut, today, canBackdate = true }) {
+export function ExpensesTab({ expenses, setExpenses, suppliers, setSuppliers, onCashOut, onEdit, today, canBackdate = true }) {
   const blank = { label: '', supplierId: '', category: EXPENSE_CATEGORIES[0], amount: '', status: 'PAYE', date: today, due: '', method: 'ESPECES', ref: '', photo: null };
   const [d, setD] = useState(null);
   const [tried, setTried] = useState(false);
@@ -83,7 +83,7 @@ export function ExpensesTab({ expenses, setExpenses, suppliers, setSuppliers, on
                   <td className="px-2 text-slate-600">{e.category}</td>
                   <td className="px-2 text-right tabular-nums">{formatAr(e.amount)}</td>
                   <td className="px-2 tabular-nums text-slate-600">{e.status === 'PAYE' ? fmt(e.date) : `avant le ${fmt(e.due)}`}</td>
-                  <td className="px-4"><span className="flex items-center gap-2"><Badge tone={STATUS[e.status][0]}>{STATUS[e.status][1]}</Badge>{e.status === 'EN_ATTENTE' && <Button variant="secondary" className="!px-2 !py-0.5 text-xs" onClick={() => pay(e)}>Payer</Button>}</span></td>
+                  <td className="px-4"><span className="flex items-center gap-2"><Badge tone={STATUS[e.status][0]}>{STATUS[e.status][1]}</Badge>{onEdit && e.status !== 'ANNULE' && <Button variant="secondary" className="!px-2 !py-0.5 text-xs" onClick={() => onEdit(e.id)}>Modifier</Button>}{e.status === 'EN_ATTENTE' && <Button variant="secondary" className="!px-2 !py-0.5 text-xs" onClick={() => pay(e)}>Payer</Button>}</span></td>
                 </tr>
               ))}
             </tbody>

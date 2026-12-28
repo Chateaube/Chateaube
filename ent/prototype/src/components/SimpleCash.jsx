@@ -8,7 +8,7 @@ import { today } from '../clock.js';
 const monthLabel = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
 // Caisse « En bref » (Direction) : que voulez-vous faire ? puis l'argent entré, sorti, et la différence du mois.
-export default function SimpleCash({ tx, labels, cash, go, onImport }) {
+export default function SimpleCash({ tx, labels, cash, go, onImport, onEdit, canEdit = () => false, onRemove }) {
   const months = [...new Set([today().slice(0, 7), ...tx.filter((t) => t.status === 'PAYE' && t.date).map((t) => t.date.slice(0, 7))])].sort().reverse();
   const [month, setMonth] = useState(() => months.find((m) => simpleMonth(tx, m).rows.length) ?? months[0]); // dernier mois avec des opérations
   const [only, setOnly] = useState(''); const [all, setAll] = useState(false);
@@ -49,9 +49,9 @@ export default function SimpleCash({ tx, labels, cash, go, onImport }) {
         {(v.exam.in > 0 || v.exam.out > 0) && (
           <p className="mt-3 rounded-2xl bg-violet-50 p-4 text-sm text-violet-950">Droits d'examen (argent des centres, à part) : <strong className="text-lg">{formatAr(v.exam.left)}</strong> {v.exam.left < 0 ? 'de plus reversés que reçus' : 'encore à reverser'}<span className="block text-xs">Reçus {formatAr(v.exam.in)} − reversés aux centres {formatAr(v.exam.out)}</span></p>
         )}
-        {[[check.typed, 'Saisi directement dans l\'ENT (à retrouver dans EduFinance)'], [check.twins.flat(), 'Lignes identiques : peut-être comptées deux fois']].map(([list, title]) => list.length > 0 && (
+        {[[check.typed, 'Saisi directement dans l\'ENT (à retrouver dans EduFinance)'], [check.twins.flat(), 'Lignes identiques : peut-être comptées deux fois', true]].map(([list, title, twin]) => list.length > 0 && (
           <details key={title} className="mt-3 text-sm"><summary className="cursor-pointer font-medium text-navy-700">{title} : {list.length} ligne{list.length > 1 ? 's' : ''}</summary>
-            <ul className="mt-2 divide-y divide-slate-100">{list.map((r) => <li key={r.id} className="flex justify-between gap-3 py-1.5"><span>{r.label}<span className="block text-xs text-slate-500">{sinceText(r.date)}</span></span><span className="whitespace-nowrap">{r.dir === 'IN' ? '+' : '−'} {formatAr(r.amount)}</span></li>)}</ul>
+            <ul className="mt-2 divide-y divide-slate-100">{list.map((r, i) => <li key={`${r.id}-${i}`} className="flex justify-between gap-3 py-1.5"><span>{r.label}<span className="block text-xs text-slate-500">{sinceText(r.date)}{twin && onRemove && canEdit(r.id) && <button type="button" className="ml-2 font-medium text-red-700 underline" onClick={() => onRemove(r)}>Retirer celle-ci</button>}</span></span><span className="whitespace-nowrap">{r.dir === 'IN' ? '+' : '−'} {formatAr(r.amount)}</span></li>)}</ul>
           </details>
         ))}
         {v.byCategory.length > 0 && (
@@ -61,9 +61,9 @@ export default function SimpleCash({ tx, labels, cash, go, onImport }) {
         )}
         {!rows.length ? <p className="mt-4 text-sm text-slate-600">Rien d'enregistré sur cette période.</p> : (
           <ul className="mt-4 divide-y divide-slate-100 text-sm">
-            {shown.map((r) => (
-              <li key={r.id} className="flex justify-between gap-3 py-2">
-                <span className="min-w-0">{r.label}<span className="block text-xs text-slate-500">{sinceText(r.date)}</span></span>
+            {shown.map((r, i) => (
+              <li key={`${r.id}-${i}`} className="flex justify-between gap-3 py-2">
+                <span className="min-w-0">{r.label}<span className="block text-xs text-slate-500">{sinceText(r.date)}{r.dir !== 'IN' && canEdit(r.id) && <button type="button" className="ml-2 font-medium text-navy-700 underline" onClick={() => onEdit(r.id)}>Modifier le libellé</button>}</span></span>
                 <span className={`whitespace-nowrap font-medium ${r.dir === 'IN' ? 'text-emerald-800' : 'text-red-800'}`}>{r.dir === 'IN' ? '+' : '−'} {formatAr(r.amount)}</span>
               </li>
             ))}
