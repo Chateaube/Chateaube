@@ -176,6 +176,11 @@ L'ENT fabrique le PDF signé et tamponné ; la fonction `comptes` l'envoie avec 
 6. Supabase › **Edge Functions** › `comptes` : coller le nouveau code de `functions/comptes/index.ts` › *Deploy*.
 Ensuite : Documents à signer › certificat signé « par e-mail » › **Envoyer par e-mail**.
 
+## Copie de chaque e-mail pour la Direction
+Chaque e-mail envoyé (certificats, relances, absences) part aussi en copie cachée à l'adresse `MAIL_REPLY_TO`.
+Pour une autre adresse : ajouter le secret `MAIL_COPY`. Activation : recoller `functions/comptes/index.ts` › Deploy.
+Une copie compte comme un e-mail de plus dans les 300 par jour de Brevo.
+
 ## E-mails aux parents : relances et absences / retards (même réglage Brevo)
 Installer `230_journal_mails.sql` (SQL Editor › Run) : il note chaque envoi pour ne jamais envoyer deux fois.
 - **Absences et retards** : envoyés tout seuls (3 derniers jours, une fois par absence) aux parents dont l'e-mail est dans la fiche élève.
