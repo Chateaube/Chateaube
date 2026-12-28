@@ -26,6 +26,7 @@ import { inBulletinOrder } from '../rules/studentNotes.js';
 import CertificateRequest from './CertificateRequest.jsx';
 import { fetchDoc } from '../online/docs.js';
 import FamilyFeesView from './FamilyFeesView.jsx';
+import DeclicCard from './DeclicCard.jsx';
 import { homeworkKey, homeworkView } from '../online/homework.js';
 
 // Portail des élèves, version en ligne  : emploi du temps du jour,
@@ -417,6 +418,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
                 ))}</ul>
               </Box>
             )}
+            {!parent && <DeclicCard cls={me.cls} />}
             {!parent && (
               <button type="button" onClick={() => go('orientation')} className="flex w-full items-center justify-between rounded-2xl bg-amber-50 p-4 text-left shadow-soft">
                 <span><span className="block font-semibold text-amber-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-amber-800">{sheetKind(me.cls) ? 'Ta fiche d\'orientation et le calendrier' : 'Les repères pour ton orientation'}</span></span><span aria-hidden="true">›</span>
