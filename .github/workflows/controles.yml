@@ -3,7 +3,7 @@ name: Contrôles
 on:
   push:
     branches: [main]
-    paths: ['ent/**', 'ent-essai/**', '.github/workflows/controles.yml']
+    paths: ['index.html', 'actualites.js', 'ent/**', 'ent-essai/**', '.github/workflows/controles.yml']
   pull_request:
   workflow_dispatch:
 permissions:

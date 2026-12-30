@@ -13,7 +13,7 @@ Publié par GitHub Pages dès que `main` change. Deux sites : Tamatave (TMV) et 
 - Jamais de mot de passe ni de clé secrète, ni demandés, ni écrits. La Direction les saisit elle-même dans Supabase.
 - **Ne jamais effacer ni écraser les données de l'école.** Un SQL doit pouvoir être relancé sans danger ; c'est la directrice adjointe qui le lance.
 - Ne jamais toucher aux comptes de la Direction.
-- Style de l'ENT repris de DÉCLIC (`src/styles/cahier.css`) : panneaux en verre, bleu du logo, images en relief, aucun emoji, une seule largeur de page.
+- Style du site public (`index.html`) et de l'ENT (`src/styles/cahier.css`) repris de DÉCLIC : panneaux en verre, bleu du logo, images en relief, aucun emoji, une seule largeur de page.
 - Ne pas changer la police : Lexend à l'écran, Quicksand et Poppins sur les documents imprimés, Calibri sur le bulletin.
 - Les élèves sont candidats libres : pas de contrôle continu. L'école est laïque.
 - L'ENT n'envoie ni SMS ni WhatsApp. Solutions gratuites ; rester dans les quotas de Supabase et de Brevo.

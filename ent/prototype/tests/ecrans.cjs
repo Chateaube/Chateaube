@@ -119,6 +119,18 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     await ctx.close();
   }
   // connexion : l'ouverture animée se joue, couvre le chargement (et le rechargement de l'application), puis laisse la place à l'accueil
+  // depuis le site public : le formulaire de l'accueil passe la main à l'ENT, qui connecte, joue l'ouverture puis s'ouvre
+  if (!process.env.QUI || process.env.QUI === 'ouverture') for (const codeFaux of [false, true]) {
+    const racine = require('path').resolve(__dirname, '../../..'); const fs = require('fs');
+    const srv = require('http').createServer((q, r) => { let f = racine + decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); r.end(d); }); });
+    await new Promise((ok) => srv.listen(0, ok)); const ctx = await ctxFor(b, who[0], { sortie: true, codeFaux }); const m = await ctx.newPage(); const errs = []; m.on('pageerror', (e) => errs.push(e.message));
+    await m.goto(`http://localhost:${srv.address().port}/`); if (await m.locator('.actu').count() < 1) report.push('SITE : aucune actualité affichée');
+    await m.fill('#identifiant', 'essai'); await m.fill('#code', 'essai1234'); await m.click('#form-connexion button[type=submit]');
+    if (codeFaux) { await m.locator('.pg-f [role=alert]').waitFor({ timeout: 6000 }).catch(() => report.push('SITE : code faux sans message')); if (await m.locator('.ouv').count()) report.push('SITE : ouverture jouée malgré un code faux'); }
+    else { await m.locator('.ouv canvas').first().waitFor({ timeout: 6000 }).catch(() => report.push('SITE : la connexion ne lance pas l\'ouverture')); await m.locator('.ouv-p').click({ timeout: 2000 }).catch(() => {}); await m.locator('main .tete').waitFor({ timeout: 9000 }).catch(() => report.push('SITE : l\'ENT ne s\'ouvre pas')); }
+    if (errs.length) report.push(`SITE : ${errs.join(' | ').slice(0, 200)}`);
+    await ctx.close(); srv.closeAllConnections?.(); srv.close();
+  }
   if (!process.env.QUI || process.env.QUI === 'ouverture') for (const mode of ['entière', 'passée', 'code faux', 'calme']) {
     const w = who[0]; const ctx = await ctxFor(b, w, { sortie: true, codeFaux: mode === 'code faux' }); const m = await ctx.newPage(); const errs = []; m.on('pageerror', (e) => errs.push(e.message));
     if (mode === 'calme') await m.emulateMedia({ reducedMotion: 'reduce' });
