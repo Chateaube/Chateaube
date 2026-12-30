@@ -1,3 +1,4 @@
+import FermetureCard from './Fermeture.jsx';
 import AmbianceSettings from './AmbianceSettings.jsx';
 import { siteName } from '../site.js';
 import React, { useMemo, useState } from 'react';
@@ -249,6 +250,8 @@ export default function SettingsModule({ settings, onChange, onReset }) {
           <Button variant="secondary" onClick={async () => { if ((await askConfirm('Remettre tous les paramètres (calendrier, frais, relances, notes) à leurs valeurs de départ ? Vos réglages seront perdus.'))) onReset(); }}>Valeurs par défaut</Button>
         </div>
       </div>
+
+      <FermetureCard />
 
       <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Paramètres">
         {SETTINGS_TABS.map(([id, label]) => (

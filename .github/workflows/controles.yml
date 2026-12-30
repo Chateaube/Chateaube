@@ -44,6 +44,7 @@ jobs:
           - { qui: p1, part: 1/1 }
           - { qui: p2, part: 1/1 }
           - { qui: ouverture, part: 1/1 }
+          - { qui: ferme, part: 1/1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,4 +78,4 @@ jobs:
       - name: Tests des droits
         run: |
           cd ent/supabase
-          for t in demandes profs_tana appel cahier parents; do createdb -T modele "essai_$t"; echo "== $t"; psql -q -X -d "essai_$t" < "test_$t.sql"; done
+          for t in demandes profs_tana appel cahier parents fermeture; do createdb -T modele "essai_$t"; echo "== $t"; psql -q -X -d "essai_$t" < "test_$t.sql"; done

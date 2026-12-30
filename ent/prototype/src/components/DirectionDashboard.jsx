@@ -1,5 +1,6 @@
 import React from 'react';
 import ActivityJournal from './ActivityJournal.jsx';
+import { FermetureRappel } from './Fermeture.jsx';
 import ServerUpdates from './ServerUpdates.jsx';
 import { PulseCard, UpcomingCard, TodoCard, FinanceCard } from './HomeBlocks.jsx';
 import { notificationsFor } from '../notify.js';
@@ -25,6 +26,7 @@ export default function DirectionDashboard({ account, settings, go, site = 'TMV'
           {[['eleves', 'Élèves', 'eleves'], ['vie-scolaire', 'Vie scolaire', 'vs'], ['notes', 'Notes', 'bulletins'], ['mock-exams', 'Examens', 'mock-exams'], ['professeurs', 'Professeurs', 'timetable'], ['accounting', 'Caisse', 'accounting']].map(([id, nom, to], i) => <Cahier key={id} id={id} nom={nom} i={i} n={6} onClick={() => go(to)} />)}
         </div>
       </div>
+      <FermetureRappel />
       <ServerUpdates />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="contents lg:block lg:space-y-3"><PulseCard go={go} /><div className="order-2"><TodoCard role="DIRECTION" account={account} go={go} /></div></div>

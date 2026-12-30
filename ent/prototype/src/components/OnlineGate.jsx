@@ -2,15 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { supabase, signIn, forgotCode, loadAccount, setCode, signOut, codeErrors, espaceKey } from '../online/client.js';
 import { saveMe, loadMe } from '../identity.js';
 import { loadRoster } from '../online/roster.js';
-import { startShared, GROUPS_OF } from '../online/shared.js';
+import { startShared, GROUPS_OF, sharedPending } from '../online/shared.js';
+import { fermeture } from '../online/fermeture.js';
+import { annonce } from '../rules/fermeture.js';
 import { preferLocalImport } from '../importStore.js';
 import { loadRemoteCarnet } from '../gradebookStore.js';
-import { flushAll } from '../online/docs.js';
+import { flushAll, hasPending } from '../online/docs.js';
 import { loadStudentContext, loadSchoolForStaff, loadParentContext } from '../online/school.js';
 import { startNews } from '../online/schoolNews.js';
 import { startTermNotes } from '../online/autoNotes.js';
 import pillar from '../assets/pilier.png';
 import { Cahier } from './Cahier.jsx';
+import Chantier from './Chantier.jsx';
 import Ouverture, { lancerOuverture, finOuverture, ouvertureEnCours } from './Ouverture.jsx';
 import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
 
@@ -35,7 +38,7 @@ const COUVERTURES = [
   ['Administration', ['#8FA3E3', '#1B2E9A', 'colonne']], ['Professeurs', ['#D8A6B8', '#6F2F49', 'plume']],
   ['Élèves', ['#84B7BA', '#1F5458', 'cartable']], ['Parents', ['#E2C27C', '#6E4E12', 'calendrier']],
 ];
-function Shell({ title, children }) {
+function Shell({ title, chantier = false, children }) {
   return (
     <div className="pg">
       <header className="pg-h">
@@ -45,12 +48,12 @@ function Shell({ title, children }) {
       <div className="pg-c">
         <div className="pg-a">
           <div>
-            <p className="pg-t">Accédez à votre <em>espace</em></p>
-            <p className="pg-i">Un seul identifiant et un seul code, remis par l'école.</p>
+            <p className="pg-t">{chantier ? <>L'ENT est en <em>réaménagement</em></> : <>Accédez à votre <em>espace</em></>}</p>
+            <p className="pg-i">{chantier ? 'Quelques améliorations, et il revient.' : 'Un seul identifiant et un seul code, remis par l\'école.'}</p>
           </div>
-          <div className="ev" aria-label="Espaces disponibles">
+          {chantier ? <Chantier /> : <div className="ev" aria-label="Espaces disponibles">
             {COUVERTURES.map(([nom, t], i) => <Cahier key={nom} t={t} nom={nom} i={i} n={4} />)}
-          </div>
+          </div>}
         </div>
         <div className="verre pg-f" aria-label="Connexion">
           <h1 >{title}</h1>
@@ -107,6 +110,20 @@ function Login({ onDone }) {
   );
 }
 
+// ENT en réaménagement (mise à jour 280) : la même page de garde, avec l'animation et l'annonce à la place de la connexion.
+// Des saisies attendent sur cet appareil : on ne propose pas d'y connecter quelqu'un d'autre, elles seraient effacées.
+function Maintenance({ reopen, session, onDirection }) {
+  const attente = session && (sharedPending() || hasPending());
+  return (
+    <Shell chantier title={annonce(reopen)}>
+      <p role="status" className="text-sm text-slate-700">L'ENT est en réaménagement : la connexion est en pause. Vos données sont conservées.</p>
+      <a href="../" className="acc-bouton flex items-center justify-center no-underline">Voir le site</a>
+      {attente ? <p className="mt-3 text-sm text-slate-700">Des saisies attendent sur cet appareil : elles partiront au retour de l'ENT. Ne videz pas le navigateur.</p>
+        : <button type="button" onClick={onDirection} className="acc-lien">Accès Direction</button>}
+    </Shell>
+  );
+}
+
 function NewCode({ first, onDone }) {
   const [a, setA] = useState(''); const [b, setB] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const errs = codeErrors(a, b);
@@ -140,10 +157,16 @@ export default function OnlineGate({ children }) {
   useEffect(() => { if (ouv && !ouvre) { finOuverture(); setOuv(null); } }, [ouv, ouvre]); // compte à compléter, erreur : pas d'animation
   useEffect(() => { if (ouv !== 'fond') return undefined; const t = setTimeout(() => setOuv(null), 600); return () => clearTimeout(t); }, [ouv]);
   const refresh = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { setState({ step: 'login' }); return; }
+    const [{ data: { session } }, ferme] = await Promise.all([supabase.auth.getSession(), fermeture()]);
+    if (!session) {
+      // fermé : l'annonce d'abord, sauf si un identifiant arrive de la page d'accueil du site (peut-être la Direction)
+      let vient = wantsForgot; try { vient = vient || Boolean(sessionStorage.getItem(HANDOFF)); } catch { /* rien */ }
+      setState(ferme?.closed && !vient ? { step: 'ferme', reopen: ferme.reopen } : { step: 'login' }); return;
+    }
     try { sessionStorage.removeItem(HANDOFF); } catch { /* déjà connecté : rien à reprendre de la page d'accueil */ }
     let acc = await loadAccount().catch((e) => ({ failed: true, message: e?.message }));
+    // fermé : le serveur refuse tout compte hors Direction
+    if (/ENT_FERME/.test(acc?.message ?? '') || (ferme?.closed && acc?.role && acc.role !== 'DIRECTION')) { setState({ step: 'ferme', reopen: ferme?.reopen ?? null, session: true }); return; }
     if (acc?.failed) { setState({ step: 'failed', message: acc.message }); return; }
     if (!acc || acc.orphan) { setState({ step: 'orphan' }); return; }
     if (acc.mustChange) { setState({ step: 'first', acc }); return; }
@@ -189,9 +212,25 @@ export default function OnlineGate({ children }) {
     const { data } = supabase.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') setState({ step: 'recovery' }); });
     return () => data.subscription.unsubscribe();
   }, []);
+  // ENT fermé ou rouvert pendant qu'il est affiché : vérifié chaque minute et au retour sur la page (la Direction n'est pas concernée)
+  const suivi = state.step === 'ferme' || (state.step === 'in' && state.acc?.role !== 'DIRECTION') ? state.step : null;
+  useEffect(() => {
+    if (!suivi) return undefined;
+    let vivant = true;
+    const voir = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const f = await fermeture();
+      if (!vivant || !f) return;
+      if (suivi === 'in' && f.closed) setState({ step: 'ferme', reopen: f.reopen, session: true });
+      if (suivi === 'ferme') { if (!f.closed) refresh(); else setState((s) => (s.step === 'ferme' && s.reopen !== f.reopen ? { ...s, reopen: f.reopen } : s)); }
+    };
+    const t = setInterval(voir, 60_000); document.addEventListener('visibilitychange', voir);
+    return () => { vivant = false; clearInterval(t); document.removeEventListener('visibilitychange', voir); };
+  }, [suivi]); // eslint-disable-line react-hooks/exhaustive-deps
   // même forme dans les deux cas : l'application n'est pas remontée quand l'animation s'efface
   if (ouvre || state.step === 'in') return <>{(!ouvre || ouv === 'fond') && children}{ouvre && <Ouverture key="ouverture" pret={state.step === 'in'} efface={ouv === 'fond'} onEnd={() => setOuv('fond')} />}</>;
   if (state.step === 'loading') return <Shell title="Connexion…"><p className="text-sm text-slate-600">Un instant.</p></Shell>;
+  if (state.step === 'ferme') return <Maintenance reopen={state.reopen} session={state.session} onDirection={() => { if (state.session) signOut().catch(() => {}).finally(() => { wipeDevice(); setState({ step: 'login' }); }); else setState({ step: 'login' }); }} />;
   if (state.step === 'login') return <Login onDone={entrer} />;
   if (state.step === 'first') return <NewCode first onDone={entrer} />;
   if (state.step === 'recovery') return <NewCode onDone={() => { window.location.hash = ''; entrer(); }} />;

@@ -58,6 +58,8 @@ button.cah:active .cah-c { transform: perspective(700px) rotateY(-34deg); }
 .pg-f input { background: rgba(255,255,255,.8) !important; border: 1px solid var(--fil) !important; border-radius: 12px !important; height: 46px; }
 .pg-f .acc-bouton { height: 48px; border-radius: 12px; font-size: 16px; font-weight: 600; background: var(--bleu); } .pg-f .acc-bouton:disabled { background: var(--bleu); opacity: .55; }
 .pg-f .acc-lien { font-weight: 500; font-size: 15px; color: var(--bleu); text-decoration-thickness: 1px; }
+.chantier { display: block; width: 100%; max-width: 520px; height: auto; } .chantier text { font-family: inherit; }
+@media (max-width: 1000px) { .chantier { order: 1; max-width: 330px; margin: 0 auto; } }
 .pg-p { padding: 12px var(--bord) 14px; font-size: 14px; color: var(--doux); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
 @media (max-width: 1000px) { .pg-c { grid-template-columns: 1fr; align-content: start; gap: 18px; padding-top: 18px; } .pg-t { font-size: 28px; } .pg-i { margin: 6px 0 0; font-size: 15px; } .pg-a { display: contents; } .pg-f { order: 2; padding: 18px 18px 16px; } .pg .ev { order: 3; margin: 4px 2px 0; } .pg-m { font-size: 18px; } .pg .cah-e { left: 9%; right: 3%; padding: 2px 3px; } }
 @media (max-width: 560px) { .pg .cah-e { left: 7%; right: 2%; } .pg .cah-e b { font-size: 11px; letter-spacing: -.02em; text-align: center; } }
