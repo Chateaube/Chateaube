@@ -177,8 +177,8 @@ for (const g of await d.locator('.tb-n [data-groupe]').evaluateAll((l) => l.map(
     // sans connexion : annonce, puis accès Direction ; compte non Direction qui se connecte : annonce
     const v = await ouvre(who[0], { sortie: true }); await vu(v, annonce, 'page de connexion sans annonce'); if (process.env.VUES) { await v.screenshot({ path: `${process.env.VUES}/f-page.png` }); await v.setViewportSize({ width: 390, height: 780 }); await v.screenshot({ path: `${process.env.VUES}/f-page-tel.png` }); await v.setViewportSize({ width: 1280, height: 900 }); }
     const q = await ouvre(who[3], { sortie: true }); await vu(q, annonce, 'page de connexion sans annonce');
-    for (const m of [v, q]) { await m.getByRole('button', { name: 'Accès Direction' }).click(); await m.locator('.pg-f input').nth(0).fill('essai'); await m.locator('.pg-f input').nth(1).fill('essai1234'); await m.locator('.pg-f .acc-bouton').click(); }
-    await vu(q, annonce, 'un professeur entre par « Accès Direction »'); await vu(v, 'main .tete', 'la Direction ne peut pas entrer');
+    for (const m of [v, q]) { await m.locator('.pg-mention').click(); await m.locator('.pg-f input').nth(0).fill('essai'); await m.locator('.pg-f input').nth(1).fill('essai1234'); await m.locator('.pg-f .acc-bouton').click(); }
+    await vu(q, annonce, 'un professeur entre par l\'accès de la Direction'); await vu(v, 'main .tete', 'la Direction ne peut pas entrer');
     // rappel sur l'accueil, réouverture
     await vu(v, 'main >> text=L\'ENT est en réaménagement.', 'pas de rappel sur l\'accueil'); await v.waitForTimeout(900); await accept(v); if (process.env.VUES) await v.screenshot({ path: `${process.env.VUES}/f-rappel.png` });
     if (!(await garde())) report.push('RÉAMÉNAGEMENT : la saisie en attente est perdue pendant la fermeture');

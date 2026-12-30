@@ -58,6 +58,7 @@ button.cah:active .cah-c { transform: perspective(700px) rotateY(-34deg); }
 .pg-f input { background: rgba(255,255,255,.8) !important; border: 1px solid var(--fil) !important; border-radius: 12px !important; height: 46px; }
 .pg-f .acc-bouton { height: 48px; border-radius: 12px; font-size: 16px; font-weight: 600; background: var(--bleu); } .pg-f .acc-bouton:disabled { background: var(--bleu); opacity: .55; }
 .pg-f .acc-lien { font-weight: 500; font-size: 15px; color: var(--bleu); text-decoration-thickness: 1px; }
+.pg-mention { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: default; }
 .chantier { display: block; width: 100%; max-width: 520px; height: auto; } .chantier text { font-family: inherit; }
 @media (max-width: 1000px) { .chantier { order: 1; max-width: 330px; margin: 0 auto; } }
 .pg-p { padding: 12px var(--bord) 14px; font-size: 14px; color: var(--doux); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }

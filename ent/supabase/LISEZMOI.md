@@ -222,3 +222,4 @@ règlement. Il n'écrit rien (pas d'orientation à remplir, pas de demande de ce
 2. ENT › Gestion › Paramètres › carte **Réaménagement de l'ENT** : date annoncée (facultatif) › **Mettre en réaménagement**. Ensuite, **Rouvrir à tous**.
 Pendant ce temps, seuls les comptes de la Direction entrent ; les autres voient la page animée. Aucune donnée n'est effacée.
 La date est une annonce : l'ENT ne se rouvre pas tout seul. Secours dans SQL Editor : `UPDATE ent_fermeture SET closed = false;`
+Entrer pendant ce temps (Direction) : par la connexion du site public, ou en appuyant sur la mention « © » en bas de la page.

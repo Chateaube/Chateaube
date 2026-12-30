@@ -38,7 +38,8 @@ const COUVERTURES = [
   ['Administration', ['#8FA3E3', '#1B2E9A', 'colonne']], ['Professeurs', ['#D8A6B8', '#6F2F49', 'plume']],
   ['Élèves', ['#84B7BA', '#1F5458', 'cartable']], ['Parents', ['#E2C27C', '#6E4E12', 'calendrier']],
 ];
-function Shell({ title, chantier = false, children }) {
+function Shell({ title, chantier = false, onMention, children }) {
+  const mention = `© ${new Date().getFullYear()} Lycée Chateaubriand, Tamatave et Tananarive`;
   return (
     <div className="pg">
       <header className="pg-h">
@@ -60,7 +61,7 @@ function Shell({ title, chantier = false, children }) {
           {children}
         </div>
       </div>
-      <footer className="pg-p"><span>© {new Date().getFullYear()} Lycée Chateaubriand, Tamatave et Tananarive</span><a href="../">chateaubriand.pro</a></footer>
+      <footer className="pg-p">{onMention ? <button type="button" className="pg-mention" onClick={onMention}>{mention}</button> : <span>{mention}</span>}<a href="../">chateaubriand.pro</a></footer>
     </div>
   );
 }
@@ -111,15 +112,15 @@ function Login({ onDone }) {
 }
 
 // ENT en réaménagement (mise à jour 280) : la même page de garde, avec l'animation et l'annonce à la place de la connexion.
+// Accès de la Direction : discret, par la mention « © » du bas de page (ou par la connexion du site public).
 // Des saisies attendent sur cet appareil : on ne propose pas d'y connecter quelqu'un d'autre, elles seraient effacées.
 function Maintenance({ reopen, session, onDirection }) {
   const attente = session && (sharedPending() || hasPending());
   return (
-    <Shell chantier title={annonce(reopen)}>
+    <Shell chantier title={annonce(reopen)} onMention={attente ? undefined : onDirection}>
       <p role="status" className="text-sm text-slate-700">L'ENT est en réaménagement : la connexion est en pause. Vos données sont conservées.</p>
       <a href="../" className="acc-bouton flex items-center justify-center no-underline">Voir le site</a>
-      {attente ? <p className="mt-3 text-sm text-slate-700">Des saisies attendent sur cet appareil : elles partiront au retour de l'ENT. Ne videz pas le navigateur.</p>
-        : <button type="button" onClick={onDirection} className="acc-lien">Accès Direction</button>}
+      {attente && <p className="mt-3 text-sm text-slate-700">Des saisies attendent sur cet appareil : elles partiront au retour de l'ENT. Ne videz pas le navigateur.</p>}
     </Shell>
   );
 }
