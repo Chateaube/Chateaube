@@ -21,6 +21,7 @@ export default function TodoList({ who = 'DIRECTION', title = 'Mes tâches', bar
   const mine = sortTasks(tasksFor(all, who), today);
   const open = mine.filter((t) => !t.done);
   const shown = showDone ? mine : open;
+  const [ecrire, setEcrire] = useState(false); // le formulaire s'ouvre à la demande
   const add = () => {
     const t = { ...d, title: d.title.trim(), due: d.due || null, assignee: canAssign ? d.assignee : who };
     const e = taskErrors(t); setErr(e); if (e.length) return;
@@ -33,15 +34,16 @@ export default function TodoList({ who = 'DIRECTION', title = 'Mes tâches', bar
   // bare : dans une autre carte (accueil « À faire »), sans cadre ni titre
   const body = (
     <>
-      <div className="flex flex-wrap items-end gap-2">
-        <input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Nouvelle tâche" placeholder="Nouvelle tâche…" className={`min-w-[12rem] flex-1 ${field}`} />
+      {!ecrire && <button type="button" onClick={() => setEcrire(true)} className="text-sm font-medium text-navy-700 underline underline-offset-4">Nouvelle tâche</button>}
+      {ecrire && <div className="flex flex-wrap items-end gap-2">
+        <input autoFocus value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Nouvelle tâche" placeholder="Nouvelle tâche…" className={`min-w-[12rem] flex-1 ${field}`} />
         {canAssign && <select value={d.assignee} onChange={(e) => setD({ ...d, assignee: e.target.value })} aria-label="Confier à" className={field}>{ASSIGNEES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>}
         <select value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} aria-label="Priorité" className={field}>{Object.entries(PRIORITIES).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select>
         <label className="text-xs text-slate-600">Échéance (facultatif)<input type="date" value={d.due} onChange={(e) => setD({ ...d, due: e.target.value })} className={`mt-0.5 block ${field}`} /></label>
         <Button onClick={add}>Ajouter</Button>
-      </div>
+      </div>}
       {err.length > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{err.join(' ')}</p>}
-      <ul className="mt-3 divide-y divide-slate-100">
+      <ul className="mt-1 divide-y divide-slate-100">
         {shown.length === 0 && <li className="py-2 text-sm text-slate-600">Rien à faire ✓</li>}
         {shown.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">

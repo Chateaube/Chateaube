@@ -108,9 +108,9 @@ export function TodoCard({ role, account, go, extra = [] }) {
       {items.length > 0 && (
         <ul className="mb-3 divide-y divide-slate-100">
           {items.map((d) => (
-            <li key={d.id} className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <li key={d.id} className="flex items-center justify-between gap-3 py-1.5">
               <span className={`text-sm ${d.urgent ? 'font-semibold text-red-800' : 'text-slate-800'}`}>{d.urgent && 'Urgent : '}{d.text}</span>
-              {d.to && <Button variant={d.urgent ? 'primary' : 'secondary'} className="!py-1 text-xs sm:shrink-0" onClick={() => { if (d.intent) setIntent(d.to, d.intent); go?.(d.to); }}>{d.action ?? 'Voir'}</Button>}
+              {d.to && <Button variant={d.urgent ? 'primary' : 'secondary'} className="!py-1 text-xs shrink-0" onClick={() => { if (d.intent) setIntent(d.to, d.intent); go?.(d.to); }}>{d.action ?? 'Voir'}</Button>}
             </li>
           ))}
         </ul>

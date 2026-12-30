@@ -19,7 +19,7 @@ export default function ActivityJournal({ today = DEMO_TODAY, go }) {
   const [period, setPeriod] = useState('JOUR');
   const groups = byService(journal(loadJournal(), { today, period }));
   return (
-    <Card title="Ce qui s'est passé" subtitle="Par service : qui a fait quoi pour les élèves et les professeurs (sans la caisse)"
+    <Card folded title="Ce qui s'est passé" subtitle="Par service : qui a fait quoi pour les élèves et les professeurs (sans la caisse)"
       action={<div className="inline-flex rounded-lg bg-slate-100 p-1">{[['JOUR', 'Aujourd\'hui'], ['SEMAINE', '7 derniers jours']].map(([k, l]) => (
         <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${period === k ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
       ))}</div>}>

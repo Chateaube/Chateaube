@@ -2,15 +2,15 @@ import React from 'react';
 import { studentLabel as sn } from '../studentNames.js';
 
 // Carte : un clic sur le titre la replie (moins de défilement) ; l'état est gardé sur l'appareil, par titre.
-const foldStore = (k, v) => { try { if (v === undefined) return localStorage.getItem(`ent-replie:${k}`) === '1'; if (v) localStorage.setItem(`ent-replie:${k}`, '1'); else localStorage.removeItem(`ent-replie:${k}`); } catch { /* stockage indisponible */ } return false; };
-export function Card({ title, subtitle, action, children, className = '', fold = true }) {
+const foldStore = (k, v, plie = false) => { try { const c = `ent-replie:${k}`; if (v === undefined) { const x = localStorage.getItem(c); return x === null ? plie : x === '1'; } if (v !== plie) localStorage.setItem(c, v ? '1' : '0'); else localStorage.removeItem(c); } catch { /* stockage indisponible */ } return plie; };
+export function Card({ title, subtitle, action, children, className = '', fold = true, folded = false }) {
   const key = typeof title === 'string' && fold ? title : null;
-  const [closed, setClosed] = React.useState(() => (key ? foldStore(key) : false));
-  const toggle = () => { setClosed(!closed); foldStore(key, !closed); };
+  const [closed, setClosed] = React.useState(() => (key ? foldStore(key, undefined, folded) : false));
+  const toggle = () => { setClosed(!closed); foldStore(key, !closed, folded); };
   return (
     <section className={`min-w-0 rounded-2xl border border-slate-200/70 bg-white shadow-soft ${className}`}>
       {(title || action) && (
-        <header className={`flex flex-wrap items-start justify-between gap-2 px-5 pt-4 ${closed ? 'pb-4' : 'pb-1'}`}>
+        <header className={`flex flex-wrap items-start justify-between gap-2 px-5 pt-3 ${closed ? 'pb-3' : 'pb-0.5'}`}>
           <div className="min-w-0">
             {title && (key ? (
               <h2 className="font-display text-[1.05rem] font-semibold tracking-tight text-slate-900">
@@ -24,7 +24,7 @@ export function Card({ title, subtitle, action, children, className = '', fold =
           {!closed && action}
         </header>
       )}
-      {!closed && <div className="p-5 pt-3">{children}</div>}
+      {!closed && <div className="px-5 pb-4 pt-2">{children}</div>}
     </section>
   );
 }
