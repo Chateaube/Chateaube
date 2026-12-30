@@ -14,7 +14,7 @@ export function AmbianceCard({ ambiance, id, onClose, compact = false }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide">Le saviez-vous ? · {CATEGORIES[ambiance.category] ?? ''}</p>
-          <h2 id={titleId} className="mt-0.5 font-display text-base font-semibold"><span aria-hidden="true">{ambiance.symbol} </span>{ambiance.note.title}</h2>
+          <h2 id={titleId} className="mt-0.5 font-display text-base font-semibold">{ambiance.note.title}</h2>
         </div>
         {onClose && <button type="button" onClick={onClose} className="shrink-0 rounded-md px-2 py-1 text-xs font-medium underline">Masquer</button>}
       </div>
@@ -37,11 +37,11 @@ export default function AmbianceBand({ ambiance }) {
   const noteId = `amb-note-${uid}`;
   return (
     <aside aria-label="Ambiance du moment" className="amb-band print:hidden">
-      <div className="mx-auto flex max-w-[1500px] items-center gap-x-3 px-4 py-1 text-sm sm:flex-wrap sm:py-1.5 lg:px-8">
-        <p className="min-w-0 truncate sm:whitespace-normal"><span aria-hidden="true">{ambiance.symbol} </span><strong>{ambiance.label}</strong><span className="hidden sm:inline">{ambiance.greeting && ambiance.greeting !== ambiance.label ? ` — ${ambiance.greeting}` : ''}</span></p>
+      <div className="mx-auto flex  items-center gap-x-3 px-4 py-1 text-sm sm:flex-wrap sm:py-1.5 lg:px-8">
+        <p className="min-w-0 truncate sm:whitespace-normal"><strong>{ambiance.label}</strong><span className="hidden sm:inline">{ambiance.greeting && ambiance.greeting !== ambiance.label ? ` — ${ambiance.greeting}` : ''}</span></p>
         {ambiance.note && <button type="button" aria-expanded={open} aria-controls={noteId} onClick={() => toggle(!open)} className="shrink-0 text-xs font-semibold">{open ? 'Replier' : 'Le saviez-vous ?'}</button>}
       </div>
-      {ambiance.note && open && <div className="mx-auto max-w-[1500px] px-4 pb-3 lg:px-8"><AmbianceCard ambiance={ambiance} id={noteId} onClose={() => toggle(false)} /></div>}
+      {ambiance.note && open && <div className="mx-auto  px-4 pb-3 lg:px-8"><AmbianceCard ambiance={ambiance} id={noteId} onClose={() => toggle(false)} /></div>}
     </aside>
   );
 }

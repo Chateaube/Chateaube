@@ -591,7 +591,7 @@ export default function AccountingModule({ settings, role, account, go: goScreen
       {tab === 'salaries' && (!realData() || payroll.length > 0) && <Salaries role={role} actor={actor} settings={settings} payroll={payroll} setPayroll={setPayroll} rates={rates} setRates={setRates} payments={salaryPayments} setPayments={setSalaryPayments} validated={payrollValidated} setValidated={setPayrollValidated} movements={movements} setMovements={setMovements} setAudit={setAudit} safe={CASH_SAFE} />}
       {SETUP_TABS.includes(tab) && (
         <div className={`flex flex-wrap items-center gap-3 rounded-2xl px-4 py-2.5 text-sm ${lock ? 'bg-slate-100 text-slate-800' : 'bg-amber-50 text-amber-900'}`}>
-          {lock ? <span>🔒 Paramétrage {lock.year} verrouillé le {lock.at.split('-').reverse().join('/')} par {lock.by} : il ne change plus jusqu'à la fin de l'année.</span>
+          {lock ? <span>Paramétrage {lock.year} verrouillé le {lock.at.split('-').reverse().join('/')} par {lock.by} : il ne change plus jusqu'à la fin de l'année.</span>
             : <span>Paramétrage de l'année {settings?.year ?? '2026-2027'} : à fixer une fois, puis à verrouiller.</span>}
           {role === 'DIRECTION' && (lock
             ? <Button variant="secondary" className="ml-auto" onClick={async () => { if ((await askConfirm('Déverrouiller les tarifs de l\'année ? Toute modification touche les familles déjà facturées.'))) { setLock(null); saveLock(null); } }}>Déverrouiller</Button>

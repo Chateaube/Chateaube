@@ -45,7 +45,7 @@ export default function PhoneAlerts({ items = [], nowHm }) {
   if (perm === 'granted') {
     return (
       <p className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
-        🔔 Alertes activées sur ce téléphone · urgences à toute heure, le reste regroupé et jamais entre {hm(QUIET.from)} et {hm(QUIET.to)}{isQuiet(nowHm) ? ' (heures calmes en ce moment)' : ''}. {msg}
+        Alertes activées sur ce téléphone · urgences à toute heure, le reste regroupé et jamais entre {hm(QUIET.from)} et {hm(QUIET.to)}{isQuiet(nowHm) ? ' (heures calmes en ce moment)' : ''}. {msg}
       </p>
     );
   }

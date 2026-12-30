@@ -45,7 +45,7 @@ export default function GlobalSearch({ nav, go, profile }) {
     <>
       <button ref={btn} type="button" onClick={(e) => { e.stopPropagation(); setOpen(true); }} aria-label="Rechercher (Ctrl+K)"
         className="flex h-9 items-center gap-2 rounded-full bg-white/15 px-2.5 text-sm hover:bg-white/25">
-        <Icon name="search" className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Rechercher</span><kbd className="hidden rounded bg-white/20 px-1 text-[10px] xl:inline">Ctrl K</kbd>
+        <Icon name="search" className="h-[18px] w-[18px]" /><span className="sr-only">Rechercher (Ctrl K)</span>
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[12vh]" onClick={(e) => { e.stopPropagation(); close(); }}>
@@ -70,7 +70,7 @@ export default function GlobalSearch({ nav, go, profile }) {
               ))}
               {q.trim().length >= 2 && !results.length && <li className="px-3 py-2 text-sm text-slate-600">Rien trouvé.</li>}
             </ul>
-            <p className="mt-2 px-1 text-[11px] text-slate-600">↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer</p>
+            <p className="mt-2 px-1 text-[11px] text-slate-600">Flèches pour choisir · Entrée pour ouvrir · Échap pour fermer</p>
           </div>
         </div>
       )}

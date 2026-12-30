@@ -236,7 +236,7 @@ export function TermsGate({ viewer, account, children, phone = false }) {
   return (
     <div className={phone ? 'space-y-3' : 'mx-auto max-w-2xl py-6'}>
       <div className="overflow-hidden rounded-2xl bg-white shadow-soft">
-        <div className="px-5 py-4 text-white" style={{ background: 'linear-gradient(135deg, #002147 0%, #0a4a8c 100%)' }}>
+        <div className="px-5 py-4 text-white" style={{ background: '#00159d' }}>
           <p className="text-xs font-medium uppercase tracking-wider text-white/70">ENT Chateaubriand · première connexion</p>
           <h1 className="on-dark mt-1 font-display text-xl font-semibold text-white">{one ? pending[0].title : 'Bienvenue'}</h1>
           <p className="mt-1 text-sm text-white/80">{one ? 'Merci de lire ce document avant de commencer.' : 'Merci de lire ces documents de l\'école avant de commencer.'}</p>

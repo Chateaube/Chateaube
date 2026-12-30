@@ -39,7 +39,7 @@ export default function CpeHome({ go, account }) {
           <ul className="divide-y divide-slate-100">
             {day.map((n) => (
               <li key={n.id} className="flex flex-col gap-1.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
-                <span className={n.urgent ? 'font-semibold text-red-800' : 'text-slate-800'}>{n.urgent && '⚠ '}{n.text}</span>
+                <span className={n.urgent ? 'font-semibold text-red-800' : 'text-slate-800'}>{n.urgent && 'Urgent : '}{n.text}</span>
                 {n.to && <Button variant={n.urgent ? 'primary' : 'secondary'} className="!py-1 text-xs sm:shrink-0" onClick={() => open(n.to, n.intent)}>{n.action ?? 'Voir'}</Button>}
               </li>
             ))}

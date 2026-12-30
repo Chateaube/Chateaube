@@ -59,16 +59,13 @@ export function PulseCard({ go, only }) {
   const p = pulse(Object.fromEntries(ids.map((k) => [k, s[k]])), TODAY, days);
   const open = ([screen, intent]) => { if (intent) setIntent(screen, intent); go?.(screen); };
   return (
-    <Card title={`L'école ${per[2]}`} subtitle={`${days === 'WEEK' ? 'Du lundi au vendredi · ' : ''}Chaque chiffre ouvre la liste qui l'explique · entre parenthèses, l'écart avec ${per[3]}`}
+    <Card title={`L'école ${per[2]}`} subtitle={`${days === 'WEEK' ? 'Du lundi au vendredi · ' : ''}Entre parenthèses, l'écart avec ${per[3]}`}
       action={<div className="inline-flex rounded-lg bg-slate-100 p-1">{PERIODS.map(([d, l]) => (
         <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${days === d ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
       ))}</div>}>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="chif">
         {ids.map((k) => (
-          <button key={k} type="button" onClick={() => open(s[k].to)} className="rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-navy-300 hover:shadow-sm">
-            <span className="block text-xs font-medium text-slate-600">{s[k].label}</span>
-            <span className="mt-1 flex items-baseline gap-1.5"><span className="font-display text-2xl font-semibold tabular-nums text-navy-900">{p[k].now}</span><span className="text-xs text-slate-600">({trend(p[k])})</span></span>
-          </button>
+          <button key={k} type="button" onClick={() => open(s[k].to)} className={p[k].now ? '' : 'zero'}><b>{p[k].now} <small>({trend(p[k])})</small></b><span>{s[k].label}</span></button>
         ))}
       </div>
     </Card>
@@ -112,7 +109,7 @@ export function TodoCard({ role, account, go, extra = [] }) {
         <ul className="mb-3 divide-y divide-slate-100">
           {items.map((d) => (
             <li key={d.id} className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <span className={`text-sm ${d.urgent ? 'font-semibold text-red-800' : 'text-slate-800'}`}>{d.urgent && '⚠ '}{d.text}</span>
+              <span className={`text-sm ${d.urgent ? 'font-semibold text-red-800' : 'text-slate-800'}`}>{d.urgent && 'Urgent : '}{d.text}</span>
               {d.to && <Button variant={d.urgent ? 'primary' : 'secondary'} className="!py-1 text-xs sm:shrink-0" onClick={() => { if (d.intent) setIntent(d.to, d.intent); go?.(d.to); }}>{d.action ?? 'Voir'}</Button>}
             </li>
           ))}
@@ -151,15 +148,10 @@ export function FinanceCard({ go, settings }) {
   const k = treasuryKpis(tx, realData() ? 0 : Object.values(CASH_YEAR_OPENING).reduce((a, b) => a + b, 0));
   const [m] = monthlyFlows(tx, [TODAY.slice(0, 7)]);
   const open = () => { setIntent('accounting', { tab: 'treasury' }); go?.('accounting'); };
-  const tile = (label, value, tone) => (
-    <button type="button" onClick={open} className="rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-navy-300 hover:shadow-sm">
-      <span className="block text-xs font-medium text-slate-600">{label}</span>
-      <span className={`mt-1 block font-display text-lg font-semibold tabular-nums ${shown ? tone : 'text-slate-400'}`}>{shown ? formatAr(value) : '•••••• Ar'}</span>
-    </button>
-  );
+  const tile = (label, value) => <button type="button" onClick={open}><span>{label}</span><b>{shown ? formatAr(value) : '•••••• Ar'}</b></button>;
   return (
-    <Card title="Finances" subtitle="Ce mois-ci et la trésorerie de l'année" action={<span className="flex gap-1.5"><Button variant="secondary" className="!py-1 text-xs" onClick={toggleShown} aria-pressed={shown} aria-label={shown ? 'Cacher les montants' : 'Afficher les montants'} title={shown ? 'Cacher les montants' : 'Afficher les montants'}>{shown ? '🙈 Cacher' : '👁 Afficher'}</Button><Button variant="secondary" className="!py-1 text-xs" onClick={open}>Trésorerie ›</Button></span>}>
-      <div className="grid grid-cols-2 gap-2">
+    <Card title="Finances" subtitle="Ce mois-ci et la trésorerie de l'année" action={<span className="flex gap-1.5"><Button variant="secondary" className="!py-1 text-xs" onClick={toggleShown} aria-pressed={shown} aria-label={shown ? 'Cacher les montants' : 'Afficher les montants'} title={shown ? 'Cacher les montants' : 'Afficher les montants'}>{shown ? 'Cacher' : 'Afficher'}</Button><Button variant="secondary" className="!py-1 text-xs" onClick={open}>Trésorerie ›</Button></span>}>
+      <div className="sous">
         {tile('Encaissé ce mois', m.in, 'text-emerald-700')}
         {tile('Dépensé ce mois', m.out, 'text-slate-900')}
         {tile('Trésorerie nette', k.net, k.net < 0 ? 'text-red-700' : 'text-navy-900')}

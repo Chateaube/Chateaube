@@ -395,7 +395,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                         <span className="block text-[10px] text-slate-500">coef. {String(ev.coef).replace('.', ',')}{ev.scale !== 20 ? ` · /${ev.scale}` : ''}{(ev.publishOn ?? ev.date) > TODAY ? ` · publiée le ${ddmm(ev.publishOn)}` : ''}</span>
                       </button>
                       {lockable && !ev.fromMockExam && (ev.lockedAt
-                        ? <span className="mt-1 flex flex-wrap items-center justify-center gap-1 text-[11px] font-medium text-emerald-800">🔒 validé{!teacherView && <button type="button" onClick={() => unlockEv(ev)} className="rounded bg-white px-1.5 py-0.5 font-normal text-navy-700 underline ring-1 ring-slate-200">Rouvrir</button>}</span>
+                        ? <span className="mt-1 flex flex-wrap items-center justify-center gap-1 text-[11px] font-medium text-emerald-800">validé{!teacherView && <button type="button" onClick={() => unlockEv(ev)} className="rounded bg-white px-1.5 py-0.5 font-normal text-navy-700 underline ring-1 ring-slate-200">Rouvrir</button>}</span>
                         : <button type="button" disabled={validated || !allFilled(ev)} onClick={() => lockEv(ev)} title={allFilled(ev) ? 'Verrouiller les notes de ce devoir' : 'Toutes les cases doivent être remplies (note, ABS, NN…)'}
                           className="mt-1 rounded bg-navy-700 px-2 py-0.5 text-[11px] font-medium text-white disabled:bg-slate-200 disabled:text-slate-500">Valider ce devoir</button>)}
                     </th>
@@ -416,7 +416,7 @@ function NotesStep({ teacherView = false, comments = {}, setComments = () => {},
                       )}
                       <p className="font-normal">{fmtDate(ev.date)} · /{ev.scale}{ev.normalize === false ? ' (points)' : ''} · coef. {String(ev.coef).replace('.', ',')}</p>
                       <p className="font-normal text-[10px] text-slate-400" title={`Élèves le ${ddmm(ev.publishOn ?? ev.date)}, parents le ${ddmm(parentPublishOn(ev, settings))}`}>
-                        {(ev.publishOn ?? ev.date) <= TODAY ? 'Publiée' : `Publiée le ${ddmm(ev.publishOn)}`}{ev.comment ? ' · 💬' : ''}{ev.remarksEnabled ? ' · remarques' : ''}
+                        {(ev.publishOn ?? ev.date) <= TODAY ? 'Publiée' : `Publiée le ${ddmm(ev.publishOn)}`}{ev.comment ? ' · commentaire' : ''}{ev.remarksEnabled ? ' · remarques' : ''}
                       </p>
                     </th>
                   ))}
@@ -772,7 +772,7 @@ function AppreciationsStep({ service, evaluations, grades, validated, settings, 
           value={student}
           format={shortName}
           onChange={(s) => { setStudent(s); setAiNote(null); }}
-          suffix={(s) => ({ valid: '  ✓ validée', ready: '  · conforme', error: '  ⚠ à corriger', empty: '' }[statusOf(s)])}
+          suffix={(s) => ({ valid: '  ✓ validée', ready: '  · conforme', error: '  · à corriger', empty: '' }[statusOf(s)])}
         />
       </Card>
       <Card title={<StudentName full={student} />} subtitle={sl(service.subject, service.cls)}

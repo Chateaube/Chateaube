@@ -94,7 +94,7 @@ export default function Messenger({ audience, compact: forceCompact = false, me 
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-semibold text-slate-900">{t.with}</span>
                     {t.unread > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-semibold text-white">{t.unread}</span>}</span>
-                  <span className="block truncate text-xs text-slate-500">{last ? (last.photo && !last.text ? '📷 Photo' : last.text) : t.about}</span>
+                  <span className="block truncate text-xs text-slate-500">{last ? (last.photo && !last.text ? 'Photo' : last.text) : t.about}</span>
                 </span>
               </button>
             </li>

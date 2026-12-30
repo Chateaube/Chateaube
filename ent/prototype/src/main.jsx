@@ -8,6 +8,10 @@ import { DialogHost } from './components/Dialogs.jsx';
 import { ONLINE } from './online/client.js';
 import OnlineGate from './components/OnlineGate.jsx';
 import './index.css';
+import './styles/cahier.css';
+
+document.documentElement.dataset.theme = 'cahier'; // style unique, posé avant le premier affichage
+
 
 // Erreur d'affichage : écran de secours plutôt qu'une page blanche
 class Guard extends React.Component {

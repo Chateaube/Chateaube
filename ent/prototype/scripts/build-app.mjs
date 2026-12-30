@@ -36,7 +36,7 @@ const version = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 let html = compatCss(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8'));
 const head = `
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#003366" />
+    <meta name="theme-color" content="#00159d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="ENT Chateaubriand" />
@@ -61,7 +61,7 @@ writeFileSync(new URL('manifest.webmanifest', out), JSON.stringify({
   scope: './',
   display: 'standalone',
   background_color: '#ffffff',
-  theme_color: '#003366',
+  theme_color: '#00159d',
   icons: [
     { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
     { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

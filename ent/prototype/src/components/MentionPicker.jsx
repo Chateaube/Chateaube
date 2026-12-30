@@ -38,7 +38,7 @@ export default function MentionPicker({ value, suggestion, average, onPick }) {
           return (
             <button key={d.id || 'aucune'} type="button" role="checkbox" aria-checked={on} onClick={() => onPick(on ? undefined : d.id)}
               className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ${on ? (d.tone === 'red' ? 'bg-red-700 text-white ring-red-700' : 'bg-navy-700 text-white ring-navy-700') : 'bg-white text-slate-700 ring-slate-300'}`}>
-              {on ? '☑' : '☐'} {d.label}
+              {on ? '✓ ' : ''}{d.label}
             </button>
           );
         })}

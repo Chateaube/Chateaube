@@ -9,11 +9,14 @@ import { flushAll } from '../online/docs.js';
 import { loadStudentContext, loadSchoolForStaff, loadParentContext } from '../online/school.js';
 import { startNews } from '../online/schoolNews.js';
 import { startTermNotes } from '../online/autoNotes.js';
+import pillar from '../assets/pilier.png';
+import { Cahier } from './Cahier.jsx';
+import Ouverture, { lancerOuverture, finOuverture, ouvertureEnCours } from './Ouverture.jsx';
 import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
 
 // Version en ligne : rien ne s'affiche sans connexion. Identifiant + code ; « code oublié » envoie un lien à
 // l'adresse du compte ; à la première connexion (code provisoire remis par la Direction), on choisit son code.
-const field = 'mt-1 w-full rounded-xl border border-[#dfe3f0] bg-[#f4f6fc] px-3 py-2.5 text-base focus:border-[#00159D] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#00159D]/15';
+const field = 'pg-champ mt-1 w-full px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-[#00159D]/15';
 /** Champ de code avec l'œil : afficher ou masquer ce qu'on tape. */
 function CodeInput({ value, onChange, autoComplete }) {
   const [shown, setShown] = useState(false);
@@ -27,47 +30,34 @@ function CodeInput({ value, onChange, autoComplete }) {
   );
 }
 
-// Écran d'accueil de l'ENT (chateaubriand.pro) : à gauche l'école et les quatre espaces, à droite la connexion.
-// Un seul écran, sans défilement sur ordinateur ; sur téléphone, la connexion vient en premier.
-const SPACES = [
-  ['Administration', 'Secrétariat, vie scolaire, comptabilité', ['#e6e9fa', '#00159D'], 'M4 10 12 5l8 5zM6 11v7M10 11v7M14 11v7M18 11v7M4 20h16'],
-  ['Professeurs', 'Carnet de notes, cahier de textes', ['#e6e7ec', '#10132e'], 'M4 5h16v11H4zM8 9h8M8 12h5M10 20h4'],
-  ['Élèves', 'Emploi du temps, agenda, vie scolaire', ['#e0f4ff', '#0B6FA8'], 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5'],
-  ['Parents', 'Notes, assiduité, documents', ['#f0f1f4', '#4a4f63'], 'M8 7a3 3 0 1 0 0 .1M17 9a2.5 2.5 0 1 0 0 .1M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 3.5-4.5S21 17.5 21 20'],
+// Page de garde : à gauche l'école et ses quatre espaces (cahiers), à droite la connexion ; sur téléphone, la connexion d'abord.
+const COUVERTURES = [
+  ['Administration', ['#8FA3E3', '#1B2E9A', 'colonne']], ['Professeurs', ['#D8A6B8', '#6F2F49', 'plume']],
+  ['Élèves', ['#84B7BA', '#1F5458', 'cartable']], ['Parents', ['#E2C27C', '#6E4E12', 'calendrier']],
 ];
 function Shell({ title, children }) {
-  // même présentation que la page d'accueil du site : en-tête blanc, bandeau bleu arrondi, carte blanche de connexion
   return (
-    <div className="acc min-h-screen">
-      <header className="acc-entete">
-        <a href="../" className="acc-marque">
-          <img src="icon-192.png" alt="" />
-          <span><span className="acc-nom">Lycée Chateaubriand</span><span className="acc-sous">Tananarive · Tamatave</span></span>
-        </a>
-        <a href="../" className="acc-retour">Retour au site</a>
+    <div className="pg">
+      <header className="pg-h">
+        <a href="../" className="pg-m"><img src={pillar} alt="" />Lycée Chateaubriand</a>
+        <a href="../" className="pg-r">Retour au site</a>
       </header>
-      <section className="acc-bandeau">
-        <span className="acc-point p1" /><span className="acc-point p2" /><span className="acc-point p3" /><span className="acc-point p4" /><span className="acc-point p5" />
-        <div className="acc-cadre">
-          <div className="acc-texte" aria-label="L'école">
-            <p className="acc-pastille">ENT du Lycée Chateaubriand</p>
-            <h2>Accédez à votre <span className="acc-surligne">espace</span></h2>
-            <p className="acc-intro">Un seul identifiant et un seul code, remis par l'école : chacun arrive dans son espace.</p>
-            <ul className="acc-espaces-bandeau">
-              {SPACES.map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}
-            </ul>
+      <div className="pg-c">
+        <div className="pg-a">
+          <div>
+            <p className="pg-t">Accédez à votre <em>espace</em></p>
+            <p className="pg-i">Un seul identifiant et un seul code, remis par l'école.</p>
           </div>
-          <div className="acc-carte" aria-label="Connexion">
-            <p className="acc-surtitre">ENT Chateaubriand</p>
-            <h1>{title}</h1>
-            {children}
-            <ul className="acc-etiquettes" aria-label="Espaces disponibles">
-              {SPACES.map(([t, , bg]) => <li key={t} style={{ background: bg[0], color: bg[1] }}>{t}</li>)}
-            </ul>
+          <div className="ev" aria-label="Espaces disponibles">
+            {COUVERTURES.map(([nom, t], i) => <Cahier key={nom} t={t} nom={nom} i={i} n={4} />)}
           </div>
         </div>
-      </section>
-      <footer className="acc-pied">© {new Date().getFullYear()} Lycée Chateaubriand · Tananarive · Tamatave · <a href="../">chateaubriand.pro</a></footer>
+        <div className="verre pg-f" aria-label="Connexion">
+          <h1 >{title}</h1>
+          {children}
+        </div>
+      </div>
+      <footer className="pg-p"><span>© {new Date().getFullYear()} Lycée Chateaubriand, Tamatave et Tananarive</span><a href="../">chateaubriand.pro</a></footer>
     </div>
   );
 }
@@ -143,6 +133,12 @@ function NewCode({ first, onDone }) {
 
 export default function OnlineGate({ children }) {
   const [state, setState] = useState({ step: 'loading' });
+  // ouverture animée après une connexion réussie : 'joue' (couvre le chargement), 'fond' (l'écran est là, elle s'efface), null
+  const [ouv, setOuv] = useState(() => (ouvertureEnCours() !== null ? 'joue' : null));
+  const entrer = () => { lancerOuverture(); setOuv(ouvertureEnCours() !== null ? 'joue' : null); setState({ step: 'loading' }); refresh(); };
+  const ouvre = ouv && ['loading', 'in'].includes(state.step);
+  useEffect(() => { if (ouv && !ouvre) { finOuverture(); setOuv(null); } }, [ouv, ouvre]); // compte à compléter, erreur : pas d'animation
+  useEffect(() => { if (ouv !== 'fond') return undefined; const t = setTimeout(() => setOuv(null), 600); return () => clearTimeout(t); }, [ouv]);
   const refresh = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setState({ step: 'login' }); return; }
@@ -193,10 +189,12 @@ export default function OnlineGate({ children }) {
     const { data } = supabase.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') setState({ step: 'recovery' }); });
     return () => data.subscription.unsubscribe();
   }, []);
+  // même forme dans les deux cas : l'application n'est pas remontée quand l'animation s'efface
+  if (ouvre || state.step === 'in') return <>{(!ouvre || ouv === 'fond') && children}{ouvre && <Ouverture key="ouverture" pret={state.step === 'in'} efface={ouv === 'fond'} onEnd={() => setOuv('fond')} />}</>;
   if (state.step === 'loading') return <Shell title="Connexion…"><p className="text-sm text-slate-600">Un instant.</p></Shell>;
-  if (state.step === 'login') return <Login onDone={refresh} />;
-  if (state.step === 'first') return <NewCode first onDone={refresh} />;
-  if (state.step === 'recovery') return <NewCode onDone={() => { window.location.hash = ''; refresh(); }} />;
+  if (state.step === 'login') return <Login onDone={entrer} />;
+  if (state.step === 'first') return <NewCode first onDone={entrer} />;
+  if (state.step === 'recovery') return <NewCode onDone={() => { window.location.hash = ''; entrer(); }} />;
   if (state.step === 'failed') return (
     <Shell title="Connexion à la base impossible">
       <p className="text-sm text-slate-700">{state.sync ? 'Vos classes et vos notes n\'ont pas pu être chargées (réseau lent ou coupé). Rien n\'est perdu : les notes déjà envoyées sont sur le serveur, celles en attente restent sur cet appareil.' : 'Votre compte n\'a pas pu être lu pour l\'instant (réseau lent ou service momentanément indisponible). Vos données ne sont pas touchées.'}</p>
@@ -210,5 +208,5 @@ export default function OnlineGate({ children }) {
       <button type="button" onClick={() => signOut().finally(() => { wipeDevice(); refresh(); })} className="acc-bouton">Se déconnecter</button>
     </Shell>
   );
-  return children;
+  return null;
 }

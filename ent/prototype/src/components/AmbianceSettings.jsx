@@ -48,7 +48,7 @@ export default function AmbianceSettings({ settings, onChange }) {
         {all.map((x) => (
           <li key={x.id} className="py-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span><span aria-hidden="true">{x.symbol} </span><strong className="font-medium text-slate-800">{x.label}</strong> <span className="text-xs text-slate-600">· {CATEGORIES[x.category]} · {datesLabel(x, today())}{x.custom ? ' · ajoutée' : ''}</span></span>
+              <span><strong className="font-medium text-slate-800">{x.label}</strong> <span className="text-xs text-slate-600">· {CATEGORIES[x.category]} · {datesLabel(x, today())}{x.custom ? ' · ajoutée' : ''}</span></span>
               <span className="flex gap-2 text-xs">
                 <button type="button" className="font-medium text-navy-700 underline" onClick={() => { setEditing(x.id); setNote(x.note ?? { title: '', text: '' }); }}>Note</button>
                 {config.notes?.[x.id] && <button type="button" className="text-slate-600 underline" onClick={() => resetNote(x.id)}>Note d'origine</button>}

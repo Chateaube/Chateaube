@@ -99,6 +99,8 @@ import { today } from './clock.js';
 import StudentTimeline from './components/StudentTimeline.jsx';
 import { loadLargeText, applyLargeText } from './textSize.js';
 import GlobalSearch, { loadFavorites, toggleFavorite } from './components/GlobalSearch.jsx';
+import MenuHaut, { MenuBas } from './components/MenuHaut.jsx';
+import { Relief, teinte } from './components/Cahier.jsx';
 import pillar from './assets/pilier.png';
 import { useScreenGuard } from './screenGuard.js';
 import { ESSAI } from './essai.js';
@@ -390,9 +392,6 @@ export default function App() {
     t = setTimeout(tick, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 30) - n);
     return () => clearTimeout(t);
   }, []);
-  // Ambiance retenue par l'établissement : Océan (dégradé bleu)
-  const theme = 'ocean';
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, []);
   // Site affiché : la Direction passe de Tamatave à Tana (chaque site a ses propres données, cf. site.js) ;
   // l'Économe et le BVS de Tana restent sur Tana, le reste de l'équipe sur Tamatave
   const site = activeSite() === 'TANA' ? 'TNR' : 'TMV';
@@ -405,6 +404,7 @@ export default function App() {
   const hidden = useScreenGuard(protectedProfile);
   const online = useOnline();
 
+  const [menuOpen, setMenuOpen] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
@@ -426,7 +426,7 @@ export default function App() {
   const lastTab = (hubId) => { try { return JSON.parse(sessionStorage.getItem('ent-onglets') ?? '{}')[hubId]; } catch { return undefined; } };
   const rememberTab = (hubId, id) => { try { sessionStorage.setItem('ent-onglets', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('ent-onglets') ?? '{}'), [hubId]: id })); } catch { /* indisponible */ } };
   const openItem = (item) => (item.tabs ? goTo(item.tabs.some((t) => t.id === lastTab(item.hub)) ? lastTab(item.hub) : item.tabs[0].id) : goTo(item.id));
-  const goTo = (raw) => { const id = NAV.some((g) => g.items.some((i) => i.id === raw)) ? raw : (ALIASES[raw] ?? raw); setScreen(id); setNavSeq((n) => n + 1); setMobileOpen(false); setBellOpen(false); setQuickOpen(false); setTick((t) => t + 1); };
+  const goTo = (raw) => { window.scrollTo(0, 0); const id = NAV.some((g) => g.items.some((i) => i.id === raw)) ? raw : (ALIASES[raw] ?? raw); setScreen(id); setNavSeq((n) => n + 1); setMobileOpen(false); setBellOpen(false); setQuickOpen(false); setTick((t) => t + 1); };
   const staffProfile = !['PARENT', 'ELEVE', 'VISITEUR'].includes(profile);
   // trimestre choisi en haut de l'écran : les écrans se rechargent dessus
   const [termId, setTermIdState] = useState(TERM.id);
@@ -456,11 +456,12 @@ export default function App() {
       if (e.key !== 'Escape') return;
       if (quickOpen) { setQuickOpen(false); quickRef.current?.focus(); }
       if (bellOpen) { setBellOpen(false); bellRef.current?.focus(); }
+      if (menuOpen) setMenuOpen(null);
       if (accountOpen) { setAccountOpen(false); accountRef.current?.focus(); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [quickOpen, bellOpen, accountOpen]);
+  }, [quickOpen, bellOpen, accountOpen, menuOpen]);
   const wipe = async () => {
     if (!(await askConfirm('Effacer de cet ordinateur toutes les données de l\'ENT (import, fiches, saisies) ? Les réglages sont gardés.'))) return;
     wipeLocalData(); window.location.reload();
@@ -517,13 +518,15 @@ export default function App() {
     </div>
   );
   if (realData && !loadMe()) return <WhoAmI />;
+  // téléphone : les rubriques du quotidien, dans l'ordre (seules celles que la personne peut ouvrir paraissent)
+  const BAS = [['accueil', 'Accueil'], ['cpe-home', 'Accueil'], ['accounting', 'Caisse'], ['eleves', 'Élèves'], ['notes', 'Notes'], ['vie-scolaire', 'Vie scolaire'], ['messages', 'Messages'], ['professeurs', 'Profs']];
   const QUICK = profile === 'BUREAU' ? [['accounting', 'Encaisser'], ['vs', 'Noter une absence'], ['care', 'Enregistrer un passage (soins)'], ['enrol', 'Imprimer un certificat']] : [];
 
   return (
     <div className={`min-h-screen ${protectedProfile ? 'screen-guard select-none' : ''}`}
       // pages protégées : pas de sélection ni de copier-coller du texte (programmes, mode d'emploi, documents internes)
       onCopy={protectedProfile ? (e) => e.preventDefault() : undefined} onCut={protectedProfile ? (e) => e.preventDefault() : undefined}
-      onContextMenu={protectedProfile ? (e) => e.preventDefault() : undefined} onClick={() => { setAccountOpen(false); setBellOpen(false); setQuickOpen(false); }}>
+      onContextMenu={protectedProfile ? (e) => e.preventDefault() : undefined} onClick={() => { setAccountOpen(false); setBellOpen(false); setQuickOpen(false); setMenuOpen(null); setMobileOpen(false); }}>
       {/* Bandeau du prototype : changer de profil, protection d'écran */}
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-900 focus:shadow-lg">Aller au contenu</a>
       {/* en ligne : pas de bandeau du prototype (ni changement de profil, ni « données fictives ») */}
@@ -550,19 +553,11 @@ export default function App() {
       {/* Barre du haut : logo, site, action rapide, notifications, compte */}
       <header className="amb-topbar print:hidden sticky top-0 z-30 shadow-[0_8px_24px_-16px_rgb(0_51_102/0.6)]"
         style={{ background: 'var(--topbar)', color: 'var(--topbar-fg)' }}>
-        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-1 px-2 sm:gap-3 sm:px-4 lg:px-8">
+        <div className="tb">
+          <button className="tb-m" onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil"><img src={pillar} alt="" /><span className="max-[640px]:hidden">Lycée Chateaubriand</span></button>
           {staffProfile && (
-            <button className="rounded-full p-2 hover:bg-white/10 lg:hidden" aria-label="Menu" aria-expanded={mobileOpen} onClick={(e) => { e.stopPropagation(); setMobileOpen(!mobileOpen); }}>
-              <Icon name="menu" className="h-6 w-6" />
-            </button>
+            <MenuHaut menu={MENU} shownId={shownId} counts={counts} favItems={favItems} favorites={favorites} onStar={(id) => setFavorites(toggleFavorite(profile, id))} open={menuOpen} setOpen={setMenuOpen} openItem={openItem} />
           )}
-          <button className={`${staffProfile ? "max-[389px]:hidden " : ""}flex shrink-0 items-center gap-2.5`} onClick={() => goTo(PROFILES[profile].home)} aria-label="Accueil">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm"><img src={pillar} alt="" className="h-full" /></span>
-            <span className="hidden text-left leading-tight sm:block">
-              <span className="block font-display text-[15px] font-semibold tracking-wide">Lycée Chateaubriand</span>
-              {profile !== 'ENSEIGNANT' && <span className="block text-[11px]" style={{ color: 'var(--topbar-muted)' }}>{(activeSite() === 'TANA' && myself?.title) || PROFILES[profile].title}</span>}
-            </span>
-          </button>
           {staffProfile && (
             <select value={site} onChange={(e) => switchSite(e.target.value === 'TNR' ? 'TANA' : 'TMV')} aria-label="Site" onClick={(e) => e.stopPropagation()} disabled={!canSwitch}
               className="min-w-[4.5rem] max-w-[6.5rem] shrink max-[389px]:w-[4.5rem] rounded-full border-0 bg-white/15 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-100 sm:ml-2 sm:max-w-none sm:px-3">
@@ -571,13 +566,13 @@ export default function App() {
             </select>
           )}
 
-          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="tb-d ml-auto flex min-w-0 items-center gap-1">
             <SavedBadge />{staffProfile && profile !== 'ENSEIGNANT' && <TermSwitch />}{ONLINE && !['ELEVE', 'PARENT', 'FAMILLE', 'DIRECTION'].includes(profile) && <IdleGuard />}{ONLINE && profile === 'DIRECTION' && activeSite() === 'TMV' && <RosterAutoSync />}{ONLINE && ['DIRECTION', 'BUREAU'].includes(profile) && <CertRequestsWatch />}{!['ELEVE', 'PARENT', 'FAMILLE', 'ENSEIGNANT'].includes(profile) && <ParentsAutoNotify />}
             {staffProfile && <GlobalSearch profile={profile} nav={NAV_SHOWN} go={goTo} />}
             {QUICK.length > 0 && (
               <div className="relative" onClick={(e) => e.stopPropagation()}>
                 <button ref={quickRef} onClick={() => { setQuickOpen(!quickOpen); setBellOpen(false); }} aria-expanded={quickOpen}
-                  aria-label="Action rapide" className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-navy-900 shadow-sm hover:bg-navy-50"><span aria-hidden="true">＋</span><span className="hidden sm:inline">Action rapide</span></button>
+                  aria-label="Action rapide" className="flex h-10 w-10 items-center justify-center rounded-full bg-navy-500 text-xl leading-none !text-white hover:bg-navy-700"><span aria-hidden="true">＋</span><span className="sr-only">Action rapide</span></button>
                 {quickOpen && (
                   <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl bg-white p-2 text-slate-800 shadow-2xl ring-1 ring-slate-200">
                     {QUICK.map(([id, label]) => <button key={id} onClick={() => goTo(id)} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100">{label}</button>)}
@@ -600,7 +595,7 @@ export default function App() {
                         {list.map((n) => <button key={n.id} onClick={() => goTo(n.to)} className="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-100">{n.text}</button>)}
                       </div>
                     ))}
-                    {!bellCount && !notes.info.length && <p className="p-2 text-slate-600">Rien de nouveau ✓</p>}
+                    {!bellCount && !notes.info.length && <p className="p-2 text-slate-600">Rien de nouveau</p>}
                   </div>
                 )}
               </div>
@@ -608,7 +603,7 @@ export default function App() {
             <div className="relative" onClick={(e) => e.stopPropagation()}>
               <button ref={accountRef} onClick={() => { setAccountOpen(!accountOpen); setBellOpen(false); }} aria-expanded={accountOpen} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-white/10 xl:pr-3" aria-label="Mon compte">
                 <Avatar name={persona.name} className="h-8 w-8 text-[11px] ring-2 ring-white/60" />
-                <span className="hidden text-left text-xs leading-tight xl:block"><span className="block font-semibold">{persona.short ?? persona.name}</span><span style={{ color: 'var(--topbar-muted)' }}>{persona.detail}</span></span>
+                <span className="hidden"><span className="block font-semibold">{persona.short ?? persona.name}</span><span style={{ color: 'var(--topbar-muted)' }}>{persona.detail}</span></span>
               </button>
               {accountOpen && (
                 <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-white p-4 text-sm text-slate-700 shadow-2xl ring-1 ring-slate-200">
@@ -644,7 +639,7 @@ export default function App() {
           </div>
         </div>
         {mobileOpen && staffProfile && (
-          <nav aria-label="Navigation principale (mobile)" className="max-h-[75vh] overflow-y-auto border-t border-white/10 bg-white px-3 py-3 text-slate-800 lg:hidden" onClick={(e) => e.stopPropagation()}>
+          <nav aria-label="Navigation principale (mobile)" className="mn-t" onClick={(e) => e.stopPropagation()}>
             {sidebar}
           </nav>
         )}
@@ -658,16 +653,11 @@ export default function App() {
           Hors connexion : consultation et saisies courantes possibles, envoyées au retour du réseau. La caisse attend la connexion.
         </p>
       )}
-      <div className="mx-auto flex w-full max-w-[1500px] gap-6 px-4 py-6 lg:px-8">
-        {staffProfile && (
-          <aside className="print:hidden sticky top-24 hidden max-h-[calc(100vh-7rem)] w-64 shrink-0 self-start overflow-y-auto rounded-2xl bg-white/80 p-3 shadow-soft lg:block">
-            <nav aria-label="Navigation principale">{sidebar}</nav>
-          </aside>
-        )}
-        <main id="contenu" tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none ${profile === 'ENSEIGNANT' ? 'pb-20 sm:pb-0' : ''}`}>
+      <div className="page-c">
+        <main id="contenu" tabIndex={-1} className={`min-w-0 flex-1 focus:outline-none $`}>
           {notes.urgent.length > 0 && (
             <div role="alert" className="print:hidden mb-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 sm:gap-3 sm:px-4 sm:py-3">
-              <span className="shrink-0 font-bold">⚠<span className="hidden sm:inline"> Urgent</span></span>
+              <span className="shrink-0 font-bold"><Icon name="alert" className="inline h-5 w-5 align-[-4px]" /><span className="hidden sm:inline"> Urgent</span></span>
               {/* une seule ligne sur téléphone ; le détail est dans « Voir » */}
               <span className="min-w-0 flex-1 truncate sm:whitespace-normal">{notes.urgent.map((u) => u.text).join(' · ')}</span>
               <button onClick={() => goTo(notes.urgent[0].to)} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white">Voir</button>
@@ -682,16 +672,17 @@ export default function App() {
           )}
           {currentHub && (
             // téléphone : une seule ligne qui défile (le contenu commence plus haut) ; ordinateur : sur plusieurs lignes
-            <div role="tablist" aria-label={currentHub.label} className="print:hidden -mx-4 mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 px-4 pb-3 [scrollbar-width:none] sm:mx-0 sm:mb-5 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-4">
+<div className="rub print:hidden"><span className="vi" style={{ '--cb': teinte(currentHub.hub)[0] }}><Relief name={teinte(currentHub.hub)[2]} /></span>
+            <div role="tablist" aria-label={currentHub.label} className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible">
               {currentHub.tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={t.id === shownId} data-nav={`rubrique-${t.id}`}
                   ref={t.id === shownId ? (el) => { const row = el?.parentElement; if (row && row.scrollWidth > row.clientWidth && (el.offsetLeft < row.scrollLeft || el.offsetLeft + el.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = el.offsetLeft - 16; } : undefined}
                   onClick={() => { rememberTab(currentHub.hub, t.id); goTo(t.id); }}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${t.id === shownId ? 'bg-navy-500 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-navy-50 hover:text-navy-900'}`}>
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14.5px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 ${t.id === shownId ? 'bg-navy-500 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-navy-50 hover:text-navy-900'}`}>
                   {t.label}{counts[t.id] > 0 && <span className="ml-2 rounded-full bg-amber-400 px-1.5 text-[11px] font-semibold text-slate-900">{counts[t.id]}</span>}
                 </button>
               ))}
-            </div>
+            </div></div>
           )}
           {currentItem?.readOnly && <p className="mb-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">Consultation seulement</p>}
           <div className={currentHub ? 'hub-screen' : undefined}>
@@ -705,12 +696,16 @@ export default function App() {
       </div>
       {profile === 'ENSEIGNANT' && (
         // téléphone : les cinq écrans du quotidien en bas, à portée de pouce
-        <nav aria-label="Raccourcis enseignant" className={`print:hidden fixed inset-x-0 bottom-0 z-40 grid ${featureVisible(settings, 'cahier-textes', profile) ? 'grid-cols-5' : 'grid-cols-4'} border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] sm:hidden`}>
+        <nav aria-label="Raccourcis enseignant" onClick={(e) => e.stopPropagation()} className={`bas print:hidden ${featureVisible(settings, 'cahier-textes', profile) ? 'c6' : ''}`}>
           {[['teacher', 'Journée', 'home'], ['appel', 'Appel', 'check'], ['grades', 'Notes', 'pen'], ['homework', 'Cahier', 'calendar'], ['messages', 'Messages', 'bell']].filter(([id]) => id !== 'homework' || featureVisible(settings, 'cahier-textes', profile)).map(([id, label, icon]) => (
-            <button key={id} type="button" onClick={() => goTo(id)} aria-current={screen === id ? 'page' : undefined}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${screen === id ? 'text-navy-700' : 'text-slate-600'}`}><Icon name={icon} className="h-5 w-5" />{label}</button>
+            <button key={id} type="button" onClick={() => { setMobileOpen(false); goTo(id); }} aria-current={screen === id ? 'page' : undefined}><Icon name={icon} />{label}</button>
           ))}
+          <button type="button" aria-label="Menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Icon name="menu" />Menu</button>
         </nav>
+      )}
+      {staffProfile && profile !== 'ENSEIGNANT' && (
+        <MenuBas entrees={BAS.map(([id, label]) => ({ it: MENU.flatMap((g) => g.items).find((x) => (x.hub ?? x.id) === id || x.id === id), label })).filter((x) => x.it).slice(0, 4)}
+          shownId={shownId} openItem={openItem} menuOpen={mobileOpen} setMenuOpen={setMobileOpen} Icon={Icon} />
       )}
       {hidden && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black text-center text-sm text-slate-400" role="alert">

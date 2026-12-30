@@ -16,8 +16,8 @@ export default function OnlineParentPortal({ settings }) {
   return (
     <TermsGate phone viewer="PARENT" account={me?.id ?? 'parent'}>
       {child ? (
-        <div className="mx-auto w-full max-w-md">
-          <div className="px-5 pt-3">
+        <div className="mx-auto w-full">
+          <div className="pt-1">
             <p className="text-xs font-medium text-slate-500">Bonjour{me?.name ? ` ${me.name}` : ''} · suivi de</p>
             {kids.length > 1 && (
               <div className="mt-1 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Enfant">
@@ -33,7 +33,7 @@ export default function OnlineParentPortal({ settings }) {
           <OnlineStudentPortal key={child.id} settings={settings} student={child} parent={me?.id ?? 'parent'} />
         </div>
       ) : (
-        <div className="mx-auto w-full max-w-md space-y-3 p-4">
+        <div className="portail mx-auto w-full space-y-3">
           <header className="px-1 pt-2">
             <p className="text-xs font-medium text-slate-500">Chateaubriand · {SITE_NAMES[activeSite()]}</p>
             <h1 className="font-display text-2xl font-semibold text-navy-900">Bonjour{me?.name ? ` ${me.name}` : ''}</h1>

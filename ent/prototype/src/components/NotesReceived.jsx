@@ -228,7 +228,7 @@ export default function NotesReceived({ settings, go }) {
         <Card title="Classes communes (deux professeurs, même matière)" subtitle="Chacun saisit ses évaluations ; une seule moyenne sur toutes les évaluations, et le minimum se compte à deux. Vous pouvez aussi confier la classe à un seul professeur.">
           <ul className="space-y-2 text-sm text-amber-900">{conflicts.map((g) => (
             <li key={g.key} className="rounded-lg bg-amber-50 px-3 py-2">
-              <p>⚠ <strong>{g.cls} · {sl(g.subject, g.cls)}</strong> : {g.teachers.map((t) => t.name).join(' et ')}</p>
+              <p><strong>{g.cls} · {sl(g.subject, g.cls)}</strong> : {g.teachers.map((t) => t.name).join(' et ')}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="text-xs">Confier à un seul professeur (facultatif) :</span>
                 {g.teachers.map((t) => {

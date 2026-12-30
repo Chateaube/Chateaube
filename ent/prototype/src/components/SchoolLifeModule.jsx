@@ -80,6 +80,7 @@ function Proposer({ role, author, cls, onSubmit, parents }) {
   );
 }
 
+// la clé enregistrée ne change pas (réactions déjà données) ; à l'écran, le mot seul
 const REACTIONS = [['❤️', 'J\'aime'], ['👏', 'Bravo'], ['😂', 'Drôle'], ['😮', 'Waouh'], ['🎉', 'Félicitations']];
 
 export default function SchoolLifeModule({ role = 'DIRECTION', settings, compact = false, author: authorProp, cls }) {
@@ -155,7 +156,7 @@ export default function SchoolLifeModule({ role = 'DIRECTION', settings, compact
                       <button key={e} type="button" aria-pressed={mine} aria-label={`${label} (${who.length})`} title={who.join(', ')}
                         onClick={() => update(posts.map((x) => (x.id === p.id ? { ...x, reactions: { ...x.reactions, [e]: mine ? who.filter((n) => n !== author) : [...who, author] } } : x)))}
                         className={`flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-sm ring-1 ${mine ? 'bg-navy-50 ring-navy-300' : 'bg-white ring-slate-200'}`}>
-                        <span aria-hidden="true">{e}</span>{who.length > 0 && <span className="text-xs tabular-nums text-slate-700">{who.length}</span>}
+                        <span aria-hidden="true">{label}</span>{who.length > 0 && <span className="text-xs tabular-nums text-slate-700">{who.length}</span>}
                       </button>
                     );
                   })}

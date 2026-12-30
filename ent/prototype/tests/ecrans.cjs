@@ -8,15 +8,17 @@ const { chromium } = require('playwright');
 const SB = 'https://kznhazemmybzjlwbqfrc.supabase.co'; const server = new Map(); let clock = 0; const leaks = [];
 server.set('partage:gestion:ent-s-depenses', { key: 'partage:gestion:ent-s-depenses', kind: 'PARTAGE', value: [{ id: 'tmv1', label: 'DEPENSE TAMATAVE', amount: 1000, date: '2026-11-10', status: 'PAYE', category: 'Autre' }], at: 't0' });
 server.set('demande:e1:1', { key: 'demande:e1:1', kind: 'DEMANDE', value: { type: 'CERTIFICAT', status: 'NOUVELLE', createdAt: '2026-12-15T08:00:00Z', lastName: 'ESSAI', firstName: 'Camille', cls: '1re Générale', delivery: 'EMAIL', email: 'essai@exemple.com', reason: '' }, at: 't0' });
-async function ctxFor(b, who) {
+async function ctxFor(b, who, { sortie = false, codeFaux = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const now = Math.floor(Date.now() / 1000);
-  await ctx.addInitScript((s) => { if (!sessionStorage.getItem('x-init')) { sessionStorage.setItem('x-init', '1'); localStorage.setItem('ent-auth', JSON.stringify(s)); } },
+  if (!sortie) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('x-init')) { sessionStorage.setItem('x-init', '1'); localStorage.setItem('ent-auth', JSON.stringify(s)); } },
     { access_token: 'x', refresh_token: 'y', expires_at: now + 36000, expires_in: 36000, token_type: 'bearer', user: { id: 'a0', aud: 'authenticated' } });
   const sites = who.sites;
   await ctx.route(`${SB}/**`, async (route) => {
     const r = route.request(); const u = new URL(r.url()); const p = u.pathname; const obj = /object/.test(r.headers()['accept'] ?? '');
     const json = (v) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(v) });
+    if (p === '/rest/v1/rpc/ent_login_check') return json(codeFaux ? null : 'essai@exemple.test');
+    if (p === '/auth/v1/token') return json({ access_token: 'x', refresh_token: 'y', expires_at: now + 36000, expires_in: 36000, token_type: 'bearer', user: { id: 'a0', aud: 'authenticated' } });
     if (p === '/auth/v1/user') return json({ id: 'a0' });
     if (p === '/rest/v1/rpc/ent_my_sites') return json(sites);
     if (p.startsWith('/rest/v1/rpc/')) return json(null);
@@ -83,12 +85,18 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     const ctx = await ctxFor(b, w); const m = await ctx.newPage(); const errs = [];
     m.on('pageerror', (e) => errs.push(e.message)); m.on('console', (c) => { if (c.type() === 'error' && !/Failed to load resource|favicon/.test(c.text())) errs.push(`console: ${c.text().slice(0, 150)}`); });
     await m.goto(`file://${require('path').resolve(__dirname, '../../index.html')}`); await m.waitForTimeout(3500); await accept(m);
-    const items = await m.locator('aside nav button, nav[aria-label] button').allTextContents();
-    const labels = [...new Set(items.map((t) => t.trim()).filter((t) => t && t.length < 60))].filter((_, i) => i % parts === part - 1);
-    for (const label of labels) {
+    // menu du haut : rubriques posées dans la barre, puis celles de chaque groupe déplié
+    const menu = await m.locator('.tb-n > div > button[data-nav]').evaluateAll((l) => l.map((x) => [null, x.dataset.nav]));
+    for (const g of await m.locator('.tb-n [data-groupe]').evaluateAll((l) => l.map((x) => x.dataset.groupe))) {
+      const btn = m.locator(`.tb-n [data-groupe="${g}"]`); await btn.click(); await m.waitForTimeout(100);
+      menu.push(...await m.locator('.mn button[data-nav]').evaluateAll((l, gr) => l.map((x) => [gr, x.dataset.nav]), g)); await btn.click();
+    }
+    const labels = menu.filter((_, i) => i % parts === part - 1);
+    for (const [groupe, label] of labels) {
       const before = errs.length;
-      try { await m.locator('aside nav button, nav[aria-label] button').filter({ hasText: label }).first().click({ timeout: 3000 }); } catch { continue; }
+      try { if (groupe) await m.locator(`.tb-n [data-groupe="${groupe}"]`).click({ timeout: 3000 }); await m.locator(`.tb-n button[data-nav="${label}"]`).first().click({ timeout: 3000 }); } catch { report.push(`${w.role} › ${label} : rubrique impossible à ouvrir`); continue; }
       await m.waitForTimeout(700);
+      const guide = m.getByRole('button', { name: /^J'ai compris/ }); if (await guide.count()) { await guide.first().click(); await m.waitForTimeout(200); } // mode d'emploi des notes, montré une fois
       // onglets de l'écran : chacun est ouvert à son tour (caisse de la Direction : dépliés d'abord)
       const more = m.getByRole('button', { name: /^Outils détaillés/ }); if (await more.count()) { await more.click(); await m.waitForTimeout(200); }
       const tabs = await m.locator('main [role=tab]').allTextContents().catch(() => []);
@@ -109,6 +117,23 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
     if (!labels.length) report.push(`${w.role} : aucune rubrique ouverte (écran bloqué avant le menu)`);
     report.push(`— ${w.role} : ${labels.length} rubriques parcourues`);
     await ctx.close();
+  }
+  // connexion : l'ouverture animée se joue, couvre le chargement (et le rechargement de l'application), puis laisse la place à l'accueil
+  if (!process.env.QUI || process.env.QUI === 'ouverture') for (const mode of ['entière', 'passée', 'code faux', 'calme']) {
+    const w = who[0]; const ctx = await ctxFor(b, w, { sortie: true, codeFaux: mode === 'code faux' }); const m = await ctx.newPage(); const errs = []; m.on('pageerror', (e) => errs.push(e.message));
+    if (mode === 'calme') await m.emulateMedia({ reducedMotion: 'reduce' });
+    await m.goto(`file://${require('path').resolve(__dirname, '../../index.html')}`); await m.locator('.pg-f form').waitFor();
+    if (await m.locator('.ouv').count()) report.push('OUVERTURE : jouée sans connexion');
+    await m.locator('.pg-f input').nth(0).fill('essai'); await m.locator('.pg-f input').nth(1).fill('essai1234'); await m.locator('.pg-f .acc-bouton').click(); const t0 = Date.now();
+    if (mode === 'code faux') { await m.waitForTimeout(1200); if (await m.locator('.ouv').count() || !(await m.locator('.pg-f [role=alert]').count())) report.push('OUVERTURE : jouée malgré un code faux'); await ctx.close(); continue; }
+    if (mode !== 'calme') { await m.locator('.ouv canvas').first().waitFor({ timeout: 4000 }).catch(() => report.push(`OUVERTURE ${mode} : ne démarre pas`)); await m.waitForTimeout(2500); if (!(await m.locator('.ouv').count())) report.push(`OUVERTURE ${mode} : coupée trop tôt`); }
+    if (mode === 'passée') await m.locator('.ouv-p').click();
+    await m.locator('main').waitFor({ timeout: 15000 }).catch(() => report.push(`OUVERTURE ${mode} : l'accueil ne s'ouvre pas`)); const s = (Date.now() - t0) / 1000; await m.waitForTimeout(900);
+    if (await m.locator('.ouv').count()) report.push(`OUVERTURE ${mode} : reste à l'écran`);
+    if ((mode === 'entière' && (s < 8 || s > 12)) || (mode !== 'entière' && s > 6)) report.push(`OUVERTURE ${mode} : durée ${s.toFixed(1)} s`);
+    await m.reload(); await m.waitForTimeout(1500); if (await m.locator('.ouv').count()) report.push(`OUVERTURE ${mode} : rejouée au rechargement`);
+    if (errs.length) report.push(`OUVERTURE ${mode} : ${errs.join(' | ').slice(0, 200)}`);
+    report.push(`— ouverture ${mode} : ${s.toFixed(1)} s`); await ctx.close();
   }
   leaks.forEach((l) => report.push(`FUITE : ${l}`));
   console.log(report.join('\n')); await b.close();

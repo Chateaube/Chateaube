@@ -62,7 +62,7 @@ export default function StudentNotesPublish({ students, classes, settings }) {
     <Card title="3. Notes des élèves" subtitle={`${term.label} : moyennes et devoirs (pas d'appréciation)`}>
       {err && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-sm text-red-800">{err}</p>}
       {msg && <p role="status" className="mb-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{msg}</p>}
-      <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>✅ Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? ` · mises à jour le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
+      <p className="text-sm text-slate-700">{!src ? 'Chargement…' : published.length ? <>Notes ouvertes pour <strong>{published.length} élève(s)</strong>{lastAt ? ` · mises à jour le ${when(lastAt)}` : ''}.</> : <strong className="text-amber-800">Notes pas encore ouvertes aux élèves.</strong>}</p>
       <p className="mt-2 text-sm text-slate-700">Automatique : dès qu'un professeur valide, sa matière apparaît chez les élèves.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={busy || !src?.roster} onClick={publish}>{published.length ? 'Mettre à jour maintenant' : `Ouvrir les notes du ${term.label}`}</Button>

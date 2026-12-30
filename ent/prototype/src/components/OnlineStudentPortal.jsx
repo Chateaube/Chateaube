@@ -3,6 +3,7 @@ import { activeSite, SITE_NAMES } from '../site.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useMemo, useState } from 'react';
 import { Icon } from './ui.jsx';
+import { Relief } from './Cahier.jsx';
 import AgendaModule from './AgendaModule.jsx';
 import OrientationSheet from './OrientationSheet.jsx';
 import { FamilyDocuments, TermsGate } from './InternalResources.jsx';
@@ -124,7 +125,7 @@ function SchoolNews({ me }) {
         {annonces.length ? (
           <ul className="space-y-3">{annonces.map((a) => (
             <li key={a.id} className={`rounded-xl px-3 py-2.5 ${a.pinned ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-50'}`}>
-              <p className="text-sm font-semibold text-slate-900">{a.pinned ? '📌 ' : ''}{a.title}</p>
+              <p className="text-sm font-semibold text-slate-900">{a.pinned ? 'À la une : ' : ''}{a.title}</p>
               <p className="text-xs text-slate-500">{day(a.at)}</p>
               {a.text && <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.text}</p>}
               {a.photos?.length > 0 && <div className="mt-2 grid grid-cols-3 gap-1.5">{a.photos.map((src, i) => <button key={i} type="button" onClick={() => setOpen(src)} className="overflow-hidden rounded-lg bg-slate-100" aria-label={`Agrandir la photo ${i + 1}`}><img src={src} alt="" className="aspect-[4/3] w-full object-cover" /></button>)}</div>}
@@ -392,7 +393,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
   const tabs = parent ? TABS.filter(([id]) => id !== 'orientation') : TABS;
   const isTab = tabs.some(([id]) => id === view);
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-md flex-col">
+    <div data-vue={view} className={`portail mx-auto flex min-h-[calc(100vh-9rem)] w-full flex-col ${preview ? 'apercu max-w-md' : ''}`}>
       <header className="px-5 pb-1 pt-4">
         <p className="text-xs font-medium text-slate-500">Chateaubriand · {SITE_NAMES[activeSite()]} · {me.cls}</p>
         <h1 className="font-display text-2xl font-semibold text-navy-900">{parent ? `${first} ${me.lastName ?? ''}`.trim() : `Bonjour ${first}`}</h1>
@@ -400,7 +401,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
       <main className="flex-1 space-y-3 p-4 pb-24">
         <Gate phone viewer="ELEVE" account={me.id}>
           {!isTab && <button type="button" onClick={() => go('more')} className="text-sm font-medium text-navy-600">‹ Autres</button>}
-          {view === 'home' && (<>
+          {view === 'home' && (<div className="pt-g space-y-3">
             <Today me={me} settings={st} />
             {hw.enabled && hw.loaded && (
               <Box title="Travail à faire">
@@ -420,32 +421,32 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
             )}
             {!parent && <DeclicCard cls={me.cls} />}
             {!parent && (
-              <button type="button" onClick={() => go('orientation')} className="flex w-full items-center justify-between rounded-2xl bg-amber-50 p-4 text-left shadow-soft">
-                <span><span className="block font-semibold text-amber-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-amber-800">{sheetKind(me.cls) ? 'Ta fiche d\'orientation et le calendrier' : 'Les repères pour ton orientation'}</span></span><span aria-hidden="true">›</span>
+              <button type="button" onClick={() => go('orientation')} className="pt-l rounded-2xl bg-white p-4 text-left shadow-soft">
+                <span className="vi" style={{ '--cb': '#E2C27C' }}><Relief name="boussole" /></span><span><span className="block font-semibold text-navy-900">Orientation{/^Terminale/.test(me.cls) ? ' et Parcoursup' : ''}</span><span className="text-sm text-slate-600">{sheetKind(me.cls) ? 'Ta fiche d\'orientation et le calendrier' : 'Les repères pour ton orientation'}</span></span><span aria-hidden="true">›</span>
               </button>
             )}
             {lifeSummary(me.vie) && (
-              <button type="button" onClick={() => go('viesco')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Vie scolaire' : 'Ma vie scolaire'}</span><span className="text-sm text-slate-600">{lifeSummary(me.vie)}</span></span><span aria-hidden="true">›</span>
+              <button type="button" onClick={() => go('viesco')} className="pt-l rounded-2xl bg-white p-4 text-left shadow-soft">
+                <span className="vi" style={{ '--cb': '#D9B48F' }}><Relief name="chrono" /></span><span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Vie scolaire' : 'Ma vie scolaire'}</span><span className="text-sm text-slate-600">{lifeSummary(me.vie)}</span></span><span aria-hidden="true">›</span>
               </button>
             )}
             <EngagementsCard engagements={me.engagements} attestations={me.attestations} />
             {latest?.subjects?.length ? (
-              <button type="button" onClick={() => go('notes')} className="flex w-full items-center justify-between rounded-2xl bg-white p-4 text-left shadow-soft">
-                <span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Notes' : 'Mes notes'}</span><span className="text-sm text-slate-600">{latest.term}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
+              <button type="button" onClick={() => go('notes')} className="pt-l rounded-2xl bg-white p-4 text-left shadow-soft">
+                <span className="vi" style={{ '--cb': '#D8A6B8' }}><Relief name="plume" /></span><span><span className="block font-display text-base font-semibold text-navy-900">{parent ? 'Notes' : 'Mes notes'}</span><span className="text-sm text-slate-600">{latest.term}</span>{badge > 0 && <span className="mt-1 block text-sm font-semibold text-emerald-700">Nouvelles notes : {news.subjects.join(', ')}</span>}</span><span aria-hidden="true">›</span>
               </button>
             ) : <StudentNotes notes={null} parent={Boolean(parent)} />}
-          </>)}
+          </div>)}
           {view === 'school' && <SchoolNews me={me} />}
           {view === 'notes' && me.bac && <div className="mb-4"><BacProjection bac={me.bac} /></div>}
           {view === 'notes' && <NotesByTerm live={live} published={published} fresh={news.subjects} />}
           {view === 'agenda' && <AgendaModule compact role="ELEVE" cls={me.cls} settings={st} today={today()} />}
           {view === 'more' && (
-            <div className="grid grid-cols-2 gap-3">
-              {[...(parent && me.statement ? [['frais', 'Frais de scolarité', 'wallet', true]] : []), ...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([id, , , ready]) => ready && !(parent && id === 'certificat')).map(([id, label0, icon, ready, label = parent ? label0.replace(/^Ma /, '') : label0]) => ( // rubriques pas encore prêtes : masquées
+            <div className="pt-m grid grid-cols-2 gap-3">
+              {[...(parent && me.statement ? [['frais', 'Frais de scolarité', 'wallet', true]] : []), ...(hw.enabled ? [['cahier', 'Cahier de textes', 'calendar', true]] : []), ...MORE].filter(([id, , , ready]) => ready && !(parent && id === 'certificat')).map(([id, label0, icon, ready, label = parent ? label0.replace(/^Ma v/, 'V') : label0]) => ( // rubriques pas encore prêtes : masquées
                 <button key={id} type="button" disabled={!ready} onClick={() => go(id)}
                   className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center text-sm font-medium shadow-soft ${ready ? 'bg-white text-slate-900' : 'bg-white/60 text-slate-400'}`}>
-                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${ready ? 'bg-navy-50 text-navy-700' : 'bg-slate-100 text-slate-400'}`}><Icon name={icon} /></span>
+                  <Relief name={{ frais: 'pieces', cahier: 'livre', viesco: 'chrono', school: 'megaphone', schooldocs: 'balance', certificat: 'colonne' }[id] ?? 'trousse'} className="h-24 w-24" />
                   <span className="leading-tight">{label}</span>
                   {!ready && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Bientôt</span>}
                 </button>
@@ -468,7 +469,7 @@ export default function OnlineStudentPortal({ settings, preview = null, student 
           {MORE.some(([id, , , ready]) => id === view && !ready) && <Soon title={MORE.find(([id]) => id === view)[1]} />}
         </Gate>
       </main>
-      <nav className={`${preview ? 'sticky w-full' : 'fixed inset-x-0'} bottom-0 z-30 mx-auto flex max-w-md justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]`} aria-label="Portail élève">
+      <nav className={`pt-b ${preview ? 'sticky' : ''}`} aria-label="Portail élève">
         {tabs.map(([id, label, icon]) => (
           <button key={id} type="button" onClick={() => go(id)} aria-current={view === id ? 'page' : undefined}
             className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${view === id ? 'text-navy-700' : 'text-slate-500'}`}><Icon name={icon} />{label}

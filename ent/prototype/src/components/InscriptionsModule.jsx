@@ -694,12 +694,12 @@ export default function InscriptionsModule({ role }) {
             setProfiles(next);
             if (!saveProfiles(next)) tell('Le navigateur manque de place : modification pour cette session seulement.'); else tell(`Pièces cochées pour ${todo.length} élèves.`);
           }}>Pièces reçues : élèves d'examen</Button>}
-          {role === 'DIRECTION' && !lock && <Button variant="ghost" onClick={async () => { if (await askConfirm('Verrouiller la liste des élèves ? Plus personne ne pourra inscrire, fusionner, supprimer, modifier une fiche ni réimporter les élèves, jusqu\'à ce que la Direction la déverrouille. Notes, paiements et vie scolaire continuent normalement.')) setLock({ on: new Date().toISOString(), by: loadMe()?.name ?? 'Direction' }); }}>🔒 Verrouiller la liste</Button>}
+          {role === 'DIRECTION' && !lock && <Button variant="ghost" onClick={async () => { if (await askConfirm('Verrouiller la liste des élèves ? Plus personne ne pourra inscrire, fusionner, supprimer, modifier une fiche ni réimporter les élèves, jusqu\'à ce que la Direction la déverrouille. Notes, paiements et vie scolaire continuent normalement.')) setLock({ on: new Date().toISOString(), by: loadMe()?.name ?? 'Direction' }); }}>Verrouiller la liste</Button>}
         </span>
       </div>
       {lock && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-900">
-          <span>🔒 <strong>Liste des élèves verrouillée</strong> le {new Date(lock.on).toLocaleDateString('fr-FR')}{lock.by ? ` par ${lock.by}` : ''} : consultation seulement.</span>
+          <span><strong>Liste des élèves verrouillée</strong> le {new Date(lock.on).toLocaleDateString('fr-FR')}{lock.by ? ` par ${lock.by}` : ''} : consultation seulement.</span>
           {role === 'DIRECTION' && <Button variant="ghost" className="!py-1 text-xs" onClick={async () => { if (await askConfirm('Déverrouiller la liste des élèves ? Les fiches pourront de nouveau être modifiées.')) setLock(null); }}>Déverrouiller</Button>}
         </div>
       )}
