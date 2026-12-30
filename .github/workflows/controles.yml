@@ -1,0 +1,79 @@
+# Contrôles automatiques de l'ENT : à chaque publication, GitHub refait les tests et envoie un e-mail en cas d'échec.
+name: Contrôles
+on:
+  push:
+    branches: [main]
+    paths: ['ent/**', 'ent-essai/**', '.github/workflows/controles.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: controles-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Tests et construction
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: ent/prototype } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: ent/prototype/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:app
+      - name: La page publiée correspond au code (sinon relancer « npm run build:app »)
+        run: git diff --stat --exit-code -- ../index.html
+  ecrans:
+    name: Écrans ${{ matrix.qui }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { qui: p0, part: 1/4 }
+          - { qui: p0, part: 2/4 }
+          - { qui: p0, part: 3/4 }
+          - { qui: p0, part: 4/4 }
+          - { qui: b1, part: 1/2 }
+          - { qui: b1, part: 2/2 }
+          - { qui: c1, part: 1/1 }
+          - { qui: p1, part: 1/1 }
+          - { qui: p2, part: 1/1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --prefix ent/prototype/tests playwright@1.63.0 && cd ent/prototype/tests && npx playwright install --with-deps chromium
+      - name: Contrôle des écrans
+        env: { QUI: '${{ matrix.qui }}', PART: '${{ matrix.part }}' }
+        run: |
+          node ent/prototype/tests/ecrans.cjs | tee /tmp/ecrans.log
+          grep -q 'Aucun problème' /tmp/ecrans.log
+  base:
+    name: Droits d'accès de la base
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: controle }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: controle }
+    steps:
+      - uses: actions/checkout@v4
+      # base vide, données inventées. Les mises à jour 100, 110 et 140 demandent des outils propres à Supabase : leurs erreurs sont sans effet ici.
+      - name: Installer une base d'essai
+        run: |
+          cd ent/supabase; createdb modele
+          psql -q -X -d modele < fake_supabase.sql > /dev/null
+          psql -q -X -d modele < installation.sql > /dev/null
+          for f in $(ls | grep -E '^[0-9]+_' | sort -n | awk -F_ '$1>=60'); do psql -q -X -d modele < "$f" > /dev/null 2> /tmp/err || true; case "$f" in 100_*|110_*|140_*) ;; *) if grep ERROR /tmp/err; then echo "Erreur dans $f"; exit 1; fi;; esac; done
+      - name: Tests des droits
+        run: |
+          cd ent/supabase
+          for t in demandes profs_tana appel cahier parents; do createdb -T modele "essai_$t"; echo "== $t"; psql -q -X -d "essai_$t" < "test_$t.sql"; done
