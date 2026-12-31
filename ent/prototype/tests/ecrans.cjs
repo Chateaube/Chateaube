@@ -76,7 +76,7 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
 (async () => {
   const b = await chromium.launch(); const report = [];
   const who = [
-    { id: 'p0', name: 'Sheena', role: 'DIRECTION', title: 'Directrice adjointe', sites: ['TMV', 'TANA'] },
+    { id: 'p0', name: 'Marguerite', role: 'DIRECTION', title: 'Directrice adjointe', sites: ['TMV', 'TANA'] },
     { id: 'b1', name: 'Christophe', role: 'BUREAU', title: '', sites: ['TMV'] },
     { id: 'c1', name: 'Cpe', role: 'VIE_SCOLAIRE', title: '', sites: ['TMV'] },
     { id: 'p1', name: 'Prof', role: 'PROFESSEUR', title: '', sites: ['TMV'] },

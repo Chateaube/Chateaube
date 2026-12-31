@@ -522,14 +522,14 @@ test('inscriptions : pré-inscription, fiche élève, comptes', () => {
   assert.equal(nextClass('1re STMG'), 'Terminale STMG');
   assert.equal(nextClass('Terminale Générale'), null);
   const p = { lastName: 'RAKOTO', firstName: 'Éléa', birthDate: '2013-04-02', nationalities: ['MG'], cls: '6e', previousSchool: 'EPP Tamatave', previousSystem: 'MALGACHE',
-    guardians: [{ name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@gmail.com', payer: true }, { name: 'M. Rakoto', relation: 'Père', phone: '+261 32 11 222 33' }] };
+    guardians: [{ name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@exemple.mg', payer: true }, { name: 'M. Rakoto', relation: 'Père', phone: '+261 32 11 222 33' }] };
   assert.deepEqual(validateProfile(p), []);
   assert.ok(validateProfile({ ...p, guardians: [{ ...p.guardians[0], payer: false }] }).includes('Indiquer le responsable qui règle les frais.'));
   assert.ok(validateProfile({ ...p, previousSchool: '' }).length === 1);
   assert.deepEqual(validateProfile({ ...p, previousSchool: '' }, { kind: 'REINSCRIPTION' }), []);
   const acc = accountsFor(p);
   assert.equal(acc[0].login, 'ra.elea'); // identifiant court : 2 lettres du nom + prénom, sans e-mail
-  assert.equal(acc[1].email, 'voahangy@gmail.com'); // l'e-mail ne sert qu'en cas de code oublié
+  assert.equal(acc[1].email, 'voahangy@exemple.mg'); // l'e-mail ne sert qu'en cas de code oublié
   assert.ok(acc.every((a) => a.login && !a.login.includes('@')));
   assert.equal(missingDocuments({ cls: '5e', documents: ['PHOTOS'] }, 'REINSCRIPTION').length, 0); // plus de carnet de vaccination (collège et lycée)
   assert.deepEqual(missingDocuments({ cls: 'Terminale STMG', documents: ['PHOTOS'] }, 'REINSCRIPTION').map((d) => d.id), ['ACTE']);
@@ -551,7 +551,7 @@ test('import Excel : classes, téléphones, nationalités, contrôles', () => {
   // Données FICTIVES au format du fichier de l'établissement
   const text = [
     'N°\tClasse\tNom\tPrénom\tNée le\tLieu de naissance\tNationalité (en +)\tExamen FR\tAdresse @\tContact',
-    '3E-001\t3e\tRAKOTO\tFanja\t12/03/2012\tToamasina, Madagascar\tMalgache\tDNB\tfanja@gmail.com\t03 40 00 00 00',
+    '3E-001\t3e\tRAKOTO\tFanja\t12/03/2012\tToamasina, Madagascar\tMalgache\tDNB\tfanja@exemple.mg\t03 40 00 00 00',
     '3E-003\t3e\tRABE\tLova\t01/02/2012\tAllemande\t\tDNB\t\t',
     '3E-004\t3e\t\t\t\t\t\t\t\t',
     '4E-001\t4e\tRASOA\t\t\t\t\t\t\t',
@@ -634,10 +634,10 @@ test('caisse : annulation de reçu validée par la Direction, clôture et versem
   const asked = c.requestCancel(r, { by: 'Mme Hanta', reason: 'Erreur d\'élève : payé pour le frère', at: 't' });
   assert.equal(asked.receipt.status, 'ANNULATION_DEMANDEE');
   assert.ok(c.decideCancel(asked.receipt, { by: 'Mme Hanta', role: 'BUREAU', approve: true, at: 't' }).error);
-  const done = c.decideCancel(asked.receipt, { by: 'Sheena Lo', role: 'DIRECTION', approve: true, at: 't2' });
+  const done = c.decideCancel(asked.receipt, { by: 'Mme Marguerite', role: 'DIRECTION', approve: true, at: 't2' });
   assert.equal(done.receipt.status, 'ANNULE');
   assert.equal(done.log.action, 'Annulation validée');
-  assert.ok(c.decideCancel(asked.receipt, { by: 'Sheena Lo', role: 'DIRECTION', approve: false, at: 't2' }).error, 'refus sans raison');
+  assert.ok(c.decideCancel(asked.receipt, { by: 'Mme Marguerite', role: 'DIRECTION', approve: false, at: 't2' }).error, 'refus sans raison');
   // clôture : fond 200 000 + 420 000 espèces − 85 000 = 535 000
   const mv = [{ dir: 'IN', method: 'Espèces', amount: 420_000 }, { dir: 'IN', method: 'Chèque n° 1', amount: 350_000 }, { dir: 'OUT', method: 'Espèces', amount: 85_000 }];
   assert.equal(c.expectedCash(200_000, mv), 535_000);
@@ -797,7 +797,7 @@ test('grilles de notes : rangs, matières non suivies, export complet', async ()
 import { accessCode, guardianKey, nationalityLabels, toggleNationality, hasOtherNationality, nextMatricule } from '../src/rules/enrollment.js';
 test('un code personnel par responsable, nationalités proposées', () => {
   const p = { lastName: 'RAKOTO', firstName: 'Éléa', cls: '6e', guardians: [
-    { name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@gmail.com' },
+    { name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@exemple.mg' },
     { name: 'M. Rakoto Fidy', relation: 'Père', phone: '+261 32 11 222 33', email: '' }] };
   const [, mere, pere] = accountsFor(p);
   assert.match(mere.code, /^\d{4} \d{4}$/);
@@ -832,7 +832,7 @@ test('prénom d\'usage dans les grilles, initiale en cas de doublon', () => {
 
 import { studentsCsv, accessSlips, filterStudents } from '../src/rules/studentList.js';
 test('liste des élèves : filtre, export complet, codes d\'accès sans doublon', () => {
-  const mere = { name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@gmail.com', payer: true, whatsapp: true };
+  const mere = { name: 'Mme Rakoto Voahangy', relation: 'Mère', phone: '+261 34 12 345 67', email: 'voahangy@exemple.mg', payer: true, whatsapp: true };
   const list = [
     { lastName: 'RAKOTO', firstName: 'Éléa', cls: '6e', nationalities: ['MG'], guardians: [mere], documents: [], photo: 'data:x' },
     { lastName: 'RAKOTO', firstName: 'Toky', cls: '5e', nationalities: ['MG', 'FR'], guardians: [mere, { name: 'M. Rakoto', relation: 'Père', phone: '+261 32 11 222 33' }], documents: [] },
@@ -842,7 +842,7 @@ test('liste des élèves : filtre, export complet, codes d\'accès sans doublon'
   const out = studentsCsv(list, 'Liste');
   assert.match(out, /Nationalité\(s\)/);
   assert.match(out, /5e;RAKOTO;Toky;Toky;;;;Malgache, Française/);
-  assert.match(out, /Mme Rakoto Voahangy;Mère;\+261 34 12 345 67;voahangy@gmail.com;oui/); // règle les frais (plus de colonne WhatsApp)
+  assert.match(out, /Mme Rakoto Voahangy;Mère;\+261 34 12 345 67;voahangy@exemple.mg;oui/); // règle les frais (plus de colonne WhatsApp)
   const slips = accessSlips(list);
   assert.equal(slips.length, 2); // la mère a un seul accès pour ses deux enfants
   assert.equal(slips.find((s) => s.name === mere.name).children.length, 2);
@@ -1842,21 +1842,21 @@ test('import de l\'emploi du temps : format de l\'école, abréviations, semaine
 import { checkAgainstAssignments } from '../src/rules/timetableImport.js';
 import { ASSIGNMENTS, teachersOf, teacherSummary } from '../src/data/staffAssignments.js';
 test('enseignements de l\'école et contrôle de l\'emploi du temps', () => {
-  assert.deepEqual(teachersOf('Enseignement scientifique', '1re Générale'), ['M. Canusis', 'Mme Félicité']);
-  assert.deepEqual(teachersOf('EMC', '6e'), ['Mme Harris']);
-  assert.match(teacherSummary('Mme Karele'), /SES \(2de\).*Économie \(1re STMG, Terminale STMG\)/);
+  assert.deepEqual(teachersOf('Enseignement scientifique', '1re Générale'), ['M. Cèdre', 'Mme Verveine']);
+  assert.deepEqual(teachersOf('EMC', '6e'), ['Mme Bruyère']);
+  assert.match(teacherSummary('Mme Capucine'), /SES \(2de\).*Économie \(1re STMG, Terminale STMG\)/);
   const slot = (line, teacherId, subject, cls) => ({ line, teacherId, subject, cls });
   const w = checkAgainstAssignments([
-    slot(2, 'M. Canusis', 'Spécialité Physique-Chimie', 'Terminale Générale'), // spé ↔ physique-chimie : ok
-    slot(3, 'Mme Karele', 'Droit et économie', 'Terminale STMG'), // Eco-Droit ↔ économie / droit : ok
-    slot(4, 'Mme Pasimiry', 'Anglais — ETLV', 'Terminale STMG'), // ETLV ↔ anglais : ok
-    slot(5, 'M. Steven', 'Mathématiques', '3e'), // pas dans ses enseignements (il a la 2de et la 1re STMG)
+    slot(2, 'M. Cèdre', 'Spécialité Physique-Chimie', 'Terminale Générale'), // spé ↔ physique-chimie : ok
+    slot(3, 'Mme Capucine', 'Droit et économie', 'Terminale STMG'), // Eco-Droit ↔ économie / droit : ok
+    slot(4, 'Mme Orchidée', 'Anglais — ETLV', 'Terminale STMG'), // ETLV ↔ anglais : ok
+    slot(5, 'M. Acacia', 'Mathématiques', '3e'), // pas dans ses enseignements (il a la 2de et la 1re STMG)
     slot(6, 'Mme Inconnue', 'Arts plastiques', '6e'),
   ], ASSIGNMENTS);
   assert.equal(w.length, 2);
-  assert.match(w[0], /M\. Steven : Mathématiques en 3e ne figure pas/);
+  assert.match(w[0], /M\. Acacia : Mathématiques en 3e ne figure pas/);
   assert.match(w[1], /Mme Inconnue n'est pas dans la liste/);
-  assert.equal(checkAgainstAssignments([slot(7, 'Mme Francine', 'Arts plastiques', '5e'), slot(8, 'Mme Sheena', 'Parcours d\'ouverture', '2de'), slot(9, 'M. Steven', 'Mathématiques', '2de')], ASSIGNMENTS).length, 0);
+  assert.equal(checkAgainstAssignments([slot(7, 'Mme Violette', 'Arts plastiques', '5e'), slot(8, 'Mme Marguerite', 'Parcours d\'ouverture', '2de'), slot(9, 'M. Acacia', 'Mathématiques', '2de')], ASSIGNMENTS).length, 0);
 });
 
 import { gridMarks, rowPos, layoutLanes, shortSubject, subjectColor, markLabel } from '../src/rules/timetableGrid.js';
@@ -2182,12 +2182,12 @@ test('ordre des matières de l\'école (bulletins, conseil)', async () => {
 
 test('création groupée des professeurs : nom, prénom d\'usage, rapprochement avec l\'emploi du temps', async () => {
   const { splitName, matchTeacher } = await import('../src/rules/teacherMatch.js');
-  assert.deepEqual(splitName('PIERRE Valentin Fortuna'), { last: 'PIERRE', first: 'Valentin Fortuna' });
-  const list = [{ name: 'M. Fortuna', subjects: ['SGN'], classes: ['1re STMG'] }, { name: 'M. Hassanaly', subjects: ['Mathématiques'], classes: ['Terminale STMG'] }];
-  const a = matchTeacher('PIERRE Valentin Fortuna', list);
-  assert.equal(a.teacher, 'M. Fortuna'); assert.equal(a.usual, 'Fortuna'); assert.equal(a.civility, 'Monsieur');
-  const b = matchTeacher('HASSANALY Issac', list);
-  assert.equal(b.teacher, 'M. Hassanaly'); assert.equal(b.usual, 'Issac');
+  assert.deepEqual(splitName('DUPONT Valentin Tilleul'), { last: 'DUPONT', first: 'Valentin Tilleul' });
+  const list = [{ name: 'M. Tilleul', subjects: ['SGN'], classes: ['1re STMG'] }, { name: 'M. Frêne', subjects: ['Mathématiques'], classes: ['Terminale STMG'] }];
+  const a = matchTeacher('DUPONT Valentin Tilleul', list);
+  assert.equal(a.teacher, 'M. Tilleul'); assert.equal(a.usual, 'Tilleul'); assert.equal(a.civility, 'Monsieur');
+  const b = matchTeacher('FRÊNE Basile', list);
+  assert.equal(b.teacher, 'M. Frêne'); assert.equal(b.usual, 'Basile');
 });
 
 test('reprise des absences du 1er trimestre : ajoutée aux absences saisies dans l\'ENT', async () => {
@@ -2215,12 +2215,12 @@ test('rémunération : horaire, fixe, prorata (date d\'entrée ou semaines)', as
   assert.equal(monthPay({ payMode: 'PRORATA', prorataBase: 'SEMAINES', monthly: 600000 }, '2026-11', { weeks: 3, weeksInMonth: 4 }), 450000);
 });
 
-test('création groupée : diminutif (Lantonirina → Lanto) et nom de l\'emploi du temps entre parenthèses', async () => {
+test('création groupée : diminutif (Lavandette → Lavande) et nom de l\'emploi du temps entre parenthèses', async () => {
   const { matchTeacher } = await import('../src/rules/teacherMatch.js');
-  const list = [{ name: 'Mme Lanto', subjects: ['Mandarin'], classes: ['6e'] }];
-  assert.equal(matchTeacher('RABE Lantonirina Jo', list).usual, 'Lanto');
-  const r = matchTeacher('RABE Jo Lala (Mme Lanto)', list);
-  assert.equal(r.teacher, 'Mme Lanto'); assert.equal(r.usual, 'Lanto'); assert.equal(r.first, 'Jo Lala');
+  const list = [{ name: 'Mme Lavande', subjects: ['Mandarin'], classes: ['6e'] }];
+  assert.equal(matchTeacher('RABE Lavandette Jo', list).usual, 'Lavande');
+  const r = matchTeacher('RABE Jo Lala (Mme Lavande)', list);
+  assert.equal(r.teacher, 'Mme Lavande'); assert.equal(r.usual, 'Lavande'); assert.equal(r.first, 'Jo Lala');
 });
 
 test('accueil : aujourd\'hui (comparé au jour de classe précédent) et semaine du lundi au vendredi', () => {
@@ -2543,10 +2543,10 @@ test('Relance de frais de scolarité : montant, mois, avertissement', async () =
 
 test('Bulletin en ligne : élève en nom complet, professeur en prénom seulement', async () => {
   const { buildClassBulletins, teacherFirst } = await import('../src/rules/onlineBulletins.js');
-  const roster = { students: [{ cls: '6e', lastName: 'TSIMBA', firstName: 'Fanilo Dylan' }], services: { t1: [{ subject: 'Espagnol', classes: ['6e'] }] }, names: { t1: 'Myriam Henriette RANDRIANARIJAONA' }, firsts: { t1: 'Henriette' } };
+  const roster = { students: [{ cls: '6e', lastName: 'TSIMBA', firstName: 'Fanilo Dylan' }], services: { t1: [{ subject: 'Espagnol', classes: ['6e'] }] }, names: { t1: 'Rose Jacinthe EXEMPLE' }, firsts: { t1: 'Jacinthe' } };
   const b = buildClassBulletins({ cls: '6e', students: [{ cls: '6e', lastName: 'TSIMBA', firstName: 'Fanilo Dylan', usualName: 'Dylan' }], roster });
   assert.equal(b[0].student, 'TSIMBA Fanilo Dylan'); assert.equal(b[0].displayName, 'TSIMBA Fanilo Dylan');
-  assert.equal(b[0].rows[0].teacher, 'Henriette');
+  assert.equal(b[0].rows[0].teacher, 'Jacinthe');
   assert.equal(teacherFirst({ names: { x: 'Hery RAKOTO' } }, 'x'), 'Hery');
 });
 
@@ -2554,7 +2554,7 @@ test('Matière partagée : un seul professeur écrit l\'appréciation, notes tou
   const { servicesFor } = await import('../src/online/roster.js');
   const { buildClassBulletins } = await import('../src/rules/onlineBulletins.js');
   const roster = { students: [{ cls: '1re Générale', lastName: 'RABE', firstName: 'Aina' }], services: { a: [{ subject: 'Enseignement scientifique', classes: ['1re Générale'] }], b: [{ subject: 'Enseignement scientifique', classes: ['1re Générale'] }] },
-    names: { a: 'Henriette R', b: 'Hery H' }, writers: { '1re Générale|Enseignement scientifique': 'a' } };
+    names: { a: 'Jacinthe R', b: 'Hery H' }, writers: { '1re Générale|Enseignement scientifique': 'a' } };
   assert.equal(servicesFor(roster, 'b')[0].noAppreciation, true); assert.equal(servicesFor(roster, 'a')[0].noAppreciation, false);
   const k = '1re Générale|Enseignement scientifique'; const ev = (id) => ({ [k]: [{ id, scale: 20, coef: 1, normalize: true }] });
   const carnets = { a: { evaluations: ev('x'), grades: { [k]: { 'RABE Aina': { x: '10' } } }, comments: { [`${k}:RABE Aina`]: { text: 'Texte A', validated: true } } },
@@ -2567,7 +2567,7 @@ test('Classe commune : les deux gardent la classe, minimum compté à deux, une 
   const { servicesFor, takenFrom } = await import('../src/online/roster.js');
   const { buildClassBulletins } = await import('../src/rules/onlineBulletins.js');
   const k = '6e|Espagnol';
-  const roster = { students: [{ cls: '6e', lastName: 'A', firstName: 'B' }], services: { h: [{ subject: 'Espagnol', classes: ['6e'] }], y: [{ subject: 'Espagnol', classes: ['6e'] }] }, names: { h: 'Henriette', y: 'Hery' },
+  const roster = { students: [{ cls: '6e', lastName: 'A', firstName: 'B' }], services: { h: [{ subject: 'Espagnol', classes: ['6e'] }], y: [{ subject: 'Espagnol', classes: ['6e'] }] }, names: { h: 'Jacinthe', y: 'Hery' },
     claims: { y: { [`n:${k}`]: { count: 1 }, [`app:${k}`]: { at: '2026-11-17T08:00:00Z' } }, h: { [`n:${k}`]: { count: 2 } } } };
   const sh = servicesFor(roster, 'h')[0];
   assert.equal(sh.common, true); assert.equal(sh.otherCount, 1); assert.equal(sh.noAppreciation, true); assert.equal(sh.writer, 'y');
@@ -2586,8 +2586,8 @@ test('Accès : message selon le profil, objet « Première connexion », Gmail d
   assert.equal(welcomeGroup(['ELEVE']), 'ELEVE'); assert.equal(welcomeGroup(['BUREAU']), 'PERSONNEL'); assert.equal(welcomeGroup(['PROFESSEUR']), 'PROFESSEUR');
   assert.doesNotMatch(welcomeFor({}, 'ELEVE'), /saisie des notes/); assert.doesNotMatch(welcomeFor({}, 'PERSONNEL'), /saisie des notes/);
   assert.equal(welcomeFor('Ancien texte', 'PROFESSEUR'), 'Ancien texte'); assert.equal(welcomeFor('Ancien texte', 'ELEVE'), WELCOMES.ELEVE);
-  const m = accessMessage({ first: 'Karèle', login: 'za.karele', code: 'dqqeb56x' }, 'https://chateaubriand.pro/ent/', 'Bienvenue !');
-  assert.match(m, /^Bonjour Karèle,/); assert.match(m, /Code provisoire : dqqeb56x/);
+  const m = accessMessage({ first: 'Capucine', login: 'ex.capucine', code: 'abcde234' }, 'https://chateaubriand.pro/ent/', 'Bienvenue !');
+  assert.match(m, /^Bonjour Capucine,/); assert.match(m, /Code provisoire : abcde234/);
   const g = decodeURIComponent(accessGmail('k@x.mg', m));
   assert.match(g, /authuser=chateaubetamatave@gmail\.com/); assert.match(g, /su=ENT Chateaubriand — Première connexion/); assert.match(g, /to=k@x\.mg/);
 });
@@ -2677,7 +2677,7 @@ test('nom court d\'un élève (écrans internes) : initiale du nom + premier pr�
   const { studentLabel } = await import('../src/studentNames.js');
   assert.equal(studentLabel('RAVELO-TEST Aina Lova'), 'R. Aina');
   assert.equal(studentLabel('EXEMPLE DUPONT Éléa Marie'), 'E. Éléa');
-  assert.equal(studentLabel('Mme Mirana'), 'Mme Mirana'); // pas un nom d'élève : inchangé
+  assert.equal(studentLabel('Mme Camomille'), 'Mme Camomille'); // pas un nom d'élève : inchangé
   assert.equal(studentLabel(''), '');
 });
 
@@ -3460,4 +3460,17 @@ test('Tana : Droit et Économie restent deux matières en Terminale STMG, les de
   assert.deepEqual(c.grades[k].X, { n1: 15, d2: 9 });
   assert.deepEqual(c.myComps[e], [{ t: 'Analyser une situation économique' }]);
   assert.equal(fixSpecialtyKeys(c, 'TANA'), c);
+});
+
+test('hors comptes : jamais envoyé au secrétariat de Tamatave ; gardé pour la Direction et l\'Économe de Tana', async () => {
+  const { hiddenFor, groupOf } = await import('../src/online/shared.js');
+  assert.equal(groupOf('ent-s-hors-comptes'), 'gestion');
+  assert.deepEqual(hiddenFor('BUREAU', 'TMV'), ['ent-s-hors-comptes']);
+  assert.deepEqual(hiddenFor('BUREAU', 'TANA'), []); assert.deepEqual(hiddenFor('DIRECTION', 'TMV'), []);
+});
+
+test('données d\'exemple : aucune adresse e-mail personnelle possible (le dépôt est public)', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('../src/data/', import.meta.url);
+  for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8').replace(/chateaube\w*@[a-z.]+/g, ''), /@(gmail|yahoo|hotmail|outlook|orange|moov)\./, f);
 });

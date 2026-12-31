@@ -108,17 +108,17 @@ export const COUNCIL_FLAGS = [
 // --- Conseil de classe : 1re STMG -----------------------------------------------
 // inAverage : faux pour Vie de classe (hors moyenne générale). Arts plastiques et Musique : collège uniquement
 const RAW_CLASS_SUBJECTS = [
-  { id: 'FR', label: 'Français', teacher: 'Mme Nathalie', inAverage: true, coef: 1 },
-  { id: 'MATHS', label: 'Mathématiques', teacher: 'M. Steven', inAverage: true, coef: 1 },
-  { id: 'HG', label: 'Histoire-Géographie', teacher: 'Mme Felana', inAverage: true, coef: 1 },
-  { id: 'LVA', label: 'Anglais', teacher: 'Mme Pasimiry', inAverage: true, coef: 1 },
-  { id: 'LVB', label: 'Espagnol', teacher: 'Mme Henriette', inAverage: true, coef: 1 },
-  { id: 'EPS', label: 'EPS', teacher: 'Mme Elise', inAverage: true, coef: 1 },
+  { id: 'FR', label: 'Français', teacher: 'Mme Pervenche', inAverage: true, coef: 1 },
+  { id: 'MATHS', label: 'Mathématiques', teacher: 'M. Acacia', inAverage: true, coef: 1 },
+  { id: 'HG', label: 'Histoire-Géographie', teacher: 'Mme Pivoine', inAverage: true, coef: 1 },
+  { id: 'LVA', label: 'Anglais', teacher: 'Mme Orchidée', inAverage: true, coef: 1 },
+  { id: 'LVB', label: 'Espagnol', teacher: 'Mme Jacinthe', inAverage: true, coef: 1 },
+  { id: 'EPS', label: 'EPS', teacher: 'Mme Églantine', inAverage: true, coef: 1 },
   { id: 'EMC', label: 'EMC', teacher: 'Mme Ranaivo', inAverage: true, coef: 1, service: 's3' },
   { id: 'MGT', label: 'Management', teacher: 'Mme Ranaivo', inAverage: true, coef: 1, service: 's1' },
-  { id: 'SGN', label: 'Sc. de gestion et numérique', teacher: 'M. Fortuna', inAverage: true, coef: 1 },
-  { id: 'DROIT', label: 'Droit', teacher: 'Mme Karele', inAverage: true, coef: 1 },
-  { id: 'ECO', label: 'Économie', teacher: 'Mme Karele', inAverage: true, coef: 1 },
+  { id: 'SGN', label: 'Sc. de gestion et numérique', teacher: 'M. Tilleul', inAverage: true, coef: 1 },
+  { id: 'DROIT', label: 'Droit', teacher: 'Mme Capucine', inAverage: true, coef: 1 },
+  { id: 'ECO', label: 'Économie', teacher: 'Mme Capucine', inAverage: true, coef: 1 },
   { id: 'VDC', label: 'Vie de classe', teacher: 'Mme Ranaivo', inAverage: false, coef: 1 },
 ];
 export const CLASS_SUBJECTS = sortSubjects(RAW_CLASS_SUBJECTS); // ordre des matières de l'école

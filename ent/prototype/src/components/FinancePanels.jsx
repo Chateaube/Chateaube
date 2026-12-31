@@ -97,7 +97,7 @@ export function DunningAlerts({ settings, site = 'TMV' }) {
   const mailAll = async (list) => {
     if (!(await askConfirm(`Envoyer la relance par e-mail à ${list.length} famille${list.length > 1 ? 's' : ''} ?`))) return;
     setMailing('ALL'); let ok = 0; let err = '';
-    for (const c of list) { const r = await mailOne(c); if (r.error) { err = r.error; if (/pas encore réglé|230|Clé Brevo/.test(r.error)) break; } else if (!r.already) ok += 1; }
+    for (const c of list) { const r = await mailOne(c); if (r.error) { err = r.error; if (/pas encore réglé|2[39]0|Clé Brevo/.test(r.error)) break; } else if (!r.already) ok += 1; }
     setMailing(null); setToast(err ? `${ok} envoyé${ok > 1 ? 's' : ''}. ${err}` : `${ok} e-mail${ok > 1 ? 's' : ''} de relance envoyé${ok > 1 ? 's' : ''}.`);
   };
   const act = (id, decision, message) => {

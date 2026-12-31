@@ -86,7 +86,7 @@ const subjectColor = (name) => SUBJECT_COLORS[[...name].reduce((a, c) => a + c.c
 const MEASURE = Object.fromEntries(MEASURES.map((m) => [m.id, m]));
 const fullName = (child) => `RAKOTOARISOA ${child.name}`;
 // Compte parent connecté (démonstration) : sa signature de référence y est rattachée
-const ACCOUNT = { id: 'hanta.rakotoarisoa@gmail.com', name: 'Mme Rakotoarisoa Hanta' };
+const ACCOUNT = { id: 'hanta.rakotoarisoa@exemple.mg', name: 'Mme Rakotoarisoa Hanta' };
 const profileOf = (child) => [...loadProfiles(), ...STUDENT_PROFILES].find((p) => p.lastName === 'RAKOTOARISOA' && p.firstName === child.name);
 
 function Section({ title, children, action }) {

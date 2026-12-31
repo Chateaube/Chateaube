@@ -57,7 +57,7 @@ export function computeRoster({ staff = [], students = [], fiches = {}, slots = 
   return { roster, fiches: merged, changedFiches: Object.keys(auto).length > 0, added, unmatched };
 }
 
-/** Professeur sur le bulletin : civilité + prénom d'usage (« Mme Mirana »), d'après sa fiche. */
+/** Professeur sur le bulletin : civilité + prénom d'usage (« Mme Camomille »), d'après sa fiche. */
 export function teacherLabel(fiche, u) {
   const civ = { Madame: 'Mme', Monsieur: 'M.', Mademoiselle: 'Mlle' }[fiche?.civility] ?? '';
   const first = (fiche?.usual || String(fiche?.first || u?.first_name || '').trim().split(/\s+/)[0] || '').trim();

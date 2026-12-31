@@ -5,7 +5,7 @@ import { readStored, writeStored } from './persist.js';
 import { ONLINE } from './online/client.js';
 
 const KEY = 'ent-k-moi';
-const DEMO = { DIRECTION: 'Mme Sheena Lo', BUREAU: 'Mme Hanta', VIE_SCOLAIRE: 'M. Be', ENSEIGNANT: 'Mme Ranaivo' };
+const DEMO = { DIRECTION: 'Mme Marguerite', BUREAU: 'Mme Hanta', VIE_SCOLAIRE: 'M. Be', ENSEIGNANT: 'Mme Ranaivo' };
 const ROLE_LABEL = { DIRECTION: 'Direction', BUREAU: 'secrétariat', VIE_SCOLAIRE: 'CPE', ENSEIGNANT: 'professeur' };
 export const ROLES = [['DIRECTION', 'Direction'], ['BUREAU', 'Secrétariat'], ['VIE_SCOLAIRE', 'CPE / vie scolaire'], ['ENSEIGNANT', 'Professeur']];
 

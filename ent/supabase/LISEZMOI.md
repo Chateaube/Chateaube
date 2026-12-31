@@ -95,8 +95,8 @@ calendrier Parcoursup. Les notes s'ouvrent le 17 décembre ; les autres rubrique
 1. SQL Editor › New query → coller `90_sites.sql` → Run (en bas : 21 règles, ou 25 si les mises à jour 12 et 13 sont déjà installées).
 2. Fonction des comptes : remplacer son code par `functions/comptes/index.ts` (Edge Functions › la fonction
    des comptes › Code → coller → Deploy). Elle range chaque nouveau compte sur son site.
-3. Effet : les comptes Direction voient les deux sites, avec le sélecteur Tamatave / Tana en haut (Mme Ratsimbazafy,
-   cheffe d'établissement des deux sites ; Mme Lo, directrice adjointe à Tamatave, qui intervient à distance pour Tana) ;
+3. Effet : les comptes Direction voient les deux sites, avec le sélecteur Tamatave / Tana en haut (la Cheffe
+   d'établissement, pour les deux sites ; la Directrice adjointe à Tamatave, qui intervient à distance pour Tana) ;
    tous les autres comptes existants restent sur Tamatave et ne voient jamais Tana.
 4. Sur Tana (sélecteur), Gestion des agents › « Nouvel agent à Tana » : Économe (caisse, dépenses, salaires,
    trésorerie, inscriptions) ou BVS (vie scolaire). Ces comptes ne voient que Tana.
@@ -223,3 +223,12 @@ règlement. Il n'écrit rien (pas d'orientation à remplir, pas de demande de ce
 Pendant ce temps, seuls les comptes de la Direction entrent ; les autres voient la page animée. Aucune donnée n'est effacée.
 La date est une annonce : l'ENT ne se rouvre pas tout seul. Secours dans SQL Editor : `UPDATE ent_fermeture SET closed = false;`
 Entrer pendant ce temps (Direction) : par la connexion du site public, ou en appuyant sur la mention « © » en bas de la page.
+
+## Droits resserrés (mise à jour 290)
+À faire dans cet ordre, sans rien effacer :
+1. SQL Editor : coller `290_droits_resserres.sql` › Run (la liste doit finir par 290).
+2. Edge Functions › `comptes` : recopier `functions/comptes/index.ts` › Deploy (sans l'étape 1, les e-mails sont refusés).
+Effet : le « hors comptes » de Tamatave est réservé à la Direction ; la vie scolaire ne lit plus les frais des familles ;
+un professeur ne change que les notes d'examen blanc de ses matières et le cahier de textes de ses classes ; le BVS de Tana
+ne lit plus les carnets ; un e-mail ne part qu'à une adresse déjà enregistrée dans l'ENT du site.
+La liste des classes doit avoir été envoyée aux professeurs : c'est elle qui dit leurs matières et leurs classes.

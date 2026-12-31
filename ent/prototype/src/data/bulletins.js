@@ -3,16 +3,16 @@ import { sortSubjects } from '../rules/subjectOrder.js';
 // Professeurs : liste officielle des enseignements. Chaque élève suit 2 spécialités sur 3.
 
 const RAW_TLE_G_SUBJECTS = [
-  { id: 'PHILO', label: 'Philosophie', teacher: 'M. Raymond', comp: 'Philosophie' },
-  { id: 'ANG', label: 'Anglais', teacher: 'Mme Pasimiry', comp: 'Anglais' },
-  { id: 'ESP', label: 'Espagnol', teacher: 'Mme Henriette', comp: 'Espagnol' },
-  { id: 'SPE_MATHS', label: 'Spécialité Mathématiques', teacher: 'M. Hassanaly', comp: 'Spécialité Mathématiques', specialty: 'MATHS' },
-  { id: 'SPE_PC', label: 'Spécialité Physique-Chimie', teacher: 'M. Canusis', comp: 'Spécialité Physique-chimie', specialty: 'PC' },
-  { id: 'SPE_SVT', label: 'Spécialité Sciences de la vie et de la Terre', teacher: 'Mme Félicité', comp: 'Spécialité SVT', specialty: 'SVT' },
-  { id: 'ES', label: 'Enseignement scientifique', teacher: 'M. Canusis / Mme Félicité', comp: 'Enseignement scientifique' }, // enseignement partagé
-  { id: 'HG', label: 'Histoire - Géographie', teacher: 'Mme Felana', comp: 'Histoire-géographie' },
-  { id: 'EMC', label: 'Éducation morale et civique', teacher: 'Mme Felana', comp: 'Enseignement moral et civique' },
-  { id: 'EPS', label: 'Éducation physique et sportive', teacher: 'Mme Doris', comp: 'EPS' },
+  { id: 'PHILO', label: 'Philosophie', teacher: 'M. Cyprès', comp: 'Philosophie' },
+  { id: 'ANG', label: 'Anglais', teacher: 'Mme Orchidée', comp: 'Anglais' },
+  { id: 'ESP', label: 'Espagnol', teacher: 'Mme Jacinthe', comp: 'Espagnol' },
+  { id: 'SPE_MATHS', label: 'Spécialité Mathématiques', teacher: 'M. Frêne', comp: 'Spécialité Mathématiques', specialty: 'MATHS' },
+  { id: 'SPE_PC', label: 'Spécialité Physique-Chimie', teacher: 'M. Cèdre', comp: 'Spécialité Physique-chimie', specialty: 'PC' },
+  { id: 'SPE_SVT', label: 'Spécialité Sciences de la vie et de la Terre', teacher: 'Mme Verveine', comp: 'Spécialité SVT', specialty: 'SVT' },
+  { id: 'ES', label: 'Enseignement scientifique', teacher: 'M. Cèdre / Mme Verveine', comp: 'Enseignement scientifique' }, // enseignement partagé
+  { id: 'HG', label: 'Histoire - Géographie', teacher: 'Mme Pivoine', comp: 'Histoire-géographie' },
+  { id: 'EMC', label: 'Éducation morale et civique', teacher: 'Mme Pivoine', comp: 'Enseignement moral et civique' },
+  { id: 'EPS', label: 'Éducation physique et sportive', teacher: 'Mme Dahlia', comp: 'EPS' },
 ];
 export const TLE_G_SUBJECTS = sortSubjects(RAW_TLE_G_SUBJECTS);
 

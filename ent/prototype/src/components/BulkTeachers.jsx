@@ -1,15 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
-import { ASSIGNMENTS } from '../data/staffAssignments.js';
-import { loadImport } from '../importStore.js';
+import { schoolAssignments as assignments } from '../assignments.js';
 import { loginFor } from '../rules/logins.js';
 import { printOnly } from '../print.js';
 import { matchTeacher } from '../rules/teacherMatch.js';
 
 // Création groupée des comptes professeurs : la Direction colle la liste « NOM Prénoms » ; chaque ligne est
-// rapprochée du professeur de l'emploi du temps (« M. Fortuna » ↔ PIERRE Valentin Fortuna). Le prénom
+// rapprochée du professeur de l'emploi du temps (« M. Tilleul » ↔ DUPONT Valentin Tilleul). Le prénom
 // d'usage sert à l'identifiant, les matières et classes de l'emploi du temps remplissent la fiche.
-const assignments = () => (loadImport()?.assignments?.length ? loadImport().assignments : ASSIGNMENTS);
 
 export default function BulkTeachers({ existingLogins = [], existingNames = [], create, onDone }) {
   const [text, setText] = useState('');
@@ -58,7 +56,7 @@ export default function BulkTeachers({ existingLogins = [], existingNames = [], 
   );
   return (
     <Card title="Créer les comptes des professeurs (liste)" subtitle="Collez la liste « NOM Prénoms », une personne par ligne. Chacun est rapproché de l'emploi du temps : matières et classes sont reprises.">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder={'PIERRE Valentin Fortuna\nHASSANALY Issac'} className="w-full rounded-lg border border-slate-300 p-2 font-mono text-sm" />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder={'DUPONT Valentin Tilleul\nFRÊNE Basile'} className="w-full rounded-lg border border-slate-300 p-2 font-mono text-sm" />
       {rows.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">

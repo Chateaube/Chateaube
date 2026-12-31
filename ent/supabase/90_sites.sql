@@ -1,7 +1,7 @@
 -- =============================================================================
 --  ENT Chateaubriand — Mise à jour 9 : deux sites, Tamatave et Tana (à lancer une fois dans SQL Editor)
---  - Les comptes Direction : les deux sites, comme aujourd'hui (rien ne change pour eux). Mme Ratsimbazafy est cheffe
---    d'établissement des deux sites ; Mme Lo est directrice adjointe à Tamatave et intervient à distance pour Tana.
+--  - Les comptes Direction : les deux sites, comme aujourd'hui (rien ne change pour eux). La Cheffe
+--    d'établissement l'est des deux sites ; la Directrice adjointe est à Tamatave et intervient à distance pour Tana.
 --  - Tous les autres comptes existants (secrétariat, vie scolaire, professeurs, élèves) : Tamatave seulement.
 --  - Tana : l'Économe (compte « secrétariat » de Tana : caisse, dépenses, salaires, inscriptions) et le BVS
 --    (compte « vie scolaire » de Tana). Ils ne voient QUE Tana ; Tamatave ne voit jamais Tana.

@@ -180,7 +180,7 @@ export function splitClasses(raw) {
     .map((p) => p.trim()).filter(Boolean).map(normalizeClass))];
 }
 
-/** Enseignements : « Mme Karele | SES, Eco-Droit, Management | 2nde - 1e STMG - Tle STMG ». */
+/** Enseignements : « Mme Capucine | SES, Eco-Droit, Management | 2nde - 1e STMG - Tle STMG ». */
 /** Un professeur peut avoir plusieurs lignes (une par matière et ses classes) : on compte les personnes. */
 export const teacherCount = (assignments) => new Set((assignments ?? []).map((a) => a.name)).size;
 /** Lignes regroupées par professeur, dans l'ordre du fichier : [{ name, lines: [{ subjects, classes }] }]. */

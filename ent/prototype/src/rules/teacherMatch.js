@@ -2,7 +2,7 @@ import { sameSubject } from './timetableImport.js';
 // Rapprochement d'une liste « NOM Prénoms » avec les professeurs de l'emploi du temps (création groupée des comptes).
 const fold = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 
-/** « PIERRE Valentin Fortuna » → { last: 'PIERRE', first: 'Valentin Fortuna' } (nom en majuscules en tête). */
+/** « DUPONT Valentin Tilleul » → { last: 'DUPONT', first: 'Valentin Tilleul' } (nom en majuscules en tête). */
 export function splitName(line) {
   const words = String(line).trim().split(/\s+/).filter(Boolean);
   const caps = []; while (words.length > 1 && words[0] === words[0].toUpperCase() && /[A-Z]/.test(words[0])) caps.push(words.shift());
@@ -11,7 +11,7 @@ export function splitName(line) {
 
 /** Rapproche une ligne d'un professeur de l'emploi du temps ; renvoie le prénom d'usage et les services. */
 export function matchTeacher(line, list) {
-  // « (Mme Lanto) » en fin de ligne : nom de l'emploi du temps donné explicitement
+  // « (Mme Lavande) » en fin de ligne : nom de l'emploi du temps donné explicitement
   const hint = /\(([^)]+)\)\s*$/.exec(line)?.[1]?.trim();
   const { last, first } = splitName(String(line).replace(/\([^)]*\)\s*$/, ''));
   if (hint) {

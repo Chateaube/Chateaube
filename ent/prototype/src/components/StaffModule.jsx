@@ -128,7 +128,7 @@ export default function StaffModule({ embedded = false }) {
           </label>
           <label className="text-xs text-slate-600">Date d'entrée<input type="date" value={draft.entry} onChange={(e) => setDraft({ ...draft, entry: e.target.value })} className={`mt-1 w-full ${inputCls}`} /></label>
           <label className="text-xs text-slate-600">Date de sortie prévue (CDD)<input type="date" value={draft.exit} onChange={(e) => setDraft({ ...draft, exit: e.target.value })} className={`mt-1 w-full ${inputCls}`} /></label>
-          <label className="text-xs text-slate-600">Adresse Google (facultatif)<input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="prenom.nom@gmail.com" className={`mt-1 w-full ${inputCls}`} /></label>
+          <label className="text-xs text-slate-600">Adresse Google (facultatif)<input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="prenom.nom@exemple.mg" className={`mt-1 w-full ${inputCls}`} /></label>
           <label className="text-xs text-slate-600">Accès ENT
             <select value={draft.access} onChange={(e) => setDraft({ ...draft, access: e.target.value })} className={`mt-1 w-full ${inputCls}`}>
               <option value="">Aucun</option>{Object.entries(ACCESS).filter(([k]) => k !== 'DIRECTION').map(([k, l]) => <option key={k} value={k}>{l}</option>)}

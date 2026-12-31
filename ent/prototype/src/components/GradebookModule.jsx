@@ -684,14 +684,14 @@ function EpsFromGrades({ evaluations = [], level, mine, setMine }) {
   );
 }
 
-// Regroupe les propositions par trimestre d'origine (avec l'enseignant qui les a écrites) ;
+// Regroupe les propositions par trimestre d'origine ;
 // celles ajoutées par la Direction vont dans « Autres propositions ».
 function groupProposals(proposals, history, official = []) {
   const left = new Set(proposals);
   const groups = history.map((set, i) => {
     const items = set.items.filter((c) => left.has(c));
     items.forEach((c) => left.delete(c));
-    return { label: `${history.length === 3 ? ['1er', '2e', '3e'][i] : `Bulletin n° ${i + 1} —`} trimestre 2025-2026${demoOr(` · ${set.teacher}`, '')}`.replace('— trimestre', '—'), items };
+    return { label: `${history.length === 3 ? ['1er', '2e', '3e'][i] : `Bulletin n° ${i + 1} —`} trimestre 2025-2026`.replace('— trimestre', '—'), items };
   }).filter((g) => g.items.length);
   const off = official.filter((c) => left.has(c)); off.forEach((c) => left.delete(c));
   if (off.length) groups.unshift({ label: 'Base de l\'établissement', items: off });

@@ -257,7 +257,7 @@ export default function AccountsModule({ embedded = false, settings }) {
                         {openId === u.id && !(u.user_role ?? []).some((r) => r.role === 'DIRECTION') && <button type="button" className="ml-2 text-xs font-normal text-navy-700 underline" onClick={() => setLoginEdit(loginEdit?.id === u.id ? null : { id: u.id, value: u.login ?? '' })}>Modifier l'identifiant</button>}</p>
                       {openId === u.id && (<>
                       {(() => {
-                        // nom du compte différent de la fiche (corrigé dans la fiche, ou « (Mme Lanto) » resté dans le nom) : un clic l'aligne
+                        // nom du compte différent de la fiche (corrigé dans la fiche, ou « (Mme Lavande) » resté dans le nom) : un clic l'aligne
                         const fic = fiches[u.id];
                         const clean = (t) => String(t ?? '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
                         const first = clean(fic?.first || u.first_name); const last = clean(fic?.last || u.last_name).toUpperCase();
@@ -279,7 +279,7 @@ export default function AccountsModule({ embedded = false, settings }) {
                       </p>
                       {mailEdit?.id === u.id && (
                         <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const v = mailEdit.value.trim(); setMailEdit(null); run(() => call({ action: 'email', userId: u.id, email: v })); }}>
-                          <input type="email" required value={mailEdit.value} onChange={(e) => setMailEdit({ ...mailEdit, value: e.target.value })} aria-label="Adresse e-mail" placeholder="prenom.nom@gmail.com" className="rounded-md border border-slate-300 px-2 py-1 text-xs" />
+                          <input type="email" required value={mailEdit.value} onChange={(e) => setMailEdit({ ...mailEdit, value: e.target.value })} aria-label="Adresse e-mail" placeholder="prenom.nom@exemple.mg" className="rounded-md border border-slate-300 px-2 py-1 text-xs" />
                           <Button type="submit" className="!px-2 !py-1 text-xs" disabled={busy}>Enregistrer</Button>
                         </form>
                       )}

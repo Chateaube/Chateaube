@@ -4,19 +4,15 @@ import { Avatar, Button, Card } from './ui.jsx';
 import { logActivity, ACTOR } from '../activityStore.js';
 import GradebookModule from './GradebookModule.jsx';
 import HomeworkModule from './HomeworkModule.jsx';
-import { ASSIGNMENTS, teacherSummary } from '../data/staffAssignments.js';
-import { loadImport } from '../importStore.js';
+import { teacherSummary } from '../data/staffAssignments.js';
+import { importedAssignments as assignments } from '../assignments.js';
 import { TEACHER } from '../data/people.js';
 import { askConfirm } from './Dialogs.jsx';
 import { demoOr } from '../demoData.js';
 
 // Direction et Bureau : consultation des notes, appréciations et du cahier de textes de chaque
 // enseignant.e. Lecture seule ; la Direction peut passer en modification (administratrice).
-// Enseignements de l'année : liste importée par l'établissement, sinon la liste de référence
-const assignments = () => {
-  const imp = loadImport();
-  return imp?.assignments?.length ? imp.assignments : demoOr(ASSIGNMENTS, []);
-};
+// Enseignements de l'année : liste importée par l'établissement (assignments.js)
 export const TEACHERS = [...new Set([...demoOr([TEACHER.name], []), ...assignments().map((a) => a.name)])];
 // un professeur peut avoir plusieurs lignes (une par matière) : on les réunit
 const subjectsOf = (t) => teacherSummary(t, assignments());

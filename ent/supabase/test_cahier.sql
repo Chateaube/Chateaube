@@ -17,7 +17,9 @@ INSERT INTO user_role (user_id, role, site_id) VALUES
  ('b0000000-0000-0000-0000-000000000045','PROFESSEUR',(SELECT id FROM site WHERE code='TANA'));
 INSERT INTO ent_doc (key, kind, owner, value) VALUES
  ('eleve:b0000000-0000-0000-0000-000000000043','ELEVE','b0000000-0000-0000-0000-000000000043','{"cls":"2de"}'),
- ('eleve:b0000000-0000-0000-0000-000000000044','ELEVE','b0000000-0000-0000-0000-000000000044','{"cls":"1re STMG"}');
+ ('eleve:b0000000-0000-0000-0000-000000000044','ELEVE','b0000000-0000-0000-0000-000000000044','{"cls":"1re STMG"}'),
+ ('roster','ROSTER',NULL,'{"services":{"b0000000-0000-0000-0000-000000000041":[{"subject":"Anglais","classes":["2de"]}],"b0000000-0000-0000-0000-000000000042":[{"subject":"Espagnol","classes":["2de"]}]}}'),
+ ('partage:TANA:doc:roster','PARTAGE',NULL,'{"services":{"b0000000-0000-0000-0000-000000000045":[{"subject":"Anglais","classes":["2de"]}]}}');
 -- professeur 1 : crée le cahier de la 2de
 SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = 'a0000000-0000-0000-0000-000000000041';
 INSERT INTO ent_doc (key, kind, owner, value) VALUES ('devoirs:2de','DEVOIRS',NULL,'[{"id":"h1","done":"Cours 1","uid":"b0000000-0000-0000-0000-000000000041"}]');

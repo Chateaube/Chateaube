@@ -2,8 +2,7 @@ import React from 'react';
 import { CONTRATS } from '../data/people.js';
 import { PAY_MODES, PRORATA_BASES } from '../rules/pay.js';
 import { allSubjects } from '../data/grades.js';
-import { ASSIGNMENTS } from '../data/staffAssignments.js';
-import { loadImport } from '../importStore.js';
+import { subjectSource } from '../assignments.js';
 
 // Fiche complète d'un agent, remplie en une fois à la création (et modifiable ensuite) :
 // accès à l'ENT, identité, contrat, enseignements (plusieurs matières, plusieurs classes chacune).
@@ -17,7 +16,7 @@ export const EMPTY_AGENT = {
 };
 const field = 'mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm';
 const label = 'text-xs font-medium text-slate-600';
-const subjects = () => allSubjects(loadImport()?.assignments?.length ? loadImport().assignments : ASSIGNMENTS).filter((s) => s.id !== 'VDC').map((s) => s.label);
+const subjects = () => allSubjects(subjectSource()).filter((s) => s.id !== 'VDC').map((s) => s.label);
 
 /** `withAccount` : champs du compte (fonction, e-mail) ; `withRate` : taux horaire (Direction seule). */
 export default function AgentForm({ value: d, onChange, withAccount = true, withRate = true, roles = ROLES }) {

@@ -24,6 +24,7 @@ const UPDATES = [
   ['260', '260_cahier_de_textes.sql', 'cahier de textes en ligne : chaque professeur ses séances, chaque élève celui de sa classe'],
   ['270', '270_comptes_parents.sql', 'comptes des parents : chacun voit seulement ses enfants, en lecture'],
   ['280', '280_fermeture_ent.sql', 'mettre l\'ENT en refonte le temps d\'une modification (la Direction garde l\'accès)'],
+  ['290', '290_droits_resserres.sql', 'droits resserrés : hors comptes, frais des familles, examens blancs, cahier de textes, carnets de Tana'],
 ];
 const missing = (e) => e && /PGRST202|Could not find the function|does not exist|404/i.test(`${e.code} ${e.message}`);
 // avant la mise à jour 15 : quelques fonctions témoins

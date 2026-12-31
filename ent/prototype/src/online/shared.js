@@ -142,7 +142,11 @@ function writeLocal(k, v) {
   // écrans ouverts (usePersistent) : reprennent la nouvelle valeur
   try { window.dispatchEvent(new StorageEvent('storage', { key: k, newValue: raw })); } catch { /* hors navigateur */ }
 }
-const allowed = (k) => groups.includes(groupOf(k));
+// secrétariat de Tamatave : pas le « hors comptes », réservé à la Direction (mise à jour 290) ; à Tana, l'Économe le tient
+const DIRECTION_ONLY = ['ent-s-hors-comptes'];
+let hidden = [];
+export const hiddenFor = (role, site) => (role === 'BUREAU' && site !== 'TANA' ? DIRECTION_ONLY : []);
+const allowed = (k) => groups.includes(groupOf(k)) && !hidden.includes(k);
 const writable = (k) => allowed(k) && !readOnly.includes(groupOf(k)) && (!teacher || TEACHER_WRITES.includes(k));
 
 // Serveur : clé du document → { value, at } (at = updated_at, sert de numéro de version)
@@ -324,9 +328,10 @@ function markDirty(k) {
  * 30 secondes et au retour sur la page. Sans réseau, tout reste sur l'appareil et repart ensuite.
  */
 export async function startShared(role) {
-  groups = GROUPS_OF[role] ?? []; readOnly = READ_ONLY[role] ?? []; teacher = role === 'ENSEIGNANT';
+  groups = GROUPS_OF[role] ?? []; readOnly = READ_ONLY[role] ?? []; teacher = role === 'ENSEIGNANT'; hidden = hiddenFor(role, activeSite());
   if (!groups.length || active) return;
   active = true;
+  hidden.forEach((k) => { try { if (!readDirty().has(k)) localStorage.removeItem(k); } catch { /* rien */ } }); // ancienne copie de l'appareil ; le serveur garde tout
   const set = Storage.prototype.setItem;
   Storage.prototype.setItem = function patched(k, v) {
     set.call(this, k, v);

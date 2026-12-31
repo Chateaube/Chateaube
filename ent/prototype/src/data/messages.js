@@ -39,7 +39,7 @@ export const THREADS = {
     { id: 'p3', with: '1re STMG — toute la classe (élèves)', about: 'Sortie du 22 octobre', unread: 0, broadcast: 8, messages: [
       { from: 'me', at: T('2026-10-11', '10:00'), text: 'Rappel : sortie au port le 22 octobre, rendez-vous à 7h45 devant l\'école.' },
     ] },
-    { id: 'p4', with: 'M. Canusis (collègue, Physique-Chimie)', about: 'Salle informatique', unread: 0, messages: [
+    { id: 'p4', with: 'M. Cèdre (collègue, Physique-Chimie)', about: 'Salle informatique', unread: 0, messages: [
       { from: 'them', at: T('2026-10-12', '12:15'), text: 'Je te laisse la salle informatique jeudi à 13h30.' },
     ] },
   ],
@@ -65,7 +65,7 @@ const parentsOf = (cls) => (CLASSES[cls] ?? []).map((n) => `Parents de ${n} (${c
 const MY_CLASSES = ['1re STMG', 'Terminale STMG'];
 const ALL_CLASSES = Object.keys(CLASSES);
 const SERVICES_STAFF = ['Direction', 'Secrétariat — caisse', 'Vie scolaire — M. Be (CPE)', 'Salle d\'étude'];
-const COLLEAGUES = ['M. Canusis (Physique-Chimie)', 'M. Hassanaly (Mathématiques)', 'Mme Pasimiry (Anglais)', 'Mme Felana (Histoire-Géographie)', 'Mme Karele (Économie, Droit)'];
+const COLLEAGUES = ['M. Cèdre (Physique-Chimie)', 'M. Frêne (Mathématiques)', 'Mme Orchidée (Anglais)', 'Mme Pivoine (Histoire-Géographie)', 'Mme Capucine (Économie, Droit)'];
 
 export const RECIPIENT_GROUPS = {
   // Les familles écrivent d'abord à un rôle (pas à une personne cherchée dans une longue liste)

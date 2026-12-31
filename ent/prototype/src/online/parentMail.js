@@ -22,7 +22,7 @@ export async function mailAbsences(rows) {
     const { emails, cls } = guardianEmails(g.student, profiles);
     if (!emails.length) continue;
     const r = await sendParentMail({ action: 'absences', to: emails, student: g.student, cls, items: g.items });
-    if (r.error && /pas encore réglé|mise à jour 230/.test(r.error)) return n; // Brevo pas encore réglé : on s'arrête là
+    if (r.error && /pas encore réglé|mise à jour 2[39]0/.test(r.error)) return n; // Brevo pas encore réglé : on s'arrête là
     if (!r.error && !r.already) n += 1;
   }
   return n;

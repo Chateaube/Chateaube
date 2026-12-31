@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
       if (u?.is_active && u.auth_uid && u.email && !/\.invalid$/.test(u.email)) {
         const pub = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
         const to = String(body.redirectTo ?? '');
-        await pub.auth.resetPasswordForEmail(u.email, /^https:\/\//.test(to) ? { redirectTo: to } : undefined);
+        await pub.auth.resetPasswordForEmail(u.email, /^https:\/\/(www\.)?chateaubriand\.pro\//.test(to) ? { redirectTo: to } : undefined);
       }
       return reply({ ok: true });
     }
@@ -35,7 +35,15 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return reply({ error: 'Connexion requise.' }, 401);
-    const { data: me } = await admin.from('app_user').select('id, user_role(role)').eq('auth_uid', user.id).eq('is_active', true).maybeSingle();
+    const { data: me } = await admin.from('app_user').select('id, user_role(role, site_id)').eq('auth_uid', user.id).eq('is_active', true).maybeSingle();
+    // site demandé, vérifié ici : un compte de Tana n'envoie rien au nom de Tamatave, et inversement (la Direction : les deux)
+    const siteOf = body.site === 'TANA' ? 'TANA' : 'TMV';
+    const { data: siteRow } = await admin.from('site').select('id').eq('code', siteOf).maybeSingle();
+    const hasRole = (...roles: string[]) => (me?.user_role ?? []).some((r: { role: string; site_id: string | null }) => roles.includes(r.role) && (r.site_id === null || (!!siteRow && r.site_id === siteRow.id)));
+    // un e-mail ne part qu'à une adresse déjà écrite dans l'ENT du même site (fiche élève, demande…) : mise à jour 290
+    const knownMail = async (mail: string) => { const { data, error } = await admin.rpc('ent_email_connu', { p_site: siteOf, p_email: mail }); return error ? null : data === true; };
+    const NO_290 = 'Contrôle des adresses absent : installez la mise à jour 290.';
+    const UNKNOWN = 'Cette adresse n\'est pas dans l\'ENT. Enregistrez-la d\'abord dans la fiche de l\'élève, attendez une minute, puis réessayez.';
     // Coordonnées publiques du site concerné (les mêmes que siteBrand.js), au bas de chaque e-mail.
     const SCHOOL = {
       TMV: { address: '27 Rue Nationale, 501 Tamatave', phone: '+261 34 51 227 78', mail: 'chateaubetamatave@gmail.com' },
@@ -53,11 +61,14 @@ Deno.serve(async (req) => {
     // l'adresse d'envoi sont dans les secrets de Supabase (BREVO_API_KEY, MAIL_FROM, MAIL_REPLY_TO), jamais
     // dans l'application. Seul un PDF part, avec un texte fixe : rien d'autre ne peut être envoyé par ici.
     if (body.action === 'certificat') {
-      if (!me?.user_role?.some((r: { role: string }) => r.role === 'DIRECTION' || r.role === 'BUREAU')) return reply({ error: 'Réservé à la Direction et au secrétariat.' }, 403);
+      if (!hasRole('DIRECTION', 'BUREAU')) return reply({ error: 'Réservé à la Direction et au secrétariat.' }, 403);
       const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM');
       if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
       const to = String(body.to ?? '').trim().toLowerCase();
       if (!/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(to) || to.length > 120) return reply({ error: 'Adresse e-mail invalide.' }, 400);
+      const known = await knownMail(to);
+      if (known === null) return reply({ error: NO_290 }, 503);
+      if (!known) return reply({ error: UNKNOWN }, 400);
       const pdf = String(body.pdf ?? '');
       if (!pdf.startsWith('JVBERi0') || pdf.length > 3_000_000 || !/^[A-Za-z0-9+/=]+$/.test(pdf)) return reply({ error: 'Fichier PDF invalide.' }, 400);
       const student = String(body.student ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -78,14 +89,16 @@ Deno.serve(async (req) => {
     // vérifiées ; l'application ne peut pas envoyer autre chose. Journal ent_mail_log (mise à jour 230) : un même
     // message ne part jamais deux fois.
     if (body.action === 'relance' || body.action === 'absences') {
-      const roles = (me?.user_role ?? []).map((r: { role: string }) => r.role);
       const allowed = body.action === 'relance' ? ['DIRECTION', 'BUREAU'] : ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE'];
-      if (!roles.some((r: string) => allowed.includes(r))) return reply({ error: 'Non autorisé.' }, 403);
+      if (!hasRole(...allowed)) return reply({ error: 'Non autorisé.' }, 403);
       const apiKey = Deno.env.get('BREVO_API_KEY'); const from = Deno.env.get('MAIL_FROM');
       if (!apiKey || !from) return reply({ error: 'L\'envoi par e-mail n\'est pas encore réglé (Brevo, secrets de Supabase).' }, 503);
-      const to = [...new Set<string>((Array.isArray(body.to) ? body.to : []).map((x: unknown) => String(x ?? '').trim().toLowerCase()))]
+      const asked = [...new Set<string>((Array.isArray(body.to) ? body.to : []).map((x: unknown) => String(x ?? '').trim().toLowerCase()))]
         .filter((x) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/.test(x) && x.length <= 120).slice(0, 2);
-      if (!to.length) return reply({ error: 'Aucune adresse e-mail valide.' }, 400);
+      if (!asked.length) return reply({ error: 'Aucune adresse e-mail valide.' }, 400);
+      const to: string[] = [];
+      for (const x of asked) { const k = await knownMail(x); if (k === null) return reply({ error: NO_290 }, 503); if (k) to.push(x); }
+      if (!to.length) return reply({ error: UNKNOWN }, 400);
       const clean = (v: unknown, n = 80) => String(v ?? '').replace(/[^\p{L}\p{N} '’,.:()+\-–/]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
       const student = clean(body.student); const cls = clean(body.cls, 40);
       if (!student) return reply({ error: 'Élève manquant.' }, 400);
@@ -151,7 +164,7 @@ Deno.serve(async (req) => {
       if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return reply({ error: 'Adresse e-mail invalide.' }, 400);
       // identifiant (le même pour tous, voir rules/logins.js) : 2 premières lettres du nom, un point, le premier
       // prénom — « am.fara » ; homonyme : une lettre du nom de plus (« amb.fara »…), puis un chiffre
-      // prénom d'usage (ex. « Fortuna ») s'il est donné, sinon le premier prénom
+      // prénom d'usage  s'il est donné, sinon le premier prénom
       // prénom d'usage en entier (« Ny Soa » → nysoa, pour éviter que tous les « Ny » se ressemblent)
       const f = fold(String(body.usual ?? '').trim()) || fold(first.split(/\s+/)[0]) || 'x'; const l = fold(last) || 'x';
       const { data: taken } = await admin.from('app_user').select('login').like('login', `%.${f}%`);

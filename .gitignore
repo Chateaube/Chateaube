@@ -1,3 +1,31 @@
-
 # captures de test (jamais dans le projet)
 ent/prototype/*.png
+node_modules/
+
+# réglages locaux et clés (jamais publiés ; .env.app ne contient que des valeurs publiques)
+.env
+.env.*
+!.env.app
+*.pem
+*.key
+*.p12
+supabase/.temp/
+
+# fichiers réels de l'école : lus en local, jamais publiés
+*.csv
+*.xls
+*.xlsx
+!ent/modeles/*.xlsx
+*.doc
+*.docx
+*.pdf
+*.zip
+exports/
+donnees/
+
+# sauvegardes et fichiers du système
+*.dump
+*.bak
+*.log
+.DS_Store
+Thumbs.db

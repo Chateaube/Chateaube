@@ -100,7 +100,7 @@ function buildImported() {
     term: '1er Trimestre', year: '2026/2027', student: `${st.lastName} ${st.firstName}`,
     birthLine: st.birthDate ? `${accord(st.sex, 'Né', 'Née')} le ${longDate(st.birthDate)}` : '',
     classLine: classLine('Terminale Générale', st.specialties ?? []),
-    rows: subjectsOf(st, TLE_G_SUBJECTS).map((s) => ({ label: s.label, teacher: s.teacher, avg: null, classAvg: null, competencies: compsFor(s.comp, 'Tle G'), appreciation: '' })),
+    rows: subjectsOf(st, TLE_G_SUBJECTS).map((s) => ({ label: s.label, teacher: '', avg: null, classAvg: null, competencies: compsFor(s.comp, 'Tle G'), appreciation: '' })),
     general: null, classGeneral: null, ...absenceTotals(`${st.lastName} ${st.firstName}`),
   }));
 }

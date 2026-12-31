@@ -99,7 +99,7 @@ export function moveSubject(order, label, dir) {
 
 /**
  * Matière à deux professeurs (Enseignement scientifique, MSGN, Espagnol…) : UNE ligne au bulletin.
- * Moyenne pondérée par professeur (poids réglé par la Direction, ex. MSGN 3 pour M. Fortuna, 1 pour Mme Karele ;
+ * Moyenne pondérée par professeur (poids réglé par la Direction, ex. MSGN 3 pour M. Tilleul, 1 pour Mme Capucine ;
  * 1 et 1 par défaut). Seuls les professeurs « affichés » ont leur nom et leur appréciation sur le bulletin
  * (signée s'ils sont deux) ; les compétences de tous sont réunies sans doublon.
  * parts : [{ teacher, average, appreciation, competencies, weight = 1, shown = true }]
