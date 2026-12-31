@@ -1,5 +1,5 @@
--- ENT Chateaubriand — Mise à jour 280 : mettre l'ENT en réaménagement (à lancer une fois dans SQL Editor, après 270)
---  La Direction met l'ENT en réaménagement et le rouvre avec un bouton (ENT › Paramètres). Pendant ce temps, seuls les comptes de la Direction
+-- ENT Chateaubriand — Mise à jour 280 : mettre l'ENT en refonte (à lancer une fois dans SQL Editor, après 270)
+--  La Direction met l'ENT en refonte et le rouvre avec un bouton (ENT › Paramètres). Pendant ce temps, seuls les comptes de la Direction
 --  lisent et écrivent ; tout autre compte reçoit l'erreur ENT_FERME, que l'application traite comme une coupure de
 --  réseau (une saisie en attente reste sur l'appareil et part à la réouverture).
 --  Lancer ce fichier ne ferme rien. Ne modifie ni n'efface aucune donnée ; peut être relancé sans danger.

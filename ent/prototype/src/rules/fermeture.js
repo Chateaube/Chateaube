@@ -7,5 +7,5 @@ export function dateLongue(iso) {
 }
 /** Date de l'appareil, AAAA-MM-JJ. */
 export const jour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-/** Annonce de la page « réaménagement » ; une date déjà passée n'est plus annoncée. */
+/** Annonce de la page « refonte » ; une date déjà passée n'est plus annoncée. */
 export const annonce = (reopen, today = jour()) => (!reopen || reopen < today ? 'De retour très bientôt' : reopen === today ? 'De retour aujourd\'hui' : `De retour le ${dateLongue(reopen)}`);

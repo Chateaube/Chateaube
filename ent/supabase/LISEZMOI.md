@@ -217,9 +217,9 @@ L'élève voit le cahier de sa classe seulement (accueil : « Travail à faire �
 Le parent voit, pour chacun de ses enfants : cours du jour, travail à faire, notes publiées, vie scolaire, agenda,
 règlement. Il n'écrit rien (pas d'orientation à remplir, pas de demande de certificat).
 
-## ENT en réaménagement, le temps d'une modification (mise à jour 280)
+## ENT en refonte, le temps d'une modification (mise à jour 280)
 1. SQL Editor : coller `280_fermeture_ent.sql` › Run (la liste doit finir par 280). Cela ne change rien pour les utilisateurs.
-2. ENT › Gestion › Paramètres › carte **Réaménagement de l'ENT** : date annoncée (facultatif) › **Mettre en réaménagement**. Ensuite, **Rouvrir à tous**.
+2. ENT › Gestion › Paramètres › carte **Refonte de l'ENT** : date annoncée (facultatif) › **Mettre en refonte**. Ensuite, **Rouvrir à tous**.
 Pendant ce temps, seuls les comptes de la Direction entrent ; les autres voient la page animée. Aucune donnée n'est effacée.
 La date est une annonce : l'ENT ne se rouvre pas tout seul. Secours dans SQL Editor : `UPDATE ent_fermeture SET closed = false;`
 Entrer pendant ce temps (Direction) : par la connexion du site public, ou en appuyant sur la mention « © » en bas de la page.

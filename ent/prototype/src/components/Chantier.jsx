@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-// Page « réaménagement » : la colonne du logo, trois de ses traits par terre ; chaque coup de marteau en remet un en
+// Page « refonte » : la colonne du logo, trois de ses traits par terre ; chaque coup de marteau en remet un en
 // place, un dernier coup trop fort les fait retomber, et on recommence. L'image à l'instant t ne dépend que de t.
 const DUREE = 9; const COUPS = [1.3, 2.7, 4.1, 7.2];
 const VOL = 'M85.75 16.4 L37.5 16.4 C28 16.4 20.4 24 20.4 33.2 C20.4 41 26 46.9 33.4 46.9 C40 46.9 45 42.6 45 37 C45 32 41.6 28.5 36.9 28.5 C33 28.5 30.3 31.4 30.3 34.9 C30.3 37.6 32.3 39.1 34.8 39.1 C37.4 39.1 39 37.6 38.8 35.6';

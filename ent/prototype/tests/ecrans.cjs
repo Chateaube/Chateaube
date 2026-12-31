@@ -153,8 +153,8 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
   // ENT fermé : annonce pour tous sauf la Direction, saisie en attente gardée puis envoyée à la réouverture
   if (!process.env.QUI || process.env.QUI === 'ferme') {
     const url = `file://${require('path').resolve(__dirname, '../../index.html')}`; const revient = (m) => m.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    const vu = (m, sel, quoi) => m.locator(sel).first().waitFor({ timeout: 9000 }).catch(() => report.push(`RÉAMÉNAGEMENT : ${quoi}`)); const annonce = '.pg-t:has-text("en réaménagement")';
-    const ouvre = async (w, o) => { const ctx = await ctxFor(b, w, o); const m = await ctx.newPage(); m.on('pageerror', (e) => report.push(`RÉAMÉNAGEMENT ${w.role} : ${e.message}`)); await m.goto(url); return m; };
+    const vu = (m, sel, quoi) => m.locator(sel).first().waitFor({ timeout: 9000 }).catch(() => report.push(`REFONTE : ${quoi}`)); const annonce = '.pg-t:has-text("en refonte")';
+    const ouvre = async (w, o) => { const ctx = await ctxFor(b, w, o); const m = await ctx.newPage(); m.on('pageerror', (e) => report.push(`REFONTE ${w.role} : ${e.message}`)); await m.goto(url); return m; };
     const d = await ouvre(who[0]); const s = await ouvre(who[1]); const p = await ouvre(who[3]);
     for (const m of [d, s, p]) { await m.waitForTimeout(1500); await accept(m); await vu(m, 'main', 'application pas ouverte au départ'); }
     // la Direction ferme avec le bouton des Paramètres
@@ -163,29 +163,29 @@ for (const g of await d.locator('.tb-n [data-groupe]').evaluateAll((l) => l.map(
       for (let i = 0; i < nb && !(await d.getByRole('tab', { name: /^Paramètres/ }).count()); i += 1) { await d.locator(`.tb-n [data-groupe="${g}"]`).click(); await d.locator('.mn button[data-nav]').nth(i).click(); await d.waitForTimeout(400); }
       if (await d.getByRole('tab', { name: /^Paramètres/ }).count()) { await d.getByRole('tab', { name: /^Paramètres/ }).first().click(); await d.waitForTimeout(500); break; }
     }
-    await d.locator('main input[type=date]').first().fill('2099-01-05', { timeout: 5000 }).catch(() => report.push('RÉAMÉNAGEMENT : réglage introuvable dans Paramètres')); if (process.env.VUES) await d.screenshot({ path: `${process.env.VUES}/f-param.png` });
-    await d.getByRole('button', { name: 'Mettre en réaménagement' }).click({ timeout: 5000 }).catch(() => {}); await d.waitForTimeout(400); if (process.env.VUES) await d.screenshot({ path: `${process.env.VUES}/f-confirme.png` });
+    await d.locator('main input[type=date]').first().fill('2099-01-05', { timeout: 5000 }).catch(() => report.push('REFONTE : réglage introuvable dans Paramètres')); if (process.env.VUES) await d.screenshot({ path: `${process.env.VUES}/f-param.png` });
+    await d.getByRole('button', { name: 'Mettre en refonte' }).click({ timeout: 5000 }).catch(() => {}); await d.waitForTimeout(400); if (process.env.VUES) await d.screenshot({ path: `${process.env.VUES}/f-confirme.png` });
     await d.locator('[role=dialog] button, [role=alertdialog] button').last().click(); await d.waitForTimeout(600);
-    if (!ferme.closed || ferme.reopen !== '2099-01-05') report.push('RÉAMÉNAGEMENT : le bouton ne ferme pas');
+    if (!ferme.closed || ferme.reopen !== '2099-01-05') report.push('REFONTE : le bouton ne ferme pas');
     // secrétariat : saisie faite juste après la fermeture, puis annonce ; professeur : annonce
     await s.evaluate(() => localStorage.setItem('ent-s-depenses', JSON.stringify([...JSON.parse(localStorage.getItem('ent-s-depenses') ?? '[]'), { id: 'attente', label: 'ESSAI', amount: 1, date: '2026-11-11', status: 'PAYE', category: 'Autre' }]))); await s.waitForTimeout(2500);
     const garde = () => s.evaluate(() => (localStorage.getItem('ent-sync-dirty') ?? '').includes('ent-s-depenses') && (localStorage.getItem('ent-s-depenses') ?? '').includes('attente'));
-    if (!(await garde())) report.push('RÉAMÉNAGEMENT : la saisie en attente est perdue');
+    if (!(await garde())) report.push('REFONTE : la saisie en attente est perdue');
     await revient(s); await revient(p); await vu(s, annonce, 'le secrétariat reste dans l\'ENT'); await vu(p, annonce, 'le professeur reste dans l\'ENT');
-    if (!/saisies attendent/.test(await s.locator('.pg-f').innerText())) report.push('RÉAMÉNAGEMENT : pas de message sur la saisie en attente');
-    if (!/lundi 5 janvier 2099/.test(await p.locator('.pg-f').innerText())) report.push('RÉAMÉNAGEMENT : date non annoncée');
+    if (!/saisies attendent/.test(await s.locator('.pg-f').innerText())) report.push('REFONTE : pas de message sur la saisie en attente');
+    if (!/lundi 5 janvier 2099/.test(await p.locator('.pg-f').innerText())) report.push('REFONTE : date non annoncée');
     // sans connexion : annonce, puis accès Direction ; compte non Direction qui se connecte : annonce
     const v = await ouvre(who[0], { sortie: true }); await vu(v, annonce, 'page de connexion sans annonce'); if (process.env.VUES) { await v.screenshot({ path: `${process.env.VUES}/f-page.png` }); await v.setViewportSize({ width: 390, height: 780 }); await v.screenshot({ path: `${process.env.VUES}/f-page-tel.png` }); await v.setViewportSize({ width: 1280, height: 900 }); }
     const q = await ouvre(who[3], { sortie: true }); await vu(q, annonce, 'page de connexion sans annonce');
     for (const m of [v, q]) { await m.locator('.pg-mention').click(); await m.locator('.pg-f input').nth(0).fill('essai'); await m.locator('.pg-f input').nth(1).fill('essai1234'); await m.locator('.pg-f .acc-bouton').click(); }
     await vu(q, annonce, 'un professeur entre par l\'accès de la Direction'); await vu(v, 'main .tete', 'la Direction ne peut pas entrer');
     // rappel sur l'accueil, réouverture
-    await vu(v, 'main >> text=L\'ENT est en réaménagement.', 'pas de rappel sur l\'accueil'); await v.waitForTimeout(900); await accept(v); if (process.env.VUES) await v.screenshot({ path: `${process.env.VUES}/f-rappel.png` });
-    if (!(await garde())) report.push('RÉAMÉNAGEMENT : la saisie en attente est perdue pendant la fermeture');
+    await vu(v, 'main >> text=L\'ENT est en refonte.', 'pas de rappel sur l\'accueil'); await v.waitForTimeout(900); await accept(v); if (process.env.VUES) await v.screenshot({ path: `${process.env.VUES}/f-rappel.png` });
+    if (!(await garde())) report.push('REFONTE : la saisie en attente est perdue pendant la fermeture');
     await v.getByRole('button', { name: 'Rouvrir à tous' }).first().click(); await v.waitForTimeout(300); await v.locator('[role=dialog] button, [role=alertdialog] button').last().click(); await v.waitForTimeout(500);
-    if (ferme.closed) report.push('RÉAMÉNAGEMENT : le bouton ne rouvre pas');
+    if (ferme.closed) report.push('REFONTE : le bouton ne rouvre pas');
     await revient(s); await revient(p); await vu(s, 'main', 'le secrétariat ne revient pas'); await vu(p, 'main', 'le professeur ne revient pas'); await revient(s); await s.waitForTimeout(2500);
-    if (!JSON.stringify(server.get('partage:gestion:ent-s-depenses')?.value).includes('attente')) report.push('RÉAMÉNAGEMENT : la saisie en attente n\'est pas partie à la réouverture');
+    if (!JSON.stringify(server.get('partage:gestion:ent-s-depenses')?.value).includes('attente')) report.push('REFONTE : la saisie en attente n\'est pas partie à la réouverture');
     report.push('— fermeture : parcours complet');
   }
   leaks.forEach((l) => report.push(`FUITE : ${l}`));

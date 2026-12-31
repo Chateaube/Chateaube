@@ -49,7 +49,7 @@ function Shell({ title, chantier = false, onMention, children }) {
       <div className="pg-c">
         <div className="pg-a">
           <div>
-            <p className="pg-t">{chantier ? <>L'ENT est en <em>réaménagement</em></> : <>Accédez à votre <em>espace</em></>}</p>
+            <p className="pg-t">{chantier ? <>L'ENT est en <em>refonte</em></> : <>Accédez à votre <em>espace</em></>}</p>
             <p className="pg-i">{chantier ? 'Quelques améliorations, et il revient.' : 'Un seul identifiant et un seul code, remis par l\'école.'}</p>
           </div>
           {chantier ? <Chantier /> : <div className="ev" aria-label="Espaces disponibles">
@@ -111,14 +111,14 @@ function Login({ onDone }) {
   );
 }
 
-// ENT en réaménagement (mise à jour 280) : la même page de garde, avec l'animation et l'annonce à la place de la connexion.
+// ENT en refonte (mise à jour 280) : la même page de garde, avec l'animation et l'annonce à la place de la connexion.
 // Accès de la Direction : discret, par la mention « © » du bas de page (ou par la connexion du site public).
 // Des saisies attendent sur cet appareil : on ne propose pas d'y connecter quelqu'un d'autre, elles seraient effacées.
 function Maintenance({ reopen, session, onDirection }) {
   const attente = session && (sharedPending() || hasPending());
   return (
     <Shell chantier title={annonce(reopen)} onMention={attente ? undefined : onDirection}>
-      <p role="status" className="text-sm text-slate-700">L'ENT est en réaménagement : la connexion est en pause. Vos données sont conservées.</p>
+      <p role="status" className="text-sm text-slate-700">L'ENT est en refonte : la connexion est en pause. Vos données sont conservées.</p>
       <a href="../" className="acc-bouton flex items-center justify-center no-underline">Voir le site</a>
       {attente && <p className="mt-3 text-sm text-slate-700">Des saisies attendent sur cet appareil : elles partiront au retour de l'ENT. Ne videz pas le navigateur.</p>}
     </Shell>

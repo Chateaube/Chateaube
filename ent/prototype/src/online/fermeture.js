@@ -1,7 +1,7 @@
 import { supabase } from './client.js';
 
-// ENT en réaménagement, le temps d'une modification (mise à jour 280) : la base refuse tout compte hors Direction (erreur ENT_FERME) ;
-// ici, on lit l'état pour afficher la page « L'ENT est en réaménagement » à la place de l'application.
+// ENT en refonte, le temps d'une modification (mise à jour 280) : la base refuse tout compte hors Direction (erreur ENT_FERME) ;
+// ici, on lit l'état pour afficher la page « L'ENT est en refonte » à la place de l'application.
 const lire = (d) => ({ closed: d?.closed === true, reopen: typeof d?.reopen === 'string' ? d.reopen : null });
 
 /** État annoncé par le serveur ; `installed: false` si la mise à jour 280 manque ; sans réponse, null. */

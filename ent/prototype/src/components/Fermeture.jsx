@@ -27,29 +27,29 @@ function useReglage() {
 }
 const rouvrir = async (regler) => { if (await askConfirm('Rendre l\'ENT à tout le monde maintenant ?')) regler(false); };
 
-/** Accueil de la Direction : rappel tant que l'ENT est en réaménagement. */
+/** Accueil de la Direction : rappel tant que l'ENT est en refonte. */
 export function FermetureRappel() {
   const [f] = useFermeture(); const { busy, err, regler } = useReglage();
   if (!f?.closed) return null;
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
-      <span><strong>L'ENT est en réaménagement.</strong> Seule la Direction peut entrer. {f.reopen ? `Date annoncée : ${dateLongue(f.reopen)}${f.reopen <= jour() ? ', pensez à rouvrir' : ''}.` : 'Aucune date annoncée.'}{err && <span className="block text-red-700">{err}</span>}</span>
+      <span><strong>L'ENT est en refonte.</strong> Seule la Direction peut entrer. {f.reopen ? `Date annoncée : ${dateLongue(f.reopen)}${f.reopen <= jour() ? ', pensez à rouvrir' : ''}.` : 'Aucune date annoncée.'}{err && <span className="block text-red-700">{err}</span>}</span>
       <Button variant="secondary" disabled={busy} className="!py-1 text-xs" onClick={() => rouvrir(regler)}>Rouvrir à tous</Button>
     </div>
   );
 }
 
-/** Paramètres : mettre l'ENT en réaménagement (seule la Direction entre), avec une date annoncée, puis rouvrir. */
+/** Paramètres : mettre l'ENT en refonte (seule la Direction entre), avec une date annoncée, puis rouvrir. */
 export default function FermetureCard() {
   const [f] = useFermeture(); const { busy, err, regler } = useReglage(); const [date, setDate] = useState('');
   useEffect(() => { setDate(f?.closed ? f.reopen ?? '' : ''); }, [f]);
   const fermer = async () => {
-    if (await askConfirm(`Mettre l'ENT en réaménagement ?\nProfesseurs, secrétariat, vie scolaire, élèves et parents verront « L'ENT est en réaménagement. ${annonce(date || null)}. »\nSeule la Direction pourra entrer. Rien n'est effacé.`)) regler(true, date || null);
+    if (await askConfirm(`Mettre l'ENT en refonte ?\nProfesseurs, secrétariat, vie scolaire, élèves et parents verront « L'ENT est en refonte. ${annonce(date || null)}. »\nSeule la Direction pourra entrer. Rien n'est effacé.`)) regler(true, date || null);
   };
   const pret = ONLINE && f?.installed;
   return (
-    <Card title="Réaménagement de l'ENT" fold={false} subtitle="Le temps d'une modification, seule la Direction peut entrer"
-      action={f?.installed && <Badge tone={f.closed ? 'amber' : 'green'}>{f.closed ? 'en réaménagement' : 'ouvert à tous'}</Badge>}>
+    <Card title="Refonte de l'ENT" fold={false} subtitle="Le temps d'une modification, seule la Direction peut entrer"
+      action={f?.installed && <Badge tone={f.closed ? 'amber' : 'green'}>{f.closed ? 'en refonte' : 'ouvert à tous'}</Badge>}>
       {f === null && <p className="text-sm text-slate-700">État inconnu : pas de réponse du serveur. Rouvrez cet écran quand le réseau revient.</p>}
       {f && !f.installed && <p className="text-sm text-slate-700">Pour utiliser ce réglage, lancez d'abord la mise à jour <span className="font-mono text-xs">280_fermeture_ent.sql</span> dans Supabase.</p>}
       {!ONLINE && <p className="text-sm text-slate-700">Ce réglage marche seulement sur le vrai site.</p>}
@@ -60,8 +60,8 @@ export default function FermetureCard() {
           {f.closed ? <>
             <Button disabled={busy} onClick={() => rouvrir(regler)}>Rouvrir à tous</Button>
             {date !== (f.reopen ?? '') && <Button variant="secondary" disabled={busy} onClick={() => regler(true, date || null)}>Changer la date</Button>}
-          </> : <Button disabled={busy} onClick={fermer}>Mettre en réaménagement</Button>}
-          <p className="basis-full text-xs text-slate-600">La date est seulement annoncée : l'ENT reste en réaménagement jusqu'à ce que la Direction appuie sur « Rouvrir à tous ».</p>
+          </> : <Button disabled={busy} onClick={fermer}>Mettre en refonte</Button>}
+          <p className="basis-full text-xs text-slate-600">La date est seulement annoncée : l'ENT reste en refonte jusqu'à ce que la Direction appuie sur « Rouvrir à tous ».</p>
         </div>
       )}
       {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
