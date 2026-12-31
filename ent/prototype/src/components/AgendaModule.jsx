@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { siteName } from '../site.js';
 import { Badge, Button, Card } from './ui.jsx';
-import { AGENDAS, agendaItems, agendasFor, closuresAsEvents, isExamClass, toIcs, overview } from '../rules/agenda.js';
+import { AGENDAS, agendaItems, agendasFor, closuresAsEvents, isExamClass, toIcs, overview, spread, hoursText, draftToEvent, eventToDraft, draftErrors } from '../rules/agenda.js';
 import { SCHOOL_EVENTS, seedParcoursup, seedCouncils } from '../data/events.js';
 import { shortSubject } from '../rules/timetableGrid.js';
 import { ONLINE } from '../online/client.js';
@@ -19,6 +19,7 @@ import { applyChanges } from '../rules/timetableChanges.js';
 import { loadChanges } from './TimetableChanges.jsx';
 import { loadEventProposals, saveEventProposal } from '../studentInitiativesStore.js';
 import { approve, sendBack, trail, forward, cpeSendBack } from '../rules/publication.js';
+import { askConfirm } from './Dialogs.jsx';
 import { today, weekStart, addDays } from '../clock.js';
 import { me } from '../identity.js';
 
@@ -56,7 +57,7 @@ function ProposalReview({ onChange, role }) {
 // Agendas : cours, calendrier de l'école, classes d'examen, équipe, devoirs — séparés, à afficher ensemble ou non, et à
 // ajouter dans Google Agenda ou Apple Agenda (.ics ; avec le serveur, lien d'abonnement).
 
-const CLASSES = ['5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
+const CLASSES = ['6e', '5e', '4e', '3e', '2de', '1re STMG', '1re Générale', 'Terminale STMG', 'Terminale Générale'];
 const START = weekStart(today()); // lundi de la semaine en cours
 const FAMILY_LABEL = { EXAMENS: 'Examens', ECOLE: 'École' };
 const WINDOW_DAYS = 21; // trois semaines affichées, puis « Voir la suite »
@@ -70,7 +71,7 @@ function DayAgenda({ visible: all, shown, setShown, available, today }) {
   // les 3 prochains jours qui ont quelque chose ; puis « À venir » : les 3 événements suivants (sans les cours)
   const dates = [...new Set(visible.filter((i) => i.date >= today).map((i) => i.date))].sort().slice(0, 3);
   const limit = dates[dates.length - 1] ?? today;
-  const later = visible.filter((i) => i.date > limit && i.agenda !== 'COURS').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const later = visible.filter((i, n) => i.date > limit && i.agenda !== 'COURS' && (!i.period || visible.findIndex((x) => x.ref === i.ref) === n)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const [day, setDay] = useState(dates[0]);
   const list = visible.filter((i) => i.date === day);
   const following = dates.slice(dates.indexOf(day) + 1);
@@ -102,8 +103,8 @@ function DayAgenda({ visible: all, shown, setShown, available, today }) {
         <ul className="space-y-1.5">
           {list.map((i) => (
             <li key={i.id} className="flex items-start gap-2 rounded-lg border border-slate-100 px-2.5 py-2 text-sm">
-              <span className="w-[86px] shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}${i.end ? `–${i.end.replace(':', 'h')}` : ''}`}</span>
-              <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{i.place && <span className="block text-xs text-slate-500">{i.place}</span>}</span>
+              <span className="w-[86px] shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-600">{hoursText(i)}</span>
+              <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{(i.period || i.place) && <span className="block text-xs text-slate-500">{[i.period, i.place].filter(Boolean).join(' · ')}</span>}</span>
               <span className="shrink-0"><Badge tone={AGENDAS[i.agenda].tone}>{FAMILY_LABEL[i.agenda] ?? AGENDAS[i.agenda].label}</Badge></span>
             </li>
           ))}
@@ -112,14 +113,14 @@ function DayAgenda({ visible: all, shown, setShown, available, today }) {
       {following.map((d) => (
         <div key={d} className="rounded-2xl bg-white/70 p-3">
           <p className="mb-1 text-xs font-semibold text-slate-500">{cap(formatDateFr(d))}</p>
-          <ul className="space-y-1">{visible.filter((i) => i.date === d).map((i) => <li key={i.id} className="flex gap-2 text-sm"><span className="w-[86px] shrink-0 text-xs tabular-nums text-slate-600">{i.allDay ? 'journée' : i.start.replace(':', 'h')}</span><span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}</span></li>)}</ul>
+          <ul className="space-y-1">{visible.filter((i) => i.date === d).map((i) => <li key={i.id} className="flex gap-2 text-sm"><span className="w-[86px] shrink-0 text-xs tabular-nums text-slate-600">{hoursText(i)}</span><span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{i.period && <span className="block text-xs text-slate-500">{i.period}</span>}</span></li>)}</ul>
         </div>
       ))}
       {later.length > 0 && (
         <div className="rounded-2xl bg-white p-3 shadow-soft">
           <p className="mb-2 text-xs font-semibold text-slate-500">À venir</p>
           <ul className="space-y-1.5">{later.map((i) => (
-            <li key={i.id} className="flex gap-2 text-sm"><span className="w-[86px] shrink-0 text-xs tabular-nums text-slate-600">{cap(formatDateFr(i.date)).replace(/ \d{4}$/, '').replace(/^\S+ /, '')}</span><span className="min-w-0 flex-1 text-slate-800">{i.title}</span></li>
+            <li key={i.id} className="flex gap-2 text-sm"><span className="w-[86px] shrink-0 text-xs tabular-nums text-slate-600">{cap(formatDateFr(i.date)).replace(/ \d{4}$/, '').replace(/^\S+ /, '')}</span><span className="min-w-0 flex-1 text-slate-800">{i.title}{i.period && <span className="block text-xs text-slate-500">{i.period}</span>}</span></li>
           ))}</ul>
         </div>
       )}
@@ -134,6 +135,48 @@ export const mySlot = (x) => {
   return mine.some((s) => s.cls === x.cls && (sameSubject(x.subject, s.subject) || sameSubject(s.subject, x.subject)));
 };
 
+/** Ajouter ou modifier un événement : un jour ou une période, avec ou sans horaires. */
+function EventForm({ first, onSave, onCancel }) {
+  const [d, setD] = useState(first); const [err, setErr] = useState([]); const box = useRef(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, []);
+  const set = (x) => setD({ ...d, ...x });
+  const champ = 'rounded-md border border-slate-300 px-2 py-1.5 text-sm'; const several = d.to && d.to > d.from;
+  const choix = CLASSES.filter((c) => d.agenda !== 'EXAMENS' || isExamClass(c));
+  const toutes = d.classes.length === 0 || (d.agenda === 'EXAMENS' && choix.every((c) => d.classes.includes(c)));
+  const classe = (c) => set({ classes: toutes ? [c] : d.classes.includes(c) ? d.classes.filter((x) => x !== c) : [...d.classes, c] });
+  const pill = (on) => `rounded-full px-2.5 py-1 text-xs ring-1 ${on ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white ring-slate-300'}`;
+  const ok = () => {
+    const e = draftErrors(d); setErr(e); if (e.length) return;
+    onSave({ ...d, classes: toutes ? (d.agenda === 'EXAMENS' ? choix : []) : d.classes });
+  };
+  return (
+    <div ref={box} role="group" aria-label={d.id ? 'Modifier l\'événement' : 'Nouvel événement'} className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
+      <p className="text-sm font-semibold text-navy-900">{d.id ? 'Modifier l\'événement' : 'Nouvel événement'}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <input value={d.title} onChange={(e) => set({ title: e.target.value })} aria-label="Titre" placeholder="Titre (ex. Bac blanc)" className={`${champ} sm:col-span-2`} />
+        <input value={d.place} onChange={(e) => set({ place: e.target.value })} aria-label="Lieu" placeholder="Lieu (facultatif)" className={champ} />
+      </div>
+      <div className="grid grid-cols-2 items-end gap-x-3 gap-y-2 sm:flex sm:flex-wrap">
+        <label className="text-xs text-slate-600">Du<input type="date" value={d.from} onChange={(e) => set({ from: e.target.value })} className={`mt-0.5 block w-full min-w-0 ${champ}`} /></label>
+        <label className="text-xs text-slate-600">Au (si plusieurs jours)<input type="date" min={d.from} value={d.to} onChange={(e) => set({ to: e.target.value })} className={`mt-0.5 block w-full min-w-0 ${champ}`} /></label>
+        <label className="col-span-2 flex items-center gap-2 py-1 text-sm sm:py-2 text-slate-700"><input type="checkbox" checked={d.whole} onChange={(e) => set({ whole: e.target.checked })} />Toute la journée</label>
+        {!d.whole && <>
+          <label className="text-xs text-slate-600">{several ? 'Chaque jour, de' : 'De'}<input type="time" value={d.start} onChange={(e) => set({ start: e.target.value })} className={`mt-0.5 block w-full min-w-0 ${champ}`} /></label>
+          <label className="text-xs text-slate-600">à<input type="time" value={d.end} onChange={(e) => set({ end: e.target.value })} className={`mt-0.5 block w-full min-w-0 ${champ}`} /></label>
+        </>}
+      </div>
+      <label className="block text-xs text-slate-600">Agenda<select aria-label="Agenda" value={d.agenda} onChange={(e) => set({ agenda: e.target.value, classes: [] })} className={`mt-0.5 block w-full max-w-md ${champ}`}>{['ECOLE', 'EXAMENS', 'EQUIPE'].map((k) => <option key={k} value={k}>{AGENDAS[k].label} ({AGENDAS[k].hint})</option>)}</select></label>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Classes concernées">
+        <button type="button" aria-pressed={toutes} onClick={() => set({ classes: [] })} className={pill(toutes)}>{d.agenda === 'EXAMENS' ? 'Toutes les classes d\'examen' : d.agenda === 'EQUIPE' ? 'Tout le personnel' : 'Toute l\'école'}</button>
+        {choix.map((c) => <button key={c} type="button" aria-pressed={!toutes && d.classes.includes(c)} onClick={() => classe(c)} className={pill(!toutes && d.classes.includes(c))}>{c}</button>)}
+      </div>
+      {d.agenda !== 'EQUIPE' && !d.whole && <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={d.staffTime} onChange={(e) => set({ staffTime: e.target.checked })} />Heure pour le personnel seulement (élèves et parents ne voient que la date)</label>}
+      {err.length > 0 && <p role="alert" className="text-sm text-red-700">{err.join(' ')}</p>}
+      <div className="flex gap-2"><Button onClick={ok}>{d.id ? 'Enregistrer' : 'Ajouter'}</Button><Button variant="secondary" onClick={onCancel}>Annuler</Button></div>
+    </div>
+  );
+}
+
 export default function AgendaModule({ role, cls: fixedCls, settings, compact = false, today: day = today() }) {
   const staff = ['DIRECTION', 'BUREAU', 'VIE_SCOLAIRE', 'ENSEIGNANT'].includes(role);
   const canAdd = ['DIRECTION', 'BUREAU'].includes(role); // la CPE consulte
@@ -147,6 +190,12 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
   const [, setTick] = useState(0);
   const events = [...own, ...publishedProposals().filter((p) => !own.some((e) => e.id === p.id))];
   const [draft, setDraft] = useState(null);
+  const mine = new Map(own.map((e) => [e.id, e])); // modifiables ici ; vacances et jours fériés : dans les Paramètres
+  const save = (d) => {
+    setOwn(d.id ? own.map((e) => (e.id === d.id ? draftToEvent(d, e) : e)) : [...own, { id: `n${Date.now()}`, ...draftToEvent(d) }]);
+    setDraft(null);
+  };
+  const remove = async (e) => { if (await askConfirm(`Supprimer « ${e.title} » de l'agenda ?`)) { setOwn(own.filter((x) => x.id !== e.id)); if (draft?.id === e.id) setDraft(null); } };
   // cours des prochaines semaines, d'après l'emploi du temps (jours de classe), puis les changements
   const courses = useMemo(() => plannedSessions(role === 'ENSEIGNANT' ? loadTimetable().filter(mySlot) : loadTimetable(), START, addDays(START, 25), settings ?? DEFAULT_SETTINGS)
     .map((x) => ({ id: `${x.slotId}-${x.date}`, date: x.date, start: x.start, end: x.end, cls: x.cls, subject: x.subject, room: '' })), [role, settings]);
@@ -155,7 +204,7 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
   const myClasses = role === 'ENSEIGNANT' ? new Set(courses.map((x) => x.cls)) : null;
   const items = useMemo(() => agendaItems({ sessions: applyChanges(courses, loadChanges()), events: [...closures, ...events], homework: myClasses ? HOMEWORK.filter((h) => myClasses.has(h.cls)) : HOMEWORK, cls: cls || null, staff })
     .filter((i) => (i.allDay && i.end?.length === 10 ? i.end : i.date) >= START), [cls, events, staff, courses, closures]);
-  const all = items.filter((i) => shown.includes(i.agenda) && available.includes(i.agenda));
+  const all = spread(items.filter((i) => shown.includes(i.agenda) && available.includes(i.agenda)), day).filter((i) => i.date >= START);
   // personnel sans classe choisie (Direction, CPE, secrétariat) : vue d'ensemble, les cours ordinaires sont comptés
   const summary = !compact && !cls && role !== 'ENSEIGNANT' ? overview(all) : null;
   const visible = summary ? summary.items : all;
@@ -185,29 +234,9 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
             <button key={k} type="button" title={a.hint} aria-pressed={shown.includes(k)} onClick={() => setShown(shown.includes(k) ? shown.filter((x) => x !== k) : [...shown, k])}
               className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${shown.includes(k) ? 'bg-navy-50 text-navy-900 ring-navy-300' : 'bg-white text-slate-500 ring-slate-200 line-through'}`}>{shown.includes(k) ? '✓ ' : ''}{a.label}</button>
           ))}
-          {canAdd && <Button variant="secondary" className="ml-auto" onClick={() => setDraft({ title: '', date: today(), start: '16:00', end: '17:00', place: '', cls: '', more: [], agenda: 'ECOLE', staffTime: false })}>＋ Événement</Button>}
+          {canAdd && <Button variant="secondary" className="ml-auto" onClick={() => setDraft({ title: '', from: today(), to: '', whole: false, start: '16:00', end: '17:00', place: '', classes: [], agenda: 'ECOLE', staffTime: false })}>＋ Événement</Button>}
         </div>
-        {draft && (
-          <div className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3">
-            <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Titre (ex. Réunion parents-professeurs)" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm lg:col-span-2" />
-            <input value={draft.place} onChange={(e) => setDraft({ ...draft, place: e.target.value })} placeholder="Lieu" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
-            <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
-            <span className="flex gap-2"><input type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" /><input type="time" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" /></span>
-            <select value={draft.agenda} onChange={(e) => setDraft({ ...draft, agenda: e.target.value, cls: '' })} aria-label="Agenda" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">{['ECOLE', 'EXAMENS', 'EQUIPE'].map((k) => <option key={k} value={k}>{AGENDAS[k].label} ({AGENDAS[k].hint})</option>)}</select>
-            <select value={draft.cls} onChange={(e) => setDraft({ ...draft, cls: e.target.value })} aria-label="Classe concernée" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"><option value="">{draft.agenda === 'EXAMENS' ? 'Toutes les classes d\'examen' : draft.agenda === 'EQUIPE' ? 'Tout le personnel' : 'Toute l\'école'}</option>{CLASSES.filter((c) => draft.agenda !== 'EXAMENS' || isExamClass(c)).map((c) => <option key={c}>{c}</option>)}</select>
-            {draft.cls && draft.agenda !== 'EQUIPE' && (
-              <div className="flex flex-wrap items-center gap-1 text-xs text-slate-600 sm:col-span-2 lg:col-span-3"><span>Autres classes :</span>
-                {CLASSES.filter((c) => c !== draft.cls && (draft.agenda !== 'EXAMENS' || isExamClass(c))).map((c) => { const on = (draft.more ?? []).includes(c); return (
-                  <button key={c} type="button" aria-pressed={on} onClick={() => setDraft({ ...draft, more: on ? draft.more.filter((x) => x !== c) : [...(draft.more ?? []), c] })} className={`rounded-full px-2 py-0.5 ring-1 ${on ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white ring-slate-300'}`}>{c}</button>); })}
-              </div>
-            )}
-            {draft.agenda !== 'EQUIPE' && <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2 lg:col-span-3"><input type="checkbox" checked={!!draft.staffTime} onChange={(e) => setDraft({ ...draft, staffTime: e.target.checked })} />Heure pour le personnel seulement (élèves et parents ne voient que la date)</label>}
-            <span className="flex gap-2">
-              <Button disabled={!draft.title.trim()} onClick={() => { const { cls: one, more, ...rest } = draft; setOwn([...own, { id: `n${Date.now()}`, ...rest, title: draft.title.trim(), classes: one ? [one, ...(more ?? [])] : draft.agenda === 'EXAMENS' ? CLASSES.filter(isExamClass) : [] }]); setDraft(null); }}>Ajouter</Button>
-              <Button variant="secondary" onClick={() => setDraft(null)}>Annuler</Button>
-            </span>
-          </div>
-        )}
+        {draft && <EventForm key={draft.id ?? 'nouveau'} first={draft} onCancel={() => setDraft(null)} onSave={save} />}
       </Card>
 
       {['DIRECTION', 'VIE_SCOLAIRE'].includes(role) && <ProposalReview role={role} onChange={() => setTick((n) => n + 1)} />}
@@ -221,9 +250,13 @@ export default function AgendaModule({ role, cls: fixedCls, settings, compact = 
                 <ul className="space-y-1.5">
                   {visible.filter((i) => i.date === d).map((i) => (
                     <li key={i.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                      <span className="w-full shrink-0 tabular-nums text-slate-600 sm:w-24">{i.allDay ? 'journée' : `${i.start.replace(':', 'h')}${i.end ? `–${i.end.replace(':', 'h')}` : ''}`}</span>
-                      <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{i.place && <span className="block text-xs text-slate-500">{i.place}</span>}</span>
+                      <span className="w-full shrink-0 tabular-nums text-slate-600 sm:w-24">{hoursText(i)}</span>
+                      <span className={`min-w-0 flex-1 ${i.status === 'ANNULE' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{i.title}{(i.period || i.place) && <span className="block text-xs text-slate-500">{[i.period, i.place].filter(Boolean).join(' · ')}</span>}</span>
                       <Badge tone={AGENDAS[i.agenda].tone}>{AGENDAS[i.agenda].label}</Badge>
+                      {canAdd && mine.has(i.ref) && <span className="flex shrink-0 gap-3 text-xs">
+                        <button type="button" className="font-medium text-navy-700 underline" aria-label={`Modifier : ${i.title}`} onClick={() => setDraft({ id: i.ref, ...eventToDraft(mine.get(i.ref)) })}>Modifier</button>
+                        <button type="button" className="text-slate-600 underline hover:text-red-700" aria-label={`Supprimer : ${i.title}`} onClick={() => remove(mine.get(i.ref))}>Supprimer</button>
+                      </span>}
                     </li>
                   ))}
                 </ul>

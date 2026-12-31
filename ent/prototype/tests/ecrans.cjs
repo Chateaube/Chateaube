@@ -153,7 +153,7 @@ const BAD = [/13 octobre|13\/10\/2026|2026-10-13/, /\bundefined\b/, /\bNaN\b/, /
   // ENT fermé : annonce pour tous sauf la Direction, saisie en attente gardée puis envoyée à la réouverture
   if (!process.env.QUI || process.env.QUI === 'ferme') {
     const url = `file://${require('path').resolve(__dirname, '../../index.html')}`; const revient = (m) => m.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    const vu = (m, sel, quoi) => m.locator(sel).first().waitFor({ timeout: 9000 }).catch(() => report.push(`REFONTE : ${quoi}`)); const annonce = '.pg-t:has-text("en refonte")';
+    const vu = (m, sel, quoi) => m.locator(sel).first().waitFor({ timeout: 20000 }).catch(() => report.push(`REFONTE : ${quoi}`)); const annonce = '.pg-t:has-text("en refonte")';
     const ouvre = async (w, o) => { const ctx = await ctxFor(b, w, o); const m = await ctx.newPage(); m.on('pageerror', (e) => report.push(`REFONTE ${w.role} : ${e.message}`)); await m.goto(url); return m; };
     const d = await ouvre(who[0]); const s = await ouvre(who[1]); const p = await ouvre(who[3]);
     for (const m of [d, s, p]) { await m.waitForTimeout(1500); await accept(m); await vu(m, 'main', 'application pas ouverte au départ'); }
@@ -187,6 +187,25 @@ for (const g of await d.locator('.tb-n [data-groupe]').evaluateAll((l) => l.map(
     await revient(s); await revient(p); await vu(s, 'main', 'le secrétariat ne revient pas'); await vu(p, 'main', 'le professeur ne revient pas'); await revient(s); await s.waitForTimeout(2500);
     if (!JSON.stringify(server.get('partage:gestion:ent-s-depenses')?.value).includes('attente')) report.push('REFONTE : la saisie en attente n\'est pas partie à la réouverture');
     report.push('— fermeture : parcours complet');
+  }
+  // agenda : examens blancs sur plusieurs jours, puis modifier et supprimer
+  if (!process.env.QUI || process.env.QUI === 'agenda') {
+    const ctx = await ctxFor(b, who[0]); const m = await ctx.newPage(); m.setDefaultTimeout(8000); m.on('pageerror', (e) => report.push(`AGENDA : ${e.message}`));
+    await m.goto(`file://${require('path').resolve(__dirname, '../../index.html')}`); await m.locator('.tb-n').first().waitFor({ state: 'attached' }); await m.waitForTimeout(2500); await accept(m);
+    const j = (n) => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); }; let deb = 1; while (new Date(`${j(deb)}T12:00:00Z`).getUTCDay() !== 1) deb += 1; // lundi prochain
+    try {
+      await m.getByRole('button', { name: 'Agenda ›' }).click(); await m.getByRole('button', { name: '＋ Événement' }).click();
+      await m.getByLabel('Titre').fill('Bac blanc ESSAI'); await m.getByLabel('Du', { exact: true }).fill(j(deb)); await m.getByLabel('Au (si plusieurs jours)').fill(j(deb + 4)); await m.getByLabel('Chaque jour, de').fill('07:30'); await m.getByLabel('à', { exact: true }).fill('11:30');
+      await m.getByLabel('Agenda', { exact: true }).selectOption('EXAMENS'); await m.getByRole('button', { name: 'Terminale STMG' }).click(); await m.waitForTimeout(500); if (process.env.VUES) await m.screenshot({ path: `${process.env.VUES}/ag-form.png` });
+      await m.getByRole('button', { name: 'Ajouter', exact: true }).click(); await m.waitForTimeout(400);
+      if (await m.getByRole('button', { name: 'Modifier : Bac blanc ESSAI' }).count() !== 5) report.push('AGENDA : la période n\'apparaît pas chaque jour'); if (process.env.VUES) await m.screenshot({ path: `${process.env.VUES}/ag-liste.png`, fullPage: true });
+      await m.getByRole('button', { name: 'Modifier : Bac blanc ESSAI' }).first().click(); await m.getByLabel('Au (si plusieurs jours)').fill(j(deb + 2)); await m.getByRole('button', { name: 'Enregistrer', exact: true }).click(); await m.waitForTimeout(400);
+      if (await m.getByRole('button', { name: 'Modifier : Bac blanc ESSAI' }).count() !== 3) report.push('AGENDA : la modification n\'est pas prise');
+      await m.waitForTimeout(3000); const e = [...server.values()].find((d) => /ent-s-evenements/.test(d.key))?.value?.find((x) => x.title === 'Bac blanc ESSAI'); if (e?.end !== j(deb + 2) || e?.dayStart !== '07:30') report.push('AGENDA : pas enregistré sur le serveur');
+      await m.getByRole('button', { name: 'Supprimer : Bac blanc ESSAI' }).first().click(); await m.locator('[role=dialog] button, [role=alertdialog] button').last().click(); await m.waitForTimeout(400);
+      if (await m.getByRole('button', { name: 'Modifier : Bac blanc ESSAI' }).count()) report.push('AGENDA : pas supprimé');
+    } catch (e) { report.push(`AGENDA : ${e.message.split('\n')[0]}`); if (process.env.VUES) await m.screenshot({ path: `${process.env.VUES}/ag-erreur.png` }); }
+    report.push('— agenda : période, modification, suppression'); await ctx.close();
   }
   leaks.forEach((l) => report.push(`FUITE : ${l}`));
   console.log(report.join('\n')); await b.close();

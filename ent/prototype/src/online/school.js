@@ -1,5 +1,6 @@
 // Portail des élèves en ligne : ce que la Direction publie pour eux (« ecole ») et la fiche de chaque élève
 // (« eleve:<id> »). Rien d'autre n'est lisible par un élève : ni les notes (17 décembre), ni les autres élèves.
+import { eventsForFamilies } from '../rules/agenda.js';
 import { fetchDoc, saveDoc } from './docs.js';
 import { featureMode } from '../features.js';
 import { setRemoteImport } from '../importStore.js';
@@ -13,7 +14,7 @@ export function buildSchool({ timetable = [], changes = [], calendar = null, eve
     changes,
     calendar,
     // heure réservée au personnel : les élèves ne reçoivent que la date
-    events: events.filter((e) => e.agenda !== 'EQUIPE').map((e) => (e.staffTime ? (({ start, end, ...x }) => ({ ...x, allDay: true }))(e) : e)),
+    events: eventsForFamilies(events),
     sentAt: new Date().toISOString(),
   };
 }

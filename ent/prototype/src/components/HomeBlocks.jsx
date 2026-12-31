@@ -11,7 +11,7 @@ import { SCHOOL_EVENTS } from '../data/events.js';
 import { loadTeacherAbsences } from '../absencesStore.js';
 import { STAFF } from '../data/people.js';
 import { DEFAULT_SETTINGS } from '../data/settings.js';
-import { closuresAsEvents } from '../rules/agenda.js';
+import { closuresAsEvents, periodText } from '../rules/agenda.js';
 import { upcomingColleSessions } from '../rules/discipline.js';
 import { pulse, trend, upcoming } from '../rules/schoolPulse.js';
 import { formatDateFr } from '../rules/calendar.js';
@@ -89,8 +89,8 @@ export function UpcomingCard({ settings = DEFAULT_SETTINGS, go, max = 5 }) {
         <ul className="space-y-2">
           {list.map((e) => (
             <li key={e.id} className="flex gap-2 text-sm">
-              <span className="w-[4.5rem] shrink-0 text-xs font-semibold text-slate-600">{e.date < TODAY ? 'En cours' : compactDay(e.date)}{!e.allDay && e.start ? <span className="block font-normal">{e.start.replace(':', 'h')}</span> : ''}</span>
-              <span className="min-w-0 flex-1 text-slate-900">{e.title}{e.place && <span className="block text-xs text-slate-600">{e.place}</span>}</span>
+              <span className="w-[4.5rem] shrink-0 text-xs font-semibold text-slate-600">{e.date < TODAY ? 'En cours' : compactDay(e.date)}{(e.allDay ? e.dayStart : e.start) ? <span className="block font-normal">{(e.allDay ? e.dayStart : e.start).replace(':', 'h')}</span> : ''}</span>
+              <span className="min-w-0 flex-1 text-slate-900">{e.title}{periodText(e) && <span className="block text-xs text-slate-600">{periodText(e)}</span>}{e.place && <span className="block text-xs text-slate-600">{e.place}</span>}</span>
             </li>
           ))}
         </ul>
