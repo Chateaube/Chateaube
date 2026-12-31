@@ -12,7 +12,7 @@ import { loadStudentContext, loadSchoolForStaff, loadParentContext } from '../on
 import { startNews } from '../online/schoolNews.js';
 import { startTermNotes } from '../online/autoNotes.js';
 import pillar from '../assets/pilier.png';
-import { Cahier } from './Cahier.jsx';
+import { Tuile } from './Cahier.jsx';
 import Chantier from './Chantier.jsx';
 import Ouverture, { lancerOuverture, finOuverture, ouvertureEnCours } from './Ouverture.jsx';
 import { setAllowedSites, activeSite, wipeDevice } from '../site.js';
@@ -34,9 +34,9 @@ function CodeInput({ value, onChange, autoComplete }) {
 }
 
 // Page de garde : à gauche l'école et ses quatre espaces (cahiers), à droite la connexion ; sur téléphone, la connexion d'abord.
-const COUVERTURES = [
-  ['Administration', ['#8FA3E3', '#1B2E9A', 'colonne']], ['Professeurs', ['#D8A6B8', '#6F2F49', 'plume']],
-  ['Élèves', ['#84B7BA', '#1F5458', 'cartable']], ['Parents', ['#E2C27C', '#6E4E12', 'calendrier']],
+const PROFILS = [
+  ['Administration', ['#8FA3E3', '#1B2E9A', 'colonne'], 'Gérer l\'école'], ['Professeurs', ['#D8A6B8', '#6F2F49', 'plume'], 'Notes et cours'],
+  ['Élèves', ['#84B7BA', '#1F5458', 'cartable'], 'Notes, documents'], ['Parents', ['#E2C27C', '#6E4E12', 'calendrier'], 'Suivre son enfant'],
 ];
 function Shell({ title, chantier = false, onMention, children }) {
   const mention = `© ${new Date().getFullYear()} Lycée Chateaubriand, Tamatave et Tananarive`;
@@ -52,8 +52,8 @@ function Shell({ title, chantier = false, onMention, children }) {
             <p className="pg-t">{chantier ? <>L'ENT est en <em>refonte</em></> : <>Accédez à votre <em>espace</em></>}</p>
             <p className="pg-i">{chantier ? 'Quelques améliorations, et il revient.' : 'Un seul identifiant et un seul code, remis par l\'école.'}</p>
           </div>
-          {chantier ? <Chantier /> : <div className="ev" aria-label="Espaces disponibles">
-            {COUVERTURES.map(([nom, t], i) => <Cahier key={nom} t={t} nom={nom} i={i} n={4} />)}
+          {chantier ? <Chantier /> : <div className="tus" aria-label="Espaces disponibles">
+            {PROFILS.map(([nom, t, note]) => <Tuile key={nom} t={t} nom={nom} note={note} />)}
           </div>}
         </div>
         <div className="verre pg-f" aria-label="Connexion">

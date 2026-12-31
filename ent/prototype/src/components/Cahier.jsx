@@ -1,5 +1,5 @@
 import React from 'react';
-// Images en relief (mêmes que DÉCLIC, plus la colonne de l'école et le calendrier) et cahiers illustrés.
+// Images en relief (mêmes que DÉCLIC, plus la colonne de l'école et le calendrier) et tuiles en verre.
 const FILES = import.meta.glob('../assets/3d/*.webp', { eager: true, import: 'default', query: '?inline' });
 const src = (n) => FILES[`../assets/3d/${n}.webp`];
 export const Relief = ({ name, className = '' }) => <img src={src(name)} alt="" className={`rel ${className}`} />;
@@ -23,11 +23,12 @@ const FAMILLE = {
   settings: 'reglages', access: 'reglages', import: 'reglages', 'student-file': 'eleves', mandates: 'eleves', followup: 'eleves', 'eleves-portail': 'eleves', faq: 'eleves',
 };
 export const teinte = (id) => TEINTES[id] ?? TEINTES[FAMILLE[id]] ?? TEINTES.accueil;
-export function Cahier({ id, t = teinte(id), nom, note, onClick, i = 0, n = 1 }) {
+/** Tuile en verre glacé : l'image, le nom et ce qu'on y trouve. */
+export function Tuile({ id, t = teinte(id), nom, note, onClick }) {
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className="cah" style={{ '--cb': t[0], '--cd': t[1], '--i': i, '--n': n }}>
-      <span className="cah-c"><Relief name={t[2]} /><span className="cah-e"><b>{nom}</b>{note && <small>{note}</small>}</span></span>
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className="tu" style={{ '--cb': t[0] }}>
+      <Relief name={t[2]} /><span><b>{nom}</b>{note && <small>{note}</small>}</span>
     </Tag>
   );
 }

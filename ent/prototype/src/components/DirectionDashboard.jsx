@@ -4,7 +4,7 @@ import { FermetureRappel } from './Fermeture.jsx';
 import ServerUpdates from './ServerUpdates.jsx';
 import { PulseCard, UpcomingCard, TodoCard, FinanceCard } from './HomeBlocks.jsx';
 import { notificationsFor } from '../notify.js';
-import { Cahier } from './Cahier.jsx';
+import { Tuile } from './Cahier.jsx';
 import { me } from '../identity.js';
 import { realData } from '../demoData.js';
 
@@ -22,8 +22,8 @@ export default function DirectionDashboard({ account, settings, go, site = 'TMV'
           <h1 className="grand">Bonjour {realData() ? me('DIRECTION') : account.name.replace(/ \(.*\)$/, '')}</h1>
           <p>{count ? `${count} point${count > 1 ? 's' : ''} à traiter` : 'Rien d\'urgent'}</p>
         </div>
-        <div className="ev">
-          {[['eleves', 'Élèves', 'eleves'], ['vie-scolaire', 'Vie scolaire', 'vs'], ['notes', 'Notes', 'bulletins'], ['mock-exams', 'Examens', 'mock-exams'], ['professeurs', 'Professeurs', 'timetable'], ['accounting', 'Caisse', 'accounting']].map(([id, nom, to], i) => <Cahier key={id} id={id} nom={nom} i={i} n={6} onClick={() => go(to)} />)}
+        <div className="tus">
+          {[['eleves', 'Élèves', 'eleves', 'Dossiers, portail'], ['vie-scolaire', 'Vie scolaire', 'vs', 'Absences, retards'], ['notes', 'Notes', 'bulletins', 'Bulletins, relevés'], ['mock-exams', 'Examens', 'mock-exams', 'Examens blancs'], ['professeurs', 'Professeurs', 'timetable', 'Emplois du temps'], ['accounting', 'Caisse', 'accounting', 'Entrées, sorties']].map(([id, nom, to, note]) => <Tuile key={id} id={id} nom={nom} note={note} onClick={() => go(to)} />)}
         </div>
       </div>
       <FermetureRappel />
