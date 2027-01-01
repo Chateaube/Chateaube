@@ -5,6 +5,7 @@
 import { normalizeGrade } from './gradeInput.js';
 import { cellValue, classStats, isUngraded } from './grading.js';
 import { servicesFor } from '../online/roster.js';
+import { rosterForTerm } from './departed.js';
 import { buildClassBulletins } from './onlineBulletins.js';
 import { orderSubjects } from './bulletin.js';
 
@@ -25,7 +26,8 @@ export function markText(raw, scale) {
  * Notes d'une classe : { [nom de l'élève]: { term, subjects: [...], general, classGeneral } }.
  * carnets : { compte: carnet déjà réduit au trimestre (carnetForTerm) } ; roster : liste envoyée aux professeurs.
  */
-export function buildClassNotes({ cls, students = [], roster, carnets: all0 = {}, termLabel = '1er trimestre', onlyValidated = false, lockedOnly = false, subjectOrder = [] }) {
+export function buildClassNotes({ cls, students = [], roster: sentRoster, carnets: all0 = {}, termLabel = '1er trimestre', onlyValidated = false, lockedOnly = false, subjectOrder = [] }) {
+  const roster = rosterForTerm(sentRoster, all0);
   // « devoirs validés seulement » (2e trimestre et suivants) : un devoir compte dès que le professeur l'a validé
   const carnets = lockedOnly ? Object.fromEntries(Object.entries(all0).map(([tid, c]) => [tid, c && { ...c,
     evaluations: Object.fromEntries(Object.entries(c.evaluations ?? {}).map(([sid, list]) => [sid, c.validated?.[sid] ? list : (list ?? []).filter((e) => e.lockedAt)])) }])) : all0;

@@ -280,7 +280,7 @@ export default function OnlineCouncil({ settings, role, go }) {
             {all.map(({ c, co, pc, ga, dec, pn }) => <CouncilBooklet key={c} bare cls={c} termLabel={TERM.label} rows={co.rows} subjects={co.subjects} classAvg={co.classAvg} generalStats={co.generalStats} entries={co.entries}
               decisionOf={dec} gaOf={ga} flagLine={flagLine} prev={pc ? Object.fromEntries(pc.rows.map((r) => [r.name, r])) : null} prevLabel={prevLabel} printName={pn}
               specs={Object.fromEntries((data.roster.students ?? []).filter((s) => s.cls === c).map((s) => [nameOf(s), s.specialties ?? []]))} />)}
-            <TeacherAttendance termLabel={TERM.label} teachers={Object.keys(data.roster.services ?? {}).map((tid) => ({ name: data.roster.firsts?.[tid] || data.roster.names?.[tid] || '', classes: [...new Set(servicesFor(data.roster, tid).map((x) => x.cls))].sort((a, b) => rosterClasses(data.roster).indexOf(a) - rosterClasses(data.roster).indexOf(b)) }))
+            <TeacherAttendance termLabel={TERM.label} teachers={Object.keys(data.roster.services ?? {}).filter((tid) => !data.roster.left?.[tid]).map((tid) => ({ name: data.roster.firsts?.[tid] || data.roster.names?.[tid] || '', classes: [...new Set(servicesFor(data.roster, tid).map((x) => x.cls))].sort((a, b) => rosterClasses(data.roster).indexOf(a) - rosterClasses(data.roster).indexOf(b)) }))
               .filter((t) => t.name && t.classes.length).sort((a, b) => a.name.localeCompare(b.name, 'fr'))} />
           </div>
         );

@@ -2,6 +2,7 @@
 // le carnet de notes de chaque professeur. Toute écriture est d'abord gardée sur l'appareil (« en attente »)
 // puis envoyée ; en cas d'échec (pas de réseau), elle repart toute seule dès que possible. Rien n'est perdu
 // tant que l'appareil n'a pas confirmé l'envoi.
+import { activeCarnets } from '../rules/tanaLink.js';
 import { supabase, ONLINE } from './client.js';
 import { siteLocalKeys, activeSite } from '../site.js';
 import { merge3 } from './shared.js';
@@ -36,7 +37,9 @@ export async function fetchDocs(kind) {
     const { data, error } = await supabase.from('ent_doc').select('key, value, updated_at').eq('kind', 'PARTAGE').like('key', `${TANA_DOC}${pre}%`);
     if (error) throw new Error(error.message);
     const rows = (data ?? []).map((d) => { const key = d.key.slice(TANA_DOC.length); return { ...d, key, owner: kind === 'CARNET' ? key.slice(pre.length) : null }; });
-    return kind === 'CARNET' ? rows.map((d) => ({ ...d, value: fixSpecialtyKeys(d.value) })) : rows;
+    if (kind !== 'CARNET') return rows;
+    const { data: ro } = await supabase.from('ent_doc').select('links:value->links').eq('key', `${TANA_DOC}roster`).maybeSingle();
+    return activeCarnets(rows, ro?.links).map((d) => ({ ...d, value: fixSpecialtyKeys(d.value) }));
   }
   const { data, error } = await supabase.from('ent_doc').select('key, owner, value, updated_at').eq('kind', kind);
   if (error) throw new Error(error.message);

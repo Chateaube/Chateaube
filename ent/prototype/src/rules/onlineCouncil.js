@@ -6,6 +6,7 @@ import { subjectForClass } from './timetableImport.js';
 // bulletin), avis des enseignants, état des saisies (nombre de notes, validation) et proposition de décision.
 import { studentAverage, generalAverage, classStats, councilSuggestion, minEvaluationsFor, inGeneral } from './grading.js';
 import { combineTeachers, orderSubjects } from './bulletin.js';
+import { rosterForTerm } from './departed.js';
 import { servicesFor } from '../online/roster.js';
 import { commonAverage } from './onlineBulletins.js';
 
@@ -26,7 +27,8 @@ export const rosterClasses = (roster) => [...new Set((roster?.students ?? []).ma
  * roster : liste envoyée aux professeurs ; carnets : { compte: carnet } ; defaultMin : minimum de notes (Paramètres).
  * Retourne { students, subjects, rows, entries, classAvg, generalStats }.
  */
-export function buildCouncil({ cls, roster, carnets = {}, defaultMin = 4, subjectOrder } = {}) {
+export function buildCouncil({ cls, roster: sentRoster, carnets = {}, defaultMin = 4, subjectOrder } = {}) {
+  const roster = rosterForTerm(sentRoster, carnets);
   // ordre de la liste de classe (numéros en classe) : l'ordre de la liste envoyée aux professeurs, les élèves
   // arrivés en cours d'année à la fin, par date d'arrivée
   const students = (roster?.students ?? []).map((s, i) => ({ s, i })).filter(({ s }) => s.cls === cls)

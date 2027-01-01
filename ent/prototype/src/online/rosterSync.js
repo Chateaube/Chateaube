@@ -35,9 +35,10 @@ export async function syncRoster({ confirm = false } = {}) {
   if (fiches !== raw) writeStored('ent-s-fiches-agents', fiches);
   const isStaff = (u) => (u.user_role ?? []).some((r) => !['ELEVE', 'PARENT'].includes(r.role));
   const staff = users.filter((u) => u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u), line: `${u.last_name} ${u.first_name}`.trim(), prof: (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') }));
+  const departed = users.filter((u) => !u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u) }));
   const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
   const imp = loadImport();
-  const { roster, fiches: merged, changedFiches } = computeRoster({ staff, students, fiches, slots: imp?.timetable ?? [], assignments: imp?.assignments ?? [], arrivals, prev });
+  const { roster, fiches: merged, changedFiches } = computeRoster({ staff, students, fiches, slots: imp?.timetable ?? [], assignments: imp?.assignments ?? [], arrivals, prev, departed });
   const diff = rosterDiff(prev, roster);
   if (diff.same) { if (pending) { pending = null; tell(); } return 'same'; }
   // garde-fou : une liste soudain presque vide (appareil sans import complet) n'est jamais envoyée seule

@@ -6,6 +6,7 @@ import { bulletinLabel, mergeMercatique } from './officialLabels.js';
 import { studentAverage, absentEverywhere, generalAverage, classStats, BONUS_ENABLED, inGeneral } from './grading.js';
 import { combineTeachers, classLine } from './bulletin.js';
 import { servicesFor } from '../online/roster.js';
+import { rosterForTerm } from './departed.js';
 import { formatDateFr } from './calendar.js';
 import { accord } from './documents.js';
 import { foldName, formatFirstName, formatLastName } from './names.js';
@@ -57,7 +58,8 @@ export function correctionFor(corrections, tid, sid, student) {
  * students : élèves de l'import ({ lastName, firstName, cls, birthDate, sex, specialties }) ;
  * roster : liste envoyée aux professeurs ; carnets : { compte: carnet } ; absences(nom) → { justified, unjustified, late }.
  */
-export function buildClassBulletins({ cls, students = [], roster, carnets = {}, corrections = {}, absences = () => ({}), term = '1er Trimestre', year = '2026/2027' }) {
+export function buildClassBulletins({ cls, students = [], roster: sentRoster, carnets = {}, corrections = {}, absences = () => ({}), term = '1er Trimestre', year = '2026/2027' }) {
+  const roster = rosterForTerm(sentRoster, carnets);
   const inClass = students.filter((s) => s.cls === cls).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'fr'));
   // matières de la classe : chaque professeur qui l'a dans ses services
   const bySubject = {};

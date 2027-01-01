@@ -117,7 +117,6 @@ import { me, loadMe, forgetMe, ROLES } from './identity.js';
 import WhoAmI from './components/WhoAmI.jsx';
 import ScreenBoundary from './components/ScreenBoundary.jsx';
 import AccountsModule from './components/AccountsModule.jsx';
-import TanaTeacherFiches from './components/TanaTeacherFiches.jsx';
 import { ONLINE, signOut, espaceKey, rememberPref } from './online/client.js';
 import { currentRoster, servicesFor } from './online/roster.js';
 import { remoteCarnetId } from './gradebookStore.js';
@@ -163,7 +162,6 @@ function StaffHub({ settings }) {
         <p className="text-sm text-slate-600">Une ligne par personne : son accès à l'ENT (identifiant, code) et sa fiche (contrat, entrée, sortie).</p>
       </div>
       <AccountsModule embedded settings={settings} />
-      {activeSite() === 'TANA' && <TanaTeacherFiches />}
     </div>
   );
 }

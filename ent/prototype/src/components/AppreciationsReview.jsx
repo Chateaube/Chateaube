@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card } from './ui.jsx';
 import { supabase } from '../online/client.js';
 import { fetchDocs, fetchDoc, docRow } from '../online/docs.js';
+import { rosterForTerm } from '../rules/departed.js';
 import { servicesFor, shortName, setCurrentRoster } from '../online/roster.js';
 import { checkAppreciation, autoFix } from '../rules/appreciation.js';
 import { buildXlsx } from '../xlsx.js';
@@ -41,7 +42,8 @@ export default function AppreciationsReview() {
   const theClass = cls || classes[0] || '';
   const rowsFor = (c) => {
     if (!data?.roster) return [];
-    const services = Object.keys(data.roster.services ?? {}).flatMap((tid) => servicesFor(data.roster, tid).filter((s) => s.cls === c).map((s) => ({ tid, s })));
+    const termRoster = rosterForTerm(data.roster, data.carnets);
+    const services = Object.keys(termRoster.services ?? {}).flatMap((tid) => servicesFor(termRoster, tid).filter((s) => s.cls === c).map((s) => ({ tid, s })));
     // compétences du bulletin : une ligne par classe × matière (celles du professeur, corrigées le cas échéant)
     const comps = services.map(({ tid, s }) => { // une ligne par matière, même sans compétences : la Direction peut les saisir ici
       const list = data.carnets[tid]?.myComps?.[s.id] ?? []; const key = compCorrectionKey(tid, s.id); const corr = data.corrections[key];

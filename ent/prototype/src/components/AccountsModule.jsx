@@ -11,59 +11,7 @@ import { schoolYearOf } from '../rules/documents.js';
 import { lastSeen, loginFor, accessMessage, accessGmail, welcomeFor, welcomeGroup, SCHOOL_MAIL } from '../rules/logins.js';
 import { today } from '../clock.js';
 import { activeSite } from '../site.js';
-import { fetchDoc, docRow } from '../online/docs.js';
-import { carnetKey } from '../gradebookStore.js';
-import { relinkRoster, mergeCarnets, unlinkedTeachers } from '../rules/tanaLink.js';
-
-/**
- * Tana : professeurs dont les notes viennent des fiches (sans compte) → reliés à leur compte, pour qu'ils
- * retrouvent leurs classes et leurs notes en se connectant. Le carnet est copié, rien n'est effacé.
- */
-function TanaTeacherLinks({ accounts, fiches, setFiches }) {
-  const [roster, setRoster] = useState(undefined); const [pick, setPick] = useState({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const load = () => fetchDoc('roster').then((d) => setRoster(d?.value ?? null), (e) => setMsg(`Liste des classes de Tana illisible (${e.message}).`));
-  useEffect(() => { load(); }, []);
-  const linked = new Set(Object.values(roster?.links ?? {}));
-  const free = accounts.filter((u) => u.is_active && (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') && !linked.has(u.id) && !roster?.services?.[u.id]);
-  const todo = unlinkedTeachers(roster);
-  if (roster === undefined || (!todo.length && !free.length)) return null;
-  const link = async (t) => {
-    const u = accounts.find((x) => x.id === pick[t.id]); if (!u) return;
-    if (!(await askConfirm(`Relier « ${t.name} » (${t.subjects.join(', ')} · ${t.classes.join(', ')}) au compte de ${u.first_name} ${u.last_name} ? Ses notes de Tana passent sur ce compte.`))) return;
-    setBusy(true); setMsg('');
-    try {
-      const [r, from, to] = await Promise.all([fetchDoc('roster'), fetchDoc(carnetKey(t.id)), fetchDoc(carnetKey(u.id))]);
-      const carnet = mergeCarnets(from?.value ?? {}, to?.value ?? {});
-      if (!carnet) throw new Error('ce compte a déjà des notes dans les mêmes classes et matières : rien n\'a été changé, prévenez-moi');
-      let { error } = await supabase.from('ent_doc').upsert(docRow(carnetKey(u.id), 'CARNET', u.id, carnet));
-      if (error) throw new Error(error.message);
-      ({ error } = await supabase.from('ent_doc').upsert(docRow('roster', 'ROSTER', null, { ...relinkRoster(r?.value ?? roster, t.id, u.id), sentAt: new Date().toISOString() })));
-      if (error) throw new Error(error.message);
-      if (fiches[t.id]) { const { [t.id]: old, ...rest } = fiches; setFiches({ ...rest, [u.id]: { ...old, ...(fiches[u.id] ?? {}) } }); }
-      setMsg(`${t.name} est relié(e) au compte de ${u.first_name} ${u.last_name} : à la connexion, ses classes et ses notes sont là.`);
-      await load();
-    } catch (e) { setMsg(`Pas relié : ${e.message}.`); }
-    setBusy(false);
-  };
-  return (
-    <Card title="Professeurs de Tana : relier le compte aux notes" subtitle="Les notes du 1er trimestre viennent des fiches. Choisissez le compte de chaque professeur : il retrouve ses classes et ses notes.">
-      {msg && <p className="mb-2 rounded-md bg-navy-50 p-2 text-sm text-navy-900">{msg}</p>}
-      {!todo.length ? <p className="text-sm text-slate-600">Tous les professeurs des fiches sont reliés à un compte.</p> : (
-        <ul className="divide-y divide-slate-100 text-sm">{todo.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
-            <span className="min-w-0 flex-1 basis-56"><span className="font-medium text-slate-900">{t.name}</span><span className="block text-xs text-slate-600">{t.subjects.join(', ')} · {t.classes.join(', ')}</span></span>
-            <select value={pick[t.id] ?? ''} onChange={(e) => setPick({ ...pick, [t.id]: e.target.value })} aria-label={`Compte de ${t.name}`} className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
-              <option value="">Compte…</option>
-              {free.map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
-            </select>
-            <Button className="!py-1 text-xs" disabled={busy || !pick[t.id]} onClick={() => link(t)}>Relier</Button>
-          </li>
-        ))}</ul>
-      )}
-      {todo.length > 0 && !free.length && <p className="mt-2 text-xs text-slate-600">Créez d'abord le compte du professeur (＋ Nouvel agent à Tana, fonction « Professeur »).</p>}
-    </Card>
-  );
-}
+import TanaTeachers from './TanaTeachers.jsx';
 
 const fr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -169,14 +117,15 @@ export default function AccountsModule({ embedded = false, settings }) {
   // civilité : seulement celle enregistrée (sinon « À choisir », jamais « Madame » par défaut)
   const ficheOf = (u) => ({ ...EMPTY_AGENT, civility: '', first: u.first_name, last: u.last_name, title: u.user_role?.[0]?.title ?? '', role: u.user_role?.[0]?.role ?? 'PROFESSEUR', ...(fiches[u.id] ?? {}) });
   const number = (u) => `${schoolYearOf(today())}/${String(list.findIndex((x) => x.id === u.id) + 1).padStart(3, '0')}`;
+  // compte de Tana : rattaché à Tana (aussi fait par le serveur à jour ; ici si la fonction des comptes est ancienne)
+  const attachTana = async (id) => {
+    const tanaId = Object.keys(siteIds).find((x) => siteIds[x] === 'TANA');
+    const { error: e } = tanaId ? await supabase.from('user_role').update({ site_id: tanaId }).eq('user_id', id) : { error: { message: 'site Tana introuvable' } };
+    if (e) throw new Error(`Compte créé mais pas encore rattaché à Tana (${e.message}) : ne remettez pas le code, prévenez-moi.`);
+  };
   const create = () => run(async () => {
     const r = await call({ action: 'create', first: d.first, last: d.last, usual: d.usual, role: d.role, title: tana ? TANA_TITLE[d.role] : d.title, email: d.email, site: tana ? 'TANA' : 'TMV' });
-    if (tana) {
-      // compte de Tana : rattaché à Tana (aussi fait par le serveur à jour ; ici si la fonction des comptes est ancienne)
-      const tanaId = Object.keys(siteIds).find((id) => siteIds[id] === 'TANA');
-      const { error: e } = tanaId ? await supabase.from('user_role').update({ site_id: tanaId }).eq('user_id', r.id) : { error: { message: 'site Tana introuvable' } };
-      if (e) throw new Error(`Compte créé mais pas encore rattaché à Tana (${e.message}) : ne remettez pas le code, prévenez-moi.`);
-    }
+    if (tana) await attachTana(r.id);
     const { email, ...rest } = d;
     setFiches({ ...fiches, [r.id]: rest });
     setSlip({ ...r, name: `${d.first.trim()} ${d.last.trim().toUpperCase()}`, first: (d.usual || d.first.trim().split(/\s+/)[0]), email: d.email?.trim() || '', roles: [d.role] });
@@ -238,7 +187,8 @@ export default function AccountsModule({ embedded = false, settings }) {
           <Button variant="ghost" onClick={() => setBulk(false)}>Fermer la création groupée</Button>
         </>
       )}
-      {tana && list && <TanaTeacherLinks accounts={(list ?? []).filter(onSite)} fiches={fiches} setFiches={setFiches} />}
+      {tana && list && Object.keys(siteIds).length > 0 && <TanaTeachers accounts={list.filter(onSite)} logins={list.map((u) => u.login)} fiches={fiches} setFiches={setFiches} reload={load} onSlips={setSlips}
+        createAccount={async (w) => { const r = await call({ action: 'create', ...w, role: 'PROFESSEUR', title: 'Professeur', site: 'TANA' }); await attachTana(r.id); return r; }} />}
       <Card title={`Agents (${list ? shownList.length : '…'})`}
         action={list && <div role="group" aria-label="Filtrer" className="flex flex-wrap gap-1">{Object.entries(WHO).map(([k, [l, f]]) => (
           <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)} className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${who === k ? 'bg-navy-500 text-white ring-navy-500' : 'bg-white text-slate-700 ring-slate-300'}`}>{l} ({list.filter(f).length})</button>

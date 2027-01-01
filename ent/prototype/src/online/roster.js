@@ -46,7 +46,8 @@ export function servicesFor(roster, accountId) {
   return (roster?.services?.[accountId] ?? []).flatMap((s) => s.classes.map((cls) => {
     // classe confiée à un seul professeur par la Direction (même matière chez deux professeurs) : masquée chez l'autre
     const owner = ownerOf(roster, `${cls}|${s.subject}`);
-    if (owner && owner !== accountId) return null;
+    const left = roster?.left ?? {}; // professeurs partis : jamais comptés comme un collègue qui partage la classe
+    if (owner && owner !== accountId && !left[owner] && !left[accountId]) return null;
     const spe = specialtyOf(s.subject, cls);
     const students = (byClass[cls] ?? []).filter((st) => !spe || !st.specialties?.length || st.specialties.includes(spe))
       .map((st) => `${st.lastName} ${st.firstName}`.trim()).sort((a, b) => a.localeCompare(b, 'fr'));
@@ -54,7 +55,7 @@ export function servicesFor(roster, accountId) {
     //  - Enseignement scientifique : partagée (moyenne 50/50, 2 notes minimum chacun) ;
     //  - ailleurs : classe commune (chacun saisit ses devoirs, une seule moyenne sur tous les devoirs, minimum commun).
     // Dans les deux cas, une seule appréciation au bulletin : celle du premier qui l'écrit (ou du professeur choisi).
-    const otherIds = Object.entries(roster?.services ?? {}).filter(([id, list]) => id !== accountId && list.some((o) => o.subject === s.subject && o.classes.includes(cls))).map(([id]) => id);
+    const otherIds = Object.entries(roster?.services ?? {}).filter(([id, list]) => id !== accountId && (!left[id] || left[accountId]) && list.some((o) => o.subject === s.subject && o.classes.includes(cls))).map(([id]) => id);
     const others = otherIds.map((id) => roster?.names?.[id] ?? '');
     const key = `${cls}|${s.subject}`;
     const writer = writerOf(roster, key);
@@ -72,7 +73,8 @@ export function servicesFor(roster, accountId) {
  * Classes en commun : la Direction peut choisir (roster.owners / roster.writers) ; sinon le premier professeur qui a
  * commencé (fiche « prise:<id> », roster.claims) — notes pour une classe en commun, appréciation pour l'ES.
  */
-const firstClaim = (roster, k) => Object.entries(roster?.claims ?? {})
+const replaced = (roster, id, key) => roster?.left?.[id] && Object.entries(roster.services ?? {}).some(([x, l]) => !roster.left[x] && l.some((s) => s.classes.some((c) => `${c}|${s.subject}` === key)));
+const firstClaim = (roster, k) => Object.entries(roster?.claims ?? {}).filter(([id]) => !replaced(roster, id, k.replace(/^app:/, '')))
   .filter(([, v]) => v?.[k]).sort(([, a], [, b]) => String(a[k].at).localeCompare(String(b[k].at)))[0]?.[0] ?? null;
 /** Classe confiée à un seul professeur : seulement si la Direction l'a choisi (sinon classe commune). */
 export const ownerOf = (roster, key) => roster?.owners?.[key] ?? null;

@@ -4,6 +4,7 @@ import { takeIntent } from '../navIntent.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ONLINE } from '../online/client.js';
 import { fetchDocs } from '../online/docs.js';
+import { rosterForTerm } from '../rules/departed.js';
 import { fetchRoster, servicesFor } from '../online/roster.js';
 import { termCarnets } from '../termView.js';
 import { buildCouncil, rosterClasses, shortLabel } from '../rules/onlineCouncil.js';
@@ -177,7 +178,8 @@ function OnlineGradeSheets({ settings }) {
   const subjects = council.subjects.map((label) => ({ id: label, label, short: shortLabel(label, cls), inAverage: inGeneral(label), coef: 1 }));
   const sheetAll = averagesSheet({ subjects, rows: council.rows.map((r) => ({ name: r.name, avgs: r.avgs })) });
   // détail : une grille par professeur et par matière de la classe, avec ses devoirs
-  const details = Object.keys(data.roster.services ?? {}).flatMap((tid) => servicesFor(data.roster, tid).filter((sv) => sv.cls === cls).map((sv) => {
+  const termRoster = rosterForTerm(data.roster, data.carnets);
+  const details = Object.keys(termRoster.services ?? {}).flatMap((tid) => servicesFor(termRoster, tid).filter((sv) => sv.cls === cls).map((sv) => {
     const c = data.carnets[tid] ?? {};
     return { key: `${tid}|${sv.id}`, subject: sv.subject, teacher: data.roster.names?.[tid] ?? '', service: sv, evaluations: c.evaluations?.[sv.id] ?? [], grades: c.grades?.[sv.id] ?? {} };
   })).filter((d) => d.evaluations.length).sort((a, b) => a.subject.localeCompare(b.subject, 'fr'));

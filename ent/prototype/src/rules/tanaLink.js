@@ -44,7 +44,26 @@ export function mergeCarnets(from = {}, to = {}) {
   return out;
 }
 
-/** Professeurs provisoires de la liste de Tana (notes reprises des fiches, pas encore reliés à un compte). */
-export const unlinkedTeachers = (roster) => Object.keys(roster?.services ?? {}).filter((id) => id.startsWith('tana-'))
-  .map((id) => ({ id, name: roster.names?.[id] || id.replace(/^tana-(p-)?/, '').replace(/-/g, ' '), subjects: [...new Set((roster.services[id] ?? []).map((s) => s.subject))],
-    classes: [...new Set((roster.services[id] ?? []).flatMap((s) => s.classes))] }));
+/** Professeurs de Tana sans compte : liste des classes et fiches réunies, une ligne par personne. */
+export function tanaTeachers(roster, fiches) {
+  const links = roster?.links ?? {};
+  const ids = [...new Set([...Object.keys(roster?.services ?? {}), ...Object.keys(fiches ?? {})])].filter((id) => id.startsWith('tana-') && !links[id]);
+  return ids.map((id) => {
+    const f = fiches?.[id] ?? {}; const notes = Boolean(roster?.services?.[id]);
+    const label = roster?.names?.[id] || '';
+    const usual = String(f.usual || label.replace(/^(m\.|mme|mlle|mr)\s*/i, '') || f.first || f.last || id.replace(/^tana-(p-)?/, '').replace(/-/g, ' ')).trim();
+    const civ = f.civility === 'Madame' ? 'Mme ' : f.civility === 'Monsieur' ? 'M. ' : '';
+    const services = notes ? roster.services[id] : f.services ?? [];
+    return { id, name: label || `${civ}${usual}`, usual, first: f.first ?? '', last: f.last ?? '', notes, services, subjects: [...new Set(services.map((s) => s.subject))] };
+  }).sort((a, b) => Number(b.notes) - Number(a.notes) || a.usual.localeCompare(b.usual, 'fr'));
+}
+
+/** Fiche provisoire → fiche du compte : ce qui est déjà rempli sur la fiche du compte est gardé, jamais vidé. */
+export function mergeFiches(fiches, from, to, who = {}) {
+  const { [from]: old = {}, ...rest } = fiches ?? {};
+  const filled = Object.fromEntries(Object.entries(rest[to] ?? {}).filter(([, v]) => (Array.isArray(v) ? v.length : v !== '' && v != null)));
+  return { ...rest, [to]: { ...old, ...who, role: 'PROFESSEUR', title: 'Professeur', site: 'TANA', ...filled } };
+}
+
+/** Carnets à lire : l'ancien carnet provisoire d'un professeur relié reste gardé, mais ne compte plus (sinon tout serait en double). */
+export const activeCarnets = (rows, links) => (plain(links) ? rows.filter((r) => !links[r.owner]) : rows);

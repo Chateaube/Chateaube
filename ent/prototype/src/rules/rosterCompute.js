@@ -11,7 +11,7 @@ import { foldName } from './names.js';
  * assignments : onglet 3 de l'import ; arrivals : Map id → date d'entrée ; prev : liste déjà envoyée.
  * Renvoie { roster, fiches (fusionnées), changedFiches, added, unmatched }.
  */
-export function computeRoster({ staff = [], students = [], fiches = {}, slots = [], assignments = [], arrivals = new Map(), prev = null, recompute = false }) {
+export function computeRoster({ staff = [], students = [], fiches = {}, slots = [], assignments = [], arrivals = new Map(), prev = null, recompute = false, departed = [] }) {
   const sources = [...assignments, ...timetableAssignments(slots)];
   const matched = new Set(); const added = []; const auto = {};
   staff.forEach((t) => {
@@ -54,6 +54,14 @@ export function computeRoster({ staff = [], students = [], fiches = {}, slots = 
   // emploi du temps complet : chaque professeur voit celui des classes qu'il a en cours (rattrapages)
   const timetable = slots.map(({ id, weekday, cls, subject, part, teacherId, start, end, room, week }) => ({ id, weekday, cls, subject: subjectForClass(subject, cls), ...(part ? { part } : {}), teacherId, start, end, room: room ?? '', ...(week ? { week } : {}) }));
   const roster = { ...buildRoster({ students: withArrival, fiches: merged, teachers: sendTo }), timetable, owners: prev?.owners ?? {}, writers: prev?.writers ?? {}, reopen: prev?.reopen ?? {} };
+  // compte désactivé (départ) : ses classes restent, marquées « left » → ses notes restent sur les bulletins (rules/departed.js)
+  const left = {};
+  departed.forEach((t) => {
+    if (roster.services[t.id] || !prev?.services?.[t.id]?.length) return;
+    left[t.id] = true; roster.services[t.id] = prev.services[t.id]; roster.names[t.id] = prev.names?.[t.id] ?? t.name;
+    const first = t.first || prev.firsts?.[t.id]; if (first) roster.firsts[t.id] = first;
+  });
+  if (Object.keys(left).length) roster.left = left;
   return { roster, fiches: merged, changedFiches: Object.keys(auto).length > 0, added, unmatched };
 }
 
@@ -70,7 +78,7 @@ const pairsOf = (r) => Object.entries(r?.services ?? {}).flatMap(([id, list]) =>
 /** Ce qui changerait pour les professeurs : élèves et classes retirés (à confirmer), le reste part seul. */
 export function rosterDiff(prev, next) {
   if (!prev) return { same: false, removedStudents: [], removedClasses: [] };
-  const keyOf = (r) => JSON.stringify([r.students, r.services, r.names, r.firsts, r.timetable]);
+  const keyOf = (r) => JSON.stringify([r.students, r.services, r.names, r.firsts, r.timetable, r.left]);
   const nextStudents = new Set((next.students ?? []).map(studentKey));
   const nextPairs = new Set(pairsOf(next));
   const removedStudents = (prev.students ?? []).filter((s) => !nextStudents.has(studentKey(s))).map((s) => `${s.lastName} ${s.firstName ?? ''} (${s.cls})`.replace(/\s+\(/, ' ('));

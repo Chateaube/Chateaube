@@ -71,7 +71,7 @@ export function notesWorkbook(rows) {
 export { teacherLabel } from '../rules/rosterCompute.js';
 export function sharedSubjects(roster, fiches = {}) {
   const by = {};
-  Object.entries(roster?.services ?? {}).forEach(([id, list]) => list.forEach((s) => s.classes.forEach((cls) => {
+  Object.entries(roster?.services ?? {}).filter(([id]) => !roster.left?.[id]).forEach(([id, list]) => list.forEach((s) => s.classes.forEach((cls) => {
     const key = `${cls}|${s.subject}`;
     const hours = Number((fiches[id]?.services ?? []).find((x) => x.subject === s.subject && x.classes?.includes(cls))?.hours) || 0;
     (by[key] ??= { key, cls, subject: s.subject, teachers: [] }).teachers.push({ id, name: roster.names?.[id] ?? id, hours });
@@ -115,13 +115,16 @@ export default function NotesReceived({ settings, go }) {
   const staff = (data?.users ?? []).filter((u) => u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u), line: `${u.last_name} ${u.first_name}`.trim(), prof: (u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') }));
   const teachers = (data?.users ?? []).filter((u) => u.is_active && isStaff(u) && ((u.user_role ?? []).some((r) => r.role === 'PROFESSEUR') || fiches[u.id]?.services?.length))
     .map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), line: `${u.last_name} ${u.first_name}`.trim() }));
+  // professeur parti (compte désactivé) : encore affiché pour un trimestre où il a noté
+  (data?.users ?? []).filter((u) => !u.is_active && data.roster?.left?.[u.id] && Object.values(data.carnets?.[u.id]?.value?.evaluations ?? {}).some((l) => l?.length))
+    .forEach((u) => teachers.push({ id: u.id, name: `${u.first_name} ${u.last_name} (parti)`.trim(), line: `${u.last_name} ${u.first_name}`.trim() }));
   // Tana : les professeurs sont des fiches (sans compte de connexion) ; la liste vient des classes envoyées ou des carnets
   const onTana = activeSite() === 'TANA';
   if (onTana && data) {
     teachers.length = 0; // comptes de Tamatave exclus : seuls les professeurs de Tana (classes envoyées ou carnets)
     const ids = new Set();
     const names = data.roster?.names ?? {};
-    [...new Set([...Object.keys(data.roster?.services ?? {}), ...Object.keys(data.carnets ?? {})])].filter((id) => id.startsWith('tana-')).forEach((id) => {
+    [...new Set([...Object.keys(data.roster?.services ?? {}), ...Object.keys(data.carnets ?? {})])].filter((id) => id.startsWith('tana-') || data.roster?.services?.[id]).forEach((id) => { // fiche provisoire, ou professeur relié à son compte
       if (ids.has(id)) return;
       const nm = String(names[id] ?? fiches[id]?.usual ?? id.replace(/^tana-/, '').replace(/-/g, ' ')).trim();
       teachers.push({ id, name: nm, line: nm });
@@ -134,7 +137,8 @@ export default function NotesReceived({ settings, go }) {
     if (!students.length) { setErr('Aucun élève importé sur cet appareil : importez d\'abord le modèle Excel (Réglages › Import), depuis cet ordinateur.'); return; }
     if (recompute && !(await askConfirm('Recalculer les matières et classes de TOUTES les fiches depuis l\'import (onglet 3 + emploi du temps) ? Les corrections faites à la main sur les fiches seront remplacées.'))) return;
     const arrivals = new Map([...CASH_ACCOUNTS].filter((a) => a.enrolledOn > '2026-09-01').map((a) => [a.id, a.enrolledOn]));
-    const { roster, fiches: merged, changedFiches, added, unmatched } = computeRoster({ staff, students, fiches, slots: fixTimetable(loadImport()?.timetable) ?? [], assignments: loadImport()?.assignments ?? [], arrivals, prev: data?.roster, recompute });
+    const departed = (data?.users ?? []).filter((u) => !u.is_active && isStaff(u)).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), first: teacherLabel(fiches[u.id], u) }));
+    const { roster, fiches: merged, changedFiches, added, unmatched } = computeRoster({ staff, students, fiches, slots: fixTimetable(loadImport()?.timetable) ?? [], assignments: loadImport()?.assignments ?? [], arrivals, prev: data?.roster, recompute, departed });
     if (changedFiches) { writeStored('ent-s-fiches-agents', merged); setFiches(merged); }
     const sendTo = { length: Object.keys(roster.services).length };
     if (!(await askConfirm(`Envoyer aux professeurs les ${roster.students.length} élèves et les classes de ${sendTo.length} professeur(s) ?${roster.warnings.length ? ` Attention : ${roster.warnings.length} point(s) à vérifier (affichés ensuite).` : ''}`))) return;
