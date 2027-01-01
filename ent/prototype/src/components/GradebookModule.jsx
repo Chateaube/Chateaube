@@ -1,3 +1,4 @@
+import { sharedClasses } from '../rules/sharedCompetencies.js';
 import { withMockExams } from '../termGrades.js';
 import { sl } from '../rules/officialLabels.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -982,14 +983,8 @@ export default function GradebookModule({ settings, go, role }) {
     </div>
   );
   const appOnly = service.mode === 'APPRECIATION_SEULE';
-  // même matière, même année (Tle STMG et Tle Générale, 1re STMG et 1re Générale) : partage des compétences possible
-  // seulement pour un programme commun aux deux séries (français, philosophie, histoire-géographie, langues, EPS, EMC) ;
-  // jamais pour les mathématiques ni les spécialités (programmes différents). Partage décoché par défaut : le
-  // professeur le coche lui-même, sinon chaque classe garde ses propres compétences.
-  const yearOf = (cls) => levelOf(cls).split(' ')[0];
-  const COMMON = /^(fran|philo|hist|hg|lv|lang|angl|espa|allem|chin|eps|educ|emc|enseignement moral)/i;
-  const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  const siblings = COMMON.test(fold(service.subject)) ? SERVICES.filter((x) => x.id !== service.id && x.subject === service.subject && yearOf(x.cls) === yearOf(service.cls)) : [];
+  // mêmes compétences Générale / STMG : anglais, espagnol, EMC et EPS seulement (rules/sharedCompetencies.js). Décoché par défaut.
+  const siblings = sharedClasses(service, SERVICES);
   const isLinked = unlinked[serviceId] === false;
   // matière partagée dont l'appréciation est écrite par l'autre professeur : pas d'étape « Appréciations »
   const noApp = Boolean(service.noAppreciation);
